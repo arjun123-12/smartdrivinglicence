@@ -4,6 +4,7 @@ import ScrollReveal from '../effects/ScrollReveal';
 import TiltCard from '../effects/TiltCard';
 import MagneticButton from '../effects/MagneticButton';
 import SectionHeading from '../typography/SectionHeading';
+import JourneyObjects3D from '../3d/JourneyObjects3D';
 import {
   Compass,
   FileCheck,
@@ -84,6 +85,8 @@ export default function RoadJourney() {
 
   return (
     <section
+      id="journey-section"
+      className="cinematic-reveal-section"
       style={{
         padding: '5.5rem 1.5rem',
         background: 'linear-gradient(180deg, #FFFFFF 0%, #F1F6F2 50%, #FFFFFF 100%)',
@@ -105,8 +108,14 @@ export default function RoadJourney() {
           size="lg"
         />
 
+        {/* Interactive 3D Milestone Object Showcase */}
+        <div style={{ maxWidth: '440px', margin: '0 auto 2.5rem' }}>
+          <JourneyObjects3D activeStep={activeStep} />
+        </div>
+
         {/* 4-Step Interactive Grid */}
         <div
+          className="cinematic-stagger-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',

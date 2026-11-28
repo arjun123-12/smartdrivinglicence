@@ -1,6 +1,6 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin, CheckCircle, Trophy, Sparkles, Award } from 'lucide-react';
+import { ArrowRight, MapPin, CheckCircle, Trophy, Sparkles, Award, Layers } from 'lucide-react';
 import DepthCarousel from '../effects/DepthCarousel';
 import TiltCard from '../effects/TiltCard';
 import ScrollReveal from '../effects/ScrollReveal';
@@ -8,6 +8,7 @@ import SectionHeading from '../typography/SectionHeading';
 import '../../styles/passwall.css';
 
 const TrophyPass3D = lazy(() => import('../3d/TrophyPass3D'));
+const CurvedGallery3D = lazy(() => import('../3d/CurvedGallery3D'));
 
 /* ==========================================
    AUTHENTIC LEARNER PROFILES
@@ -58,8 +59,10 @@ const allLearners = [
 ];
 
 export default function PassedWall() {
+  const [galleryView, setGalleryView] = useState('3d');
+
   return (
-    <section className="passwall-section scene-perspective-container" aria-labelledby="passwall-heading">
+    <section id="passed-section" className="passwall-section scene-perspective-container cinematic-reveal-section" aria-labelledby="passwall-heading">
       <div className="passwall-container">
         {/* Left Column: Heading & 3D Trophy Shield */}
         <ScrollReveal direction="left" distance={40}>
@@ -83,6 +86,32 @@ export default function PassedWall() {
               <TrophyPass3D />
             </Suspense>
 
+            {/* Gallery View Switcher Pill */}
+            <div style={{ marginTop: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={() => setGalleryView(galleryView === '3d' ? 'classic' : '3d')}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  padding: '0.45rem 0.85rem',
+                  background: galleryView === '3d' ? '#1B6C31' : '#0D2645',
+                  color: '#ffffff',
+                  borderRadius: '999px',
+                  border: '1px solid rgba(255, 255, 255, 0.2)',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                <Layers size={14} />
+                <span>{galleryView === '3d' ? 'Switch to Card Stack' : 'Switch to Curved 3D Cylinder'}</span>
+              </button>
+            </div>
+
             <div className="passwall-content-actions" style={{ marginTop: '1.25rem' }}>
               <Link to="/book-test" className="magnetic-btn" style={{ textDecoration: 'none' }}>
                 <span>Book Your VORT Test</span>
@@ -92,10 +121,15 @@ export default function PassedWall() {
           </div>
         </ScrollReveal>
 
-        {/* Right Column: 3D Depth Carousel of Successful Learners */}
+        {/* Right Column: 3D Curved Cylinder or Depth Carousel */}
         <ScrollReveal direction="right" distance={40}>
-          <DepthCarousel
-            items={allLearners}
+          {galleryView === '3d' ? (
+            <Suspense fallback={<div style={{ minHeight: '460px', background: '#07172b', borderRadius: '24px' }} />}>
+              <CurvedGallery3D items={allLearners} />
+            </Suspense>
+          ) : (
+            <DepthCarousel
+              items={allLearners}
             renderItem={(learner, idx, isActive) => (
               <TiltCard maxTilt={10} scale={isActive ? 1.05 : 0.95}>
                 <div
@@ -175,6 +209,7 @@ export default function PassedWall() {
               </TiltCard>
             )}
           />
+          )}
         </ScrollReveal>
       </div>
     </section>

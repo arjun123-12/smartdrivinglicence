@@ -125,6 +125,28 @@
   background-size: 40px 40px;
 }
 
+/* Scroll Side Car HUD & Responsive Visibility */
+@media (max-width: 1024px) {
+  .scroll-sidecar-hud {
+    display: none !important;
+  }
+}
+
+/* Cinematic Reveal Section Transitions */
+.cinematic-reveal-section {
+  position: relative;
+  transition: transform 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-reveal-section,
+  .cinematic-stagger-grid > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+
 .immersive-page-wrapper :is(
   .public-pattern-surface,
   .comparison-section,
@@ -145,3 +167,25 @@
   background-image: var(--public-background-grid);
   background-size: 40px 40px;
 }
+
+/* Scroll Side Car HUD & Responsive Visibility */
+@media (max-width: 1024px) {
+  .scroll-sidecar-hud {
+    display: none !important;
+  }
+}
+
+/* Cinematic Reveal Section Transitions */
+.cinematic-reveal-section {
+  position: relative;
+  transition: transform 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-reveal-section,
+  .cinematic-stagger-grid > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+

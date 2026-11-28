@@ -50,7 +50,10 @@ export default function StudentStories() {
           size="md"
         />
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}>
+        <div
+          className="cinematic-stagger-grid"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '2rem' }}
+        >
           {stories.map((story, index) => (
             <ScrollReveal key={story.id} direction="up" distance={40} delay={index * 0.15}>
               <TiltCard maxTilt={10} scale={1.02} style={{ height: '100%' }}>

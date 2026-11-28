@@ -25,6 +25,9 @@ import StudentStories from '../components/home/StudentStories';
 import WhyPreVort from '../components/home/WhyPreVort';
 import FaqSection from '../components/home/FaqSection';
 import ImportantInfo from '../components/home/ImportantInfo';
+import ScrollSideCar from '../components/home/ScrollSideCar';
+import InteractiveCockpit from '../components/home/InteractiveCockpit';
+import { useCinematicScroll } from '../hooks/useCinematicScroll';
 import SectionHeading from '../components/typography/SectionHeading';
 import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
@@ -47,6 +50,7 @@ import {
 
 export default function Home() {
   const navigate = useNavigate();
+  useCinematicScroll();
 
   // Search widget states
   const [locations, setLocations] = useState([]);
@@ -116,6 +120,9 @@ export default function Home() {
 
   return (
     <div>
+      {/* Scroll-Driven Side Car HUD Indicator */}
+      <ScrollSideCar />
+
       {/* 1. HERO SECTION */}
       <Hero
         locations={locations}
@@ -132,7 +139,9 @@ export default function Home() {
       <StatCounter />
 
       {/* 3. MODERN BENTO GRID DRIVING SERVICES */}
-      <BentoServices services={services} />
+      <div id="services-section">
+        <BentoServices services={services} />
+      </div>
 
       {/* 4. OLD WAY VS A1 SMART DRIVING WAY COMPARISON */}
       <OldWayVsNewWay />
@@ -146,17 +155,24 @@ export default function Home() {
       {/* 7. INFINITE STUDENT PASS MARQUEE */}
       <InfiniteMarquee />
 
-      {/* 4. WHAT IS A VORT? */}
-      <WhatIsVort />
+      {/* 8. INTERACTIVE RIGHT-HAND-DRIVE COCKPIT EXPERIENCE */}
+      <InteractiveCockpit />
 
-      {/* 5. REAL SUCCESS STORIES FROM OUR STUDENTS */}
-      <StudentStories />
+      {/* 9. WHAT IS A VORT? */}
+      <div id="vort-section">
+        <WhatIsVort />
+      </div>
 
-      {/* 6. WHY CHOOSE PREVORT WARMUP + VORT? */}
+      {/* 10. REAL SUCCESS STORIES FROM OUR STUDENTS */}
+      <div id="reviews-section">
+        <StudentStories />
+      </div>
+
+      {/* 11. WHY CHOOSE PREVORT WARMUP + VORT? */}
       <WhyPreVort />
 
-      {/* 4. POPULAR LESSON PACKAGES */}
-      <section className="section">
+      {/* 12. POPULAR LESSON PACKAGES */}
+      <section id="packages-section" className="section cinematic-reveal-section">
         <div className="container">
           <SectionHeading
             eyebrow="Save with Package Bundles"
@@ -286,7 +302,9 @@ export default function Home() {
       </section>
 
       {/* 8. FREQUENTLY ASKED QUESTIONS */}
-      <FaqSection faqs={faqs} />
+      <div id="faq-section">
+        <FaqSection faqs={faqs} />
+      </div>
 
       {/* 9. IMPORTANT INFORMATION */}
       <ImportantInfo />
