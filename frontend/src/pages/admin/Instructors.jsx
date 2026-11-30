@@ -750,14 +750,16 @@ export default function AdminInstructors() {
 
               <div className="grid grid-2">
                 <div className="form-group">
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', height: '42px', fontWeight: 700 }}>
-                    <input
-                      type="checkbox"
-                      checked={formData.is_examiner}
-                      onChange={(e) => setFormData({ ...formData, is_examiner: e.target.checked })}
-                    />
-                    Authorised VORT Examiner
-                  </label>
+                  <label className="form-label" htmlFor="instructor-role">Booking role</label>
+                  <select
+                    id="instructor-role"
+                    className="form-select"
+                    value={formData.is_examiner ? 'examiner' : 'instructor'}
+                    onChange={(e) => setFormData({ ...formData, is_examiner: e.target.value === 'examiner' })}
+                  >
+                    <option value="instructor">Driving Instructor</option>
+                    <option value="examiner">Authorised VORT Examiner</option>
+                  </select>
                 </div>
                 {formData.is_examiner && (
                   <div className="form-group">

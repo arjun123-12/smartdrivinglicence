@@ -163,14 +163,12 @@
   border: 2px solid var(--color-border);
   background: var(--color-surface);
   position: relative;
-  transform-style: preserve-3d;
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .package-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 25px 40px -10px rgba(13, 38, 69, 0.15), 0 0 20px rgba(27, 108, 49, 0.12);
-  border-color: rgba(27, 108, 49, 0.6);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg);
 }
 
 .package-card.featured {
@@ -182,15 +180,13 @@
   position: absolute;
   top: -12px;
   right: var(--spacing-lg);
-  background: linear-gradient(135deg, #1B6C31, #22c55e);
+  background: linear-gradient(135deg, #1B6C31, #145325);
   color: #ffffff;
   font-size: var(--font-size-xs);
   font-weight: 700;
   text-transform: uppercase;
   padding: 0.25rem 0.85rem;
   border-radius: var(--radius-full);
-  transform: translateZ(24px);
-  box-shadow: 0 4px 12px rgba(27, 108, 49, 0.35);
 }
 
 .package-price {
@@ -199,7 +195,6 @@
   color: var(--color-primary);
   line-height: 1;
   margin: var(--spacing-md) 0 var(--spacing-xs) 0;
-  transform: translateZ(16px);
 }
 
 .package-price-original {

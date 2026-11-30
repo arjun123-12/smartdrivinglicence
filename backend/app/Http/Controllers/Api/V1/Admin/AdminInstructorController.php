@@ -51,6 +51,7 @@ class AdminInstructorController extends Controller
             'bio' => $validated['bio'] ?? null,
             'qualifications' => $validated['qualifications'] ?? null,
             'is_examiner' => $validated['is_examiner'],
+            'verification_status' => 'approved',
             'examiner_accreditation_no' => $validated['examiner_accreditation_no'] ?? null,
             'car_transmission' => $validated['car_transmission'],
             'car_model' => $validated['car_model'] ?? 'Toyota Corolla Hybrid',

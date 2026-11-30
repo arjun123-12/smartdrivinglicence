@@ -34,15 +34,16 @@ export const bookingService = {
     }
   },
 
-  async searchAvailability(params) {
+  async searchAvailability(params, { allowMock = true } = {}) {
     try {
       const res = await api.get('/availability/search', { params });
       let slots = extractArray(res?.data?.slots || res?.data?.data || res?.data || res, []);
-      if (!slots || slots.length === 0) {
+      if (allowMock && slots.length === 0) {
         slots = this.generateFallbackSlots(params);
       }
       return { status: 'success', slots, count: slots.length };
-    } catch {
+    } catch (error) {
+      if (!allowMock) throw error;
       const fallback = this.generateFallbackSlots(params);
       return { status: 'success', slots: fallback, count: fallback.length };
     }

@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 
 import {
@@ -16,14 +16,9 @@ import {
   Headphones,
   Rocket,
   CheckCircle2,
-  Sparkles,
-  Camera,
-  Layers,
 } from 'lucide-react';
 
 import '../../styles/hero.css';
-
-const HeroCarCanvas = lazy(() => import('../3d/HeroCarCanvas'));
 
 export default function Hero({
   locations = [],
@@ -35,8 +30,6 @@ export default function Hero({
   handleSearchSubmit = () => { },
   heroConfig = {},
 }) {
-  const [heroVisualMode, setHeroVisualMode] = useState('3d'); // '3d' | 'classic'
-
   const isEnabled = ![
     false,
     0,
@@ -92,7 +85,7 @@ export default function Hero({
   ];
 
   return (
-    <section id="hero-section" className="sd-hero-v2">
+    <section className="sd-hero-v2">
 
       {/* =================================
           MAIN HERO BANNER
@@ -225,97 +218,41 @@ export default function Hero({
 
           <div className="sdh-visual">
 
-            {/* View Mode Switcher Pill */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
-              <button
-                type="button"
-                onClick={() => setHeroVisualMode(heroVisualMode === '3d' ? 'classic' : '3d')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.4rem 0.85rem',
-                  borderRadius: '999px',
-                  background: 'rgba(10, 25, 45, 0.85)',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  color: '#ffffff',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  backdropFilter: 'blur(10px)',
-                  boxShadow: '0 4px 15px rgba(0, 0, 0, 0.3)',
-                  transition: 'all 0.2s ease',
-                  zIndex: 10,
-                }}
-              >
-                {heroVisualMode === '3d' ? (
-                  <>
-                    <Camera size={13} color="#94a3b8" />
-                    <span>View Road Photo</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles size={13} color="#86efac" />
-                    <span>Explore 3D Car Studio</span>
-                  </>
-                )}
-              </button>
+            <Link
+              to="/how-it-works"
+              className="sdh-glass-card"
+            >
+
+              <div className="sdh-glass-icon">
+                <GraduationCap size={28} strokeWidth={1.8} />
+              </div>
+
+              <div className="sdh-glass-content">
+
+                <span>YOUR DRIVING JOURNEY</span>
+
+                <h2>Prepare. Practise. Drive.</h2>
+
+                <p>
+                  Find the right service and take the next
+                  step towards becoming a confident driver.
+                </p>
+
+              </div>
+
+              <div className="sdh-glass-arrow">
+                <ArrowUpRight size={20} />
+              </div>
+
+            </Link>
+
+            <div
+              className="sdh-image-caption"
+              aria-hidden="true"
+            >
+              <span />
+              YOUR JOURNEY. YOUR PACE.
             </div>
-
-            {heroVisualMode === '3d' ? (
-              <Suspense
-                fallback={
-                  <div
-                    style={{
-                      minHeight: '440px',
-                      borderRadius: '24px',
-                      background: 'rgba(7, 23, 43, 0.8)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#94a3b8',
-                    }}
-                  >
-                    <span>Loading 3D Car Experience...</span>
-                  </div>
-                }
-              >
-                <HeroCarCanvas />
-              </Suspense>
-            ) : (
-              <>
-                <Link
-                  to="/how-it-works"
-                  className="sdh-glass-card"
-                >
-                  <div className="sdh-glass-icon">
-                    <GraduationCap size={28} strokeWidth={1.8} />
-                  </div>
-
-                  <div className="sdh-glass-content">
-                    <span>YOUR DRIVING JOURNEY</span>
-                    <h2>Prepare. Practise. Drive.</h2>
-                    <p>
-                      Find the right service and take the next
-                      step towards becoming a confident driver.
-                    </p>
-                  </div>
-
-                  <div className="sdh-glass-arrow">
-                    <ArrowUpRight size={20} />
-                  </div>
-                </Link>
-
-                <div
-                  className="sdh-image-caption"
-                  aria-hidden="true"
-                >
-                  <span />
-                  YOUR JOURNEY. YOUR PACE.
-                </div>
-              </>
-            )}
 
           </div>
 

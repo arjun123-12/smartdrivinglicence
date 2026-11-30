@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState } from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle, AlertTriangle, Award, Car, Clock, ArrowRight, ShieldCheck, FileText, Compass } from 'lucide-react';
 import TiltCard from '../components/effects/TiltCard';
@@ -6,12 +6,10 @@ import ScrollReveal from '../components/effects/ScrollReveal';
 import MagneticButton from '../components/effects/MagneticButton';
 import PageHeading from '../components/typography/PageHeading';
 import SectionHeading from '../components/typography/SectionHeading';
-import JourneyObjects3D from '../components/3d/JourneyObjects3D';
 
 const RoadScenario3D = lazy(() => import('../components/3d/RoadScenario3D'));
 
 export default function HowItWorks() {
-  const [activeJourneyStep, setActiveJourneyStep] = useState(0);
   return (
     <div className="scene-perspective-container">
       {/* 3D Page Header */}
@@ -47,35 +45,14 @@ export default function HowItWorks() {
 
         {/* Step by step */}
         <div style={{ maxWidth: '960px', margin: '0 auto 4rem auto' }}>
-          <h2 style={{ textAlign: 'center', marginBottom: '1rem', color: '#ffffff', fontSize: '2rem', fontWeight: 800 }}>
+          <h2 style={{ textAlign: 'center', marginBottom: '2.5rem', color: '#ffffff', fontSize: '2rem', fontWeight: 800 }}>
             Your 4-Step Journey to a South Australian Licence
           </h2>
-          <p style={{ textAlign: 'center', color: '#94a3b8', fontSize: '1rem', maxWidth: '620px', margin: '0 auto 2rem auto' }}>
-            Click any milestone below to inspect its interactive 3D automotive object:
-          </p>
 
-          {/* Interactive 3D Milestone Object Display */}
-          <div style={{ maxWidth: '420px', margin: '0 auto 2.5rem auto' }}>
-            <JourneyObjects3D activeStep={activeJourneyStep} />
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             <ScrollReveal direction="up" distance={30} delay={0.1}>
               <TiltCard maxTilt={6} scale={1.01}>
-                <div
-                  onClick={() => setActiveJourneyStep(0)}
-                  style={{
-                    padding: '2rem',
-                    display: 'flex',
-                    gap: '1.5rem',
-                    alignItems: 'flex-start',
-                    cursor: 'pointer',
-                    borderRadius: '20px',
-                    border: activeJourneyStep === 0 ? '1.5px solid #22c55e' : '1px solid rgba(255, 255, 255, 0.1)',
-                    background: activeJourneyStep === 0 ? 'rgba(27, 108, 49, 0.15)' : 'transparent',
-                    transition: 'all 0.25s ease',
-                  }}
-                >
+                <div style={{ padding: '2rem', display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
                   <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'linear-gradient(135deg, #1B6C31 0%, #22c55e 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flexShrink: 0, fontSize: '1.25rem', boxShadow: '0 0 15px rgba(34, 197, 94, 0.4)' }}>
                     1
                   </div>
@@ -91,20 +68,7 @@ export default function HowItWorks() {
 
             <ScrollReveal direction="up" distance={30} delay={0.2}>
               <TiltCard maxTilt={6} scale={1.01}>
-                <div
-                  onClick={() => setActiveJourneyStep(1)}
-                  style={{
-                    padding: '2rem',
-                    display: 'flex',
-                    gap: '1.5rem',
-                    alignItems: 'flex-start',
-                    cursor: 'pointer',
-                    borderRadius: '20px',
-                    border: activeJourneyStep === 1 ? '1.5px solid #22c55e' : '1px solid rgba(255, 255, 255, 0.1)',
-                    background: activeJourneyStep === 1 ? 'rgba(27, 108, 49, 0.15)' : 'transparent',
-                    transition: 'all 0.25s ease',
-                  }}
-                >
+                <div style={{ padding: '2rem', display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
                   <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'linear-gradient(135deg, #1B6C31 0%, #22c55e 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flexShrink: 0, fontSize: '1.25rem', boxShadow: '0 0 15px rgba(34, 197, 94, 0.4)' }}>
                     2
                   </div>
@@ -137,20 +101,7 @@ export default function HowItWorks() {
 
             <ScrollReveal direction="up" distance={30} delay={0.3}>
               <TiltCard maxTilt={6} scale={1.01}>
-                <div
-                  onClick={() => setActiveJourneyStep(2)}
-                  style={{
-                    padding: '2rem',
-                    display: 'flex',
-                    gap: '1.5rem',
-                    alignItems: 'flex-start',
-                    cursor: 'pointer',
-                    borderRadius: '20px',
-                    border: activeJourneyStep === 2 ? '1.5px solid #22c55e' : '1px solid rgba(255, 255, 255, 0.1)',
-                    background: activeJourneyStep === 2 ? 'rgba(27, 108, 49, 0.15)' : 'transparent',
-                    transition: 'all 0.25s ease',
-                  }}
-                >
+                <div style={{ padding: '2rem', display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
                   <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'linear-gradient(135deg, #1B6C31 0%, #22c55e 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flexShrink: 0, fontSize: '1.25rem', boxShadow: '0 0 15px rgba(34, 197, 94, 0.4)' }}>
                     3
                   </div>
@@ -166,20 +117,7 @@ export default function HowItWorks() {
 
             <ScrollReveal direction="up" distance={30} delay={0.4}>
               <TiltCard maxTilt={6} scale={1.01}>
-                <div
-                  onClick={() => setActiveJourneyStep(3)}
-                  style={{
-                    padding: '2rem',
-                    display: 'flex',
-                    gap: '1.5rem',
-                    alignItems: 'flex-start',
-                    cursor: 'pointer',
-                    borderRadius: '20px',
-                    border: activeJourneyStep === 3 ? '1.5px solid #22c55e' : '1px solid rgba(255, 255, 255, 0.1)',
-                    background: activeJourneyStep === 3 ? 'rgba(27, 108, 49, 0.15)' : 'transparent',
-                    transition: 'all 0.25s ease',
-                  }}
-                >
+                <div style={{ padding: '2rem', display: 'flex', gap: '1.5rem', alignItems: 'flex-start' }}>
                   <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: 'linear-gradient(135deg, #1B6C31 0%, #22c55e 100%)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, flexShrink: 0, fontSize: '1.25rem', boxShadow: '0 0 15px rgba(34, 197, 94, 0.4)' }}>
                     4
                   </div>

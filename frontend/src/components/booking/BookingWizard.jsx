@@ -1,5 +1,5 @@
 import '../../styles/booking-wizard.css';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useId } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import bookingService from '../../services/bookingService';
 import paymentService from '../../services/paymentService';
@@ -64,6 +64,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [availableSlots, setAvailableSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
+  const [preferredInstructorId, setPreferredInstructorId] = useState(() => searchParams.get('instructor_id') || '');
+  const slotRequestId = useRef(0);
+  const instructorSelectId = useId();
 
   // Customer form details
   const [customerDetails, setCustomerDetails] = useState({
@@ -177,6 +180,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     if (step === 2 && selectedServiceId && selectedLocationId && selectedDate) {
       fetchSlots();
     }
+    return () => { slotRequestId.current += 1; };
   }, [step, selectedServiceId, selectedLocationId, selectedDate, selectedTransmission]);
 
   // Helper for 7-day quick date navigation
@@ -213,6 +217,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   };
 
   const fetchSlots = async () => {
+    const requestId = ++slotRequestId.current;
+    setAvailableSlots([]);
     setLoadingSlots(true);
     setErrorMessage('');
     setSelectedSlot(null);
@@ -222,19 +228,17 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         location_id: selectedLocationId,
         date: selectedDate,
         transmission: selectedTransmission,
-      });
-      const slots = extractArray(res?.slots || res?.data?.slots || res?.data || res, []);
-      setAvailableSlots(slots);
-      if (slots.length > 0) {
-        setSelectedSlot(slots[0]); // Auto-select first slot so user can proceed immediately
-      }
+      }, { allowMock: false });
+      if (requestId !== slotRequestId.current) return;
+      setAvailableSlots(extractArray(res.slots, []));
     } catch (err) {
+      if (requestId !== slotRequestId.current) return;
       setErrorMessage(err.response?.data?.message || 'Could not fetch availability slots for selected date.');
-      setAvailableSlots([]);
     } finally {
-      setLoadingSlots(false);
+      if (requestId === slotRequestId.current) setLoadingSlots(false);
     }
   };
+
 
   const handleStep1Submit = (e) => {
     e.preventDefault();
@@ -309,6 +313,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   const selectedService = services.find((s) => s.id.toString() === selectedServiceId);
   const selectedLocation = locations.find((l) => l.id.toString() === selectedLocationId);
+
+  const isTestService = [true, 1, '1', 'true'].includes(selectedService?.is_test);
+  const providerLabel = isTestService ? 'Examiner' : 'Instructor';
+  const availableProviders = new Map(availableSlots.map((slot) => [String(slot.instructor_id), slot.instructor_name]));
+  const matchingSlots = preferredInstructorId
+    ? availableSlots.filter((slot) => String(slot.instructor_id) === preferredInstructorId)
+    : availableSlots;
+
 
   if (loadingInitial) {
     return (
@@ -452,6 +464,28 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </button>
             </div>
 
+            <div className="form-group">
+              <label className="form-label" htmlFor={instructorSelectId}>Choose an {providerLabel}</label>
+              <select
+                id={instructorSelectId}
+                className="form-select"
+                value={preferredInstructorId}
+                onChange={(event) => {
+                  setPreferredInstructorId(event.target.value);
+                  setSelectedSlot(null);
+                }}
+              >
+                <option value="">Any available {providerLabel.toLowerCase()}</option>
+                {preferredInstructorId && !availableProviders.has(preferredInstructorId) && (
+                  <option value={preferredInstructorId}>Preferred {providerLabel.toLowerCase()} (no slots shown)</option>
+                )}
+                {Array.from(availableProviders, ([id, name]) => (
+                  <option key={id} value={id}>{name}</option>
+                ))}
+              </select>
+            </div>
+
+
             {/* Quick 7-Day Date Navigation Pills */}
             <div style={{ display: 'flex', gap: '0.5rem', overflowX: 'auto', paddingBottom: '0.5rem', marginBottom: '1rem' }}>
               {getNext7Days().map((d) => {
@@ -501,7 +535,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   style={{ width: 'auto', minWidth: '180px' }}
                   value={selectedDate}
                   min={new Date().toISOString().split('T')[0]}
-                  onChange={(e) => setSelectedDate(e.target.value)}
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedDate(e.target.value);
+                  }}
                 />
                 <button type="button" onClick={fetchSlots} className="button button-sm button-outline">
                   Refresh Availability
@@ -514,12 +550,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <div className="loading-spinner" />
                 <span style={{ marginLeft: '1rem', color: 'var(--color-text-muted)' }}>Checking real-time calendar...</span>
               </div>
-            ) : availableSlots.length === 0 ? (
+            ) : matchingSlots.length === 0 ? (
               <div className="empty-state">
                 <Clock size={40} color="var(--color-text-muted)" style={{ margin: '0 auto' }} />
                 <h3>No Available Slots on This Date</h3>
                 <p style={{ color: 'var(--color-text-muted)', maxWidth: '450px', margin: '0 auto 1rem auto' }}>
-                  All instructors servicing {selectedLocation?.name} are fully booked on {selectedDate}. Try selecting the next available day.
+                  {preferredInstructorId
+                    ? 'Try a different date or choose any available provider.'
+                    : 'Try a different date to see more appointments.'}
                 </p>
                 <button
                   type="button"
@@ -533,7 +571,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               <div>
                 <div className="flex-between" style={{ marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <p style={{ fontWeight: 700, fontSize: 'var(--font-size-sm)', margin: 0 }}>
-                    Select an Appointment Time ({availableSlots.length} available):
+                    Select an Appointment Time ({matchingSlots.length} available):
                   </p>
                   <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-secondary)', fontWeight: 600 }}>
                     {selectedSlot ? `✓ Selected: ${selectedSlot.display_time}` : 'Click any slot to select'}
@@ -541,7 +579,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 </div>
 
                 <div className="slot-grid" style={{ marginBottom: '1.5rem' }}>
-                  {safeArray(availableSlots).map((slot, idx) => {
+                  {matchingSlots.map((slot, idx) => {
                     const isSelected = selectedSlot?.start_time === slot.start_time && selectedSlot?.instructor_id === slot.instructor_id;
                     return (
                       <button
