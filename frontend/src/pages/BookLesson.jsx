@@ -123,24 +123,8 @@ export default function BookLesson() {
 
       {/* 2. LIVE BOOKING ENGINE WIZARD */}
       <section className="fl-booking-section" id="booking-engine">
-        <div className="container">
-          <div className="fl-booking-card">
-            <div className="fl-booking-header">
-              <div className="fl-booking-title-group">
-                <h2>Select Your Location & Available Time Slot</h2>
-                <p>Choose your Adelaide suburb to view real-time available appointments with accredited instructors.</p>
-              </div>
-
-              <div className="fl-price-badge">
-                <span className="fl-price-amount">$99</span>
-                <span className="fl-price-sub">Introductory Special</span>
-              </div>
-            </div>
-
-            <div className="premium-booking-wizard">
-              <BookingWizard defaultServiceSlug="first-lesson-assessment" forcedIsTest={false} />
-            </div>
-          </div>
+        <div className="container" style={{ maxWidth: '1160px' }}>
+          <BookingWizard defaultServiceSlug="first-lesson-assessment" forcedIsTest={false} />
         </div>
       </section>
 

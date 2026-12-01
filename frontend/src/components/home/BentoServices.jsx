@@ -67,9 +67,6 @@ export default function BentoServices({ services = [] }) {
                       <strong>$240.00</strong>
                       <span>AUD</span>
                     </div>
-                    <Link to="/book-test" className="button button-primary bento-vort__book">
-                      Book VORT Test <ArrowRight size={16} aria-hidden="true" />
-                    </Link>
                   </div>
                 </article>
               </TiltCard>
@@ -78,81 +75,68 @@ export default function BentoServices({ services = [] }) {
 
           {/* 2. Bento Card: First-Time Learner Lessons (5 cols desktop) */}
           <div style={{ gridColumn: 'span 12', '@media(min-width: 992px)': { gridColumn: 'span 5' } }} className="bento-col-5">
-            <ScrollReveal delay={0.2}>
-              <TiltCard maxTilt={8} glareOpacity={0.2}>
-                <div
-                  style={{
-                    backgroundColor: '#FFFFFF',
-                    borderRadius: '20px',
-                    padding: '2.5rem',
-                    height: '100%',
-                    border: '1px solid var(--color-border, #DCE5DE)',
-                    boxShadow: '0 16px 36px rgba(13, 38, 69, 0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: '12px',
-                        backgroundColor: 'var(--color-primary-light, #EBF5EE)',
-                        color: 'var(--color-primary, #1B6C31)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginBottom: '1.25rem',
-                      }}
-                    >
-                      <Car size={26} />
-                    </div>
-
-                    <h3 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--color-secondary, #0D2645)', marginBottom: '0.5rem' }}>
-                      Standard Driving Lessons
-                    </h3>
-
-                    <p style={{ color: 'var(--color-text-muted, #5A6E7F)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-                      Zero-stress, patient private lessons for beginner and intermediate drivers. Full 75-hour logbook signoffs and defensive road craft.
-                    </p>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
-                        <CheckCircle2 size={15} color="#1B6C31" /> Free home, school, or work pickup
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
-                        <CheckCircle2 size={15} color="#1B6C31" /> Dual-control automatic transmission
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
-                        <CheckCircle2 size={15} color="#1B6C31" /> Logbook competency progression
-                      </div>
-                    </div>
+            <TiltCard maxTilt={0} scale={1}>
+              <div
+                style={{
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: '20px',
+                  padding: '2.5rem',
+                  height: '100%',
+                  border: '1px solid var(--color-border, #DCE5DE)',
+                  boxShadow: '0 16px 36px rgba(13, 38, 69, 0.06)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      borderRadius: '12px',
+                      backgroundColor: 'var(--color-primary-light, #EBF5EE)',
+                      color: 'var(--color-primary, #1B6C31)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: '1.25rem',
+                    }}
+                  >
+                    <Car size={26} />
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '1.25rem' }}>
-                    <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-primary, #1B6C31)' }}>
-                      $85.00 <span style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: 500 }}>/ hr</span>
+                  <h3 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--color-secondary, #0D2645)', marginBottom: '0.5rem' }}>
+                    Standard Driving Lessons
+                  </h3>
+
+                  <p style={{ color: 'var(--color-text-muted, #5A6E7F)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: '1.25rem' }}>
+                    Zero-stress, patient private lessons for beginner and intermediate drivers. Full 75-hour logbook signoffs and defensive road craft.
+                  </p>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
+                      <CheckCircle2 size={15} color="#1B6C31" /> Free home, school, or work pickup
                     </div>
-                    <Link
-                      to="/book-lesson"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        color: 'var(--color-primary, #1B6C31)',
-                        fontWeight: 700,
-                        fontSize: '0.9rem',
-                        textDecoration: 'none',
-                      }}
-                    >
-                      Book Lesson <ArrowRight size={14} />
-                    </Link>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
+                      <CheckCircle2 size={15} color="#1B6C31" /> Dual-control automatic transmission
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
+                      <CheckCircle2 size={15} color="#1B6C31" /> Logbook competency progression
+                    </div>
                   </div>
                 </div>
-              </TiltCard>
-            </ScrollReveal>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '1.25rem' }}>
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-primary, #1B6C31)' }}>
+                    $85.00 <span style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: 500 }}>/ hr</span>
+                  </div>
+                  <Link to="/book-lesson" className="button button-primary bento-lesson-book">
+                    Book Lesson <ArrowRight size={16} aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </TiltCard>
           </div>
 
           {/* 3. Bento Card: Pre-VORT Mock Driving Test (4 cols desktop) */}

@@ -121,7 +121,7 @@ export default function GlobalAtmosphere() {
   }
 
   return (
-    <div className="global-3d-background-canvas" aria-hidden="true">
+    <div className="global-3d-background-canvas" aria-hidden="true" inert>
       <Canvas
         camera={{ position: [0, 1, 10], fov: 60 }}
         dpr={dpr}

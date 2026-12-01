@@ -449,15 +449,7 @@
   font-weight: 850;
 }
 
-.bento-vort__book.button-primary {
-  border-color: #a7edb6;
-  border-radius: 12px;
-  background: #a7edb6;
-  color: #103423;
-  box-shadow: 0 4px 0 #47885a;
-}
-
-.bento-vort__book.button-primary:hover {
-  background: #c1f5cd;
-  color: #103423;
+.bento-lesson-book {
+  min-height: 44px;
+  user-select: none;
 }

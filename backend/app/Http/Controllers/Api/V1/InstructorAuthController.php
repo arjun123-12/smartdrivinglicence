@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -36,6 +37,8 @@ class InstructorAuthController extends Controller
             'experience_years' => 'required|integer|min:0|max:50',
             'languages' => 'required',
             'bio' => 'required|string|min:20|max:3000',
+            'location_ids' => 'required|array|min:1',
+            'location_ids.*' => ['required', 'integer', 'distinct', Rule::exists('locations', 'id')->where('is_active', true)],
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
 
             // Vehicle
@@ -119,6 +122,8 @@ class InstructorAuthController extends Controller
                 'base_hourly_rate' => 85.00,
                 'vort_test_rate' => 240.00,
             ]);
+
+            $instructor->locations()->sync($validated['location_ids']);
 
             AuditLog::create([
                 'user_id' => $user->id,

@@ -217,7 +217,7 @@ export default function LessonPackages() {
                 const hourlyRate = Math.round(Number(pkg.current_price || 0) / Math.max(1, Number(pkg.lesson_hours || 1)));
                 return (
                   <ScrollReveal key={pkg.id} direction="up" distance={30} delay={idx * 0.08}>
-                    <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
+                    <TiltCard maxTilt={8} scale={1.02} stableActionTarget=".pkg-book-btn" style={{ height: '100%' }}>
                       <div
                         className={`pkg-card-premium ${pkg.is_featured ? 'featured' : ''}`}
                         style={{ height: '100%', margin: 0, display: 'flex', flexDirection: 'column' }}

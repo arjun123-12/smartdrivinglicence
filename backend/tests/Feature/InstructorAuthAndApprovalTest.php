@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Instructor;
+use App\Models\Location;
 use App\Models\SmsOtp;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -38,6 +39,7 @@ class InstructorAuthAndApprovalTest extends TestCase
                 'experience_years',
                 'languages',
                 'bio',
+                'location_ids',
                 'car_make',
                 'car_model',
                 'car_year',
@@ -57,6 +59,8 @@ class InstructorAuthAndApprovalTest extends TestCase
         $wwcc = UploadedFile::fake()->create('wwcc.pdf', 500, 'application/pdf');
         $licence = UploadedFile::fake()->create('licence.jpg', 500, 'image/jpeg');
         $permit = UploadedFile::fake()->create('permit.pdf', 500, 'application/pdf');
+        $suburb = Location::create(['name' => 'Test Suburb', 'postcode' => '5000', 'state' => 'SA', 'is_active' => true]);
+        $centre = Location::create(['name' => 'Test Centre', 'postcode' => '5001', 'state' => 'SA', 'is_active' => true, 'is_test_centre' => true]);
 
         $response = $this->post('/api/v1/instructors/signup', [
             'name' => 'Oliver Test Trainer',
@@ -67,6 +71,7 @@ class InstructorAuthAndApprovalTest extends TestCase
             'experience_years' => 4,
             'languages' => json_encode(['English', 'Spanish']),
             'bio' => 'Experienced driving instructor specializing in anxious learners and first-time pass rates.',
+            'location_ids' => [$suburb->id, $centre->id],
             'car_make' => 'Toyota',
             'car_model' => 'Corolla Hybrid',
             'car_year' => 2023,
@@ -92,6 +97,11 @@ class InstructorAuthAndApprovalTest extends TestCase
             'car_transmission' => 'auto',
             'car_rego' => 'S123TST',
         ]);
+
+        $this->assertEqualsCanonicalizing(
+            [$suburb->id, $centre->id],
+            Instructor::findOrFail($response->json('instructor_id'))->locations()->pluck('locations.id')->all(),
+        );
 
         $this->assertDatabaseHas('sms_otps', [
             'phone' => '+61412999888',

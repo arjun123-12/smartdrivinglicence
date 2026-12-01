@@ -12,6 +12,7 @@ export default function TiltCard({
   perspective = 1200,
   scale = 1.02,
   glare = true,
+  stableActionTarget,
   style = {},
   ...props
 }) {
@@ -22,7 +23,7 @@ export default function TiltCard({
 
   const handleMouseMove = useCallback(
     (e) => {
-      if (!cardRef.current) return;
+      if (!cardRef.current || (stableActionTarget && e.target.closest(stableActionTarget))) return;
       const rect = cardRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -41,7 +42,7 @@ export default function TiltCard({
       );
       setGlarePos({ x: glareX, y: glareY });
     },
-    [maxTilt, perspective, scale]
+    [maxTilt, perspective, scale, stableActionTarget]
   );
 
   const handleMouseEnter = () => setIsHovered(true);

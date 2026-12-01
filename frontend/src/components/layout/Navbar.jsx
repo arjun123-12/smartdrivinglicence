@@ -96,8 +96,8 @@ export default function Navbar({ isHomePage = false }) {
   };
 
   const navItems = [
-    { to: '/book-test', label: 'Book a Test' },
     { to: '/book-lesson', label: 'Driving Lessons' },
+    { to: '/book-test', label: 'Book a Test' },
     { to: '/lesson-packages', label: 'Packages' },
     { to: '/instructors', label: 'Instructors' },
     { to: '/locations', label: 'Locations' },

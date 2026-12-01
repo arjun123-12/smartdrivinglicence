@@ -16,6 +16,7 @@ export const authService = {
   },
 
   async login(credentials, options = {}) {
+    const requirePreview = Boolean(options.isSecureLogin || options.require_preview);
     const email = (credentials?.email || '').toLowerCase().trim();
     const password = (credentials?.password || '').trim();
 
@@ -35,15 +36,20 @@ export const authService = {
     try {
       const payload = {
         ...credentials,
-        require_preview: options.isSecureLogin || options.require_preview || false,
+        require_preview: requirePreview,
       };
-      const response = await api.post('/auth/login', payload);
+      const response = await api.post('/auth/login', payload, { skipDemoAuth: requirePreview });
+      if (requirePreview && (!response.data?.token || response.data.token.startsWith('static-') || !response.data.user)) {
+        throw new Error('Preview login requires a valid session from the booking server.');
+      }
       if (response.data.token) {
         localStorage.setItem('smartdriving_token', response.data.token);
         localStorage.setItem('smartdriving_user', JSON.stringify(response.data.user));
       }
       return response.data;
     } catch (err) {
+      if (requirePreview) throw err;
+
       // Offline / other PC fallback: log in using embedded static credentials
       if (isStaticAdmin) {
         const token = 'static-admin-token-' + Date.now();

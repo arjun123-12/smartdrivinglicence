@@ -13,10 +13,13 @@ class Instructor extends Model
         'phone',
         'phone_verified_at',
         'profile_image',
+        'vehicle_photo_url',
+        'booking_gallery',
         'bio',
         'experience_years',
         'qualifications',
         'verification_status',
+        'wwcc_verified',
         'admin_feedback',
         'is_examiner',
         'examiner_accreditation_no',
@@ -40,6 +43,7 @@ class Instructor extends Model
      * Fields hidden from public serialization to protect identity documents and private details.
      */
     protected $hidden = [
+        'google_calendar_refresh_token',
         'doc_wwcc_path',
         'doc_licence_path',
         'doc_permit_path',
@@ -47,7 +51,9 @@ class Instructor extends Model
     ];
 
     protected $casts = [
+        'google_calendar_refresh_token' => 'encrypted',
         'is_examiner' => 'boolean',
+        'wwcc_verified' => 'boolean',
         'car_dual_controls' => 'boolean',
         'is_active' => 'boolean',
         'experience_years' => 'integer',
@@ -55,6 +61,7 @@ class Instructor extends Model
         'base_hourly_rate' => 'decimal:2',
         'vort_test_rate' => 'decimal:2',
         'languages' => 'array',
+        'booking_gallery' => 'array',
         'display_order' => 'integer',
     ];
 

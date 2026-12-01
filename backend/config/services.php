@@ -49,6 +49,12 @@ return [
         ],
     ],
 
+    'google_calendar' => [
+        'client_id' => env('GOOGLE_CALENDAR_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CALENDAR_CLIENT_SECRET'),
+        'redirect_uri' => env('GOOGLE_CALENDAR_REDIRECT_URI'),
+    ],
+
     'site' => [
         'development_mode' => (bool) env('SITE_DEVELOPMENT_MODE', false),
         'tester_emails' => array_filter(array_map('trim', explode(',', env('SITE_TESTER_EMAILS', 'tester@smartdriving.com.au,stripetest@smartdriving.com.au')))),

@@ -6,7 +6,6 @@ import MagneticButton from '../effects/MagneticButton';
 import SectionHeading from '../typography/SectionHeading';
 import {
   Compass,
-  FileCheck,
   ShieldCheck,
   Award,
   ArrowRight,
@@ -52,26 +51,11 @@ export default function RoadJourney() {
     },
     {
       step: '03',
-      title: 'Pre-VORT Mock Maneuvers Masterclass',
-      subtitle: 'Zero Critical Errors',
-      desc: 'Rehearse the 5 mandatory VORT maneuvers: Reverse Parallel Park, 3-Point Turn, Kerb Stop, Angle Parking, and U-Turn. Evaluated against official DIT criteria so no unexpected surprises occur on test day.',
-      icon: FileCheck,
-      badge: 'Step 3: Test Readiness',
-      highlights: [
-        'Exact test route simulation',
-        'Reverse parallel park precision',
-        'Mock score sheet debrief',
-      ],
-      link: '/mock-test',
-      linkText: 'Check Test Criteria',
-    },
-    {
-      step: '04',
       title: 'Pass VORT & Claim P-Plates',
       subtitle: 'Drive Solo Across Australia',
       desc: 'Sit your official VORT driving test with an Authorised Examiner at an official Adelaide testing centre (Marion, Thebarton, Port Adelaide, Regency Park). Warm up right before test, pass, and celebrate your P-plates!',
       icon: Award,
-      badge: 'Step 4: Freedom',
+      badge: 'Step 3: Freedom',
       highlights: [
         '45-min pre-test warmup drive',
         'Dual-control vehicle test hire',
@@ -98,18 +82,18 @@ export default function RoadJourney() {
           eyebrow="The Adelaide Licence Journey"
           eyebrowIcon={Compass}
           liveDot={true}
-          title="From Learner Ls to Provisional Ps in 4 Simple Steps"
+          title="From Learner Ls to Provisional Ps in 3 Simple Steps"
           highlightWord="Provisional Ps"
           subtitle="No guesswork, no stress. Follow our proven South Australian training roadmap designed to get you test-ready and licensed with first-time confidence."
           theme="light"
           size="lg"
         />
 
-        {/* 4-Step Interactive Grid */}
+        {/* Interactive Step Grid */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
             gap: '1.75rem',
             position: 'relative',
           }}

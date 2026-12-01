@@ -15,6 +15,7 @@ use App\Models\Payment;
 use App\Models\ServiceType;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\GoogleCalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -102,6 +103,9 @@ class BookingController extends Controller
 
         // Execute in database transaction with row locking
         $booking = DB::transaction(function () use ($request, $validated, $startTime, $endTime) {
+            $instructor = Instructor::whereKey($validated['instructor_id'])->lockForUpdate()->firstOrFail();
+            app(GoogleCalendarService::class)->ensureFree($instructor, $startTime, $endTime);
+
             // 1. Double booking lock & verification
             $conflictingBooking = Booking::where('instructor_id', $validated['instructor_id'])
                 ->whereIn('booking_status', ['confirmed', 'pending', 'in_progress'])
@@ -146,7 +150,7 @@ class BookingController extends Controller
 
             // 3. Compute price snapshot
             $service = ServiceType::findOrFail($validated['service_type_id']);
-            $instructor = Instructor::findOrFail($validated['instructor_id']);
+
             $package = !empty($validated['package_id']) ? LessonPackage::find($validated['package_id']) : null;
 
             if ($package) {

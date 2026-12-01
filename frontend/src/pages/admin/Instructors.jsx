@@ -36,7 +36,12 @@ export default function AdminInstructors() {
     email: '',
     phone: '',
     bio: '',
+    profile_image: '',
+    vehicle_photo_url: '',
+    booking_gallery: '',
+    languages: 'English',
     is_examiner: false,
+    wwcc_verified: false,
     examiner_accreditation_no: '',
     car_transmission: 'auto',
     car_model: 'Toyota Corolla Hybrid',
@@ -98,14 +103,19 @@ export default function AdminInstructors() {
       email: '',
       phone: '',
       bio: '',
+      profile_image: '',
+      vehicle_photo_url: '',
+      booking_gallery: '',
+      languages: 'English',
       is_examiner: false,
+      wwcc_verified: false,
       examiner_accreditation_no: '',
       car_transmission: 'auto',
       car_model: 'Toyota Corolla Hybrid',
       car_year: '2023',
       base_hourly_rate: 85.0,
       vort_test_rate: 240.0,
-      location_ids: [1, 2],
+      location_ids: [],
     });
     setModalOpen(true);
   };
@@ -117,7 +127,12 @@ export default function AdminInstructors() {
       email: inst.email,
       phone: inst.phone,
       bio: inst.bio || '',
+      profile_image: inst.profile_image || '',
+      vehicle_photo_url: inst.vehicle_photo_url || '',
+      booking_gallery: safeArray(inst.booking_gallery).join('\n'),
+      languages: safeArray(inst.languages).join(', '),
       is_examiner: inst.is_examiner,
+      wwcc_verified: Boolean(inst.wwcc_verified),
       examiner_accreditation_no: inst.examiner_accreditation_no || '',
       car_transmission: inst.car_transmission || 'auto',
       car_model: inst.car_model || 'Toyota Corolla Hybrid',
@@ -133,11 +148,18 @@ export default function AdminInstructors() {
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = {
+        ...formData,
+        profile_image: formData.profile_image.trim() || null,
+        vehicle_photo_url: formData.vehicle_photo_url.trim() || null,
+        booking_gallery: formData.booking_gallery.split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
+        languages: formData.languages.split(',').map((language) => language.trim()).filter(Boolean),
+      };
       if (editingId) {
-        await adminService.updateInstructor(editingId, formData);
+        await adminService.updateInstructor(editingId, payload);
         setAlertMsg('Instructor details updated successfully.');
       } else {
-        await adminService.createInstructor(formData);
+        await adminService.createInstructor(payload);
         setAlertMsg('New instructor created successfully.');
       }
       setModalOpen(false);
@@ -161,6 +183,7 @@ export default function AdminInstructors() {
     } catch (err) {
       // Fallback display if offline/mock
       setReviewData({
+        locations: inst.locations,
         id: inst.id,
         name: inst.name,
         email: inst.email,
@@ -387,6 +410,7 @@ export default function AdminInstructors() {
                           />
                           <div>
                             <div style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{inst.name}</div>
+                            <div className="form-hint">Service areas: {safeArray(inst.locations).map((location) => location.name).join(', ') || 'None selected'}</div>
                             <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{inst.email} | {inst.phone}</div>
                           </div>
                         </div>
@@ -531,6 +555,7 @@ export default function AdminInstructors() {
                   <div style={{ fontSize: '13px', color: '#1e293b' }}>
                     <div><strong>Instruction Experience:</strong> {reviewData.experience_years || 'N/A'} years</div>
                     <div><strong>Languages Spoken:</strong> {Array.isArray(reviewData.languages) ? reviewData.languages.join(', ') : 'English'}</div>
+                    <div><strong>Service areas:</strong> {safeArray(reviewData.locations).map((location) => location.name).join(', ') || 'None selected'}</div>
                     {reviewData.bio && (
                       <p style={{ marginTop: '0.5rem', fontStyle: 'italic', background: '#fdfdfd', padding: '0.6rem', border: '1px solid #f1f5f9', borderRadius: '6px' }}>
                         "{reviewData.bio}"
@@ -750,14 +775,16 @@ export default function AdminInstructors() {
 
               <div className="grid grid-2">
                 <div className="form-group">
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', height: '42px', fontWeight: 700 }}>
-                    <input
-                      type="checkbox"
-                      checked={formData.is_examiner}
-                      onChange={(e) => setFormData({ ...formData, is_examiner: e.target.checked })}
-                    />
-                    Authorised VORT Examiner
-                  </label>
+                  <label className="form-label" htmlFor="instructor-role">Booking role</label>
+                  <select
+                    id="instructor-role"
+                    className="form-select"
+                    value={formData.is_examiner ? 'examiner' : 'instructor'}
+                    onChange={(e) => setFormData({ ...formData, is_examiner: e.target.value === 'examiner' })}
+                  >
+                    <option value="instructor">Driving Instructor</option>
+                    <option value="examiner">Authorised VORT Examiner</option>
+                  </select>
                 </div>
                 {formData.is_examiner && (
                   <div className="form-group">
@@ -815,6 +842,41 @@ export default function AdminInstructors() {
                   onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                 />
               </div>
+
+              <div className="grid grid-2">
+                <label className="form-group">
+                  <span className="form-label">Profile photo URL</span>
+                  <input className="form-control" value={formData.profile_image} onChange={(e) => setFormData({ ...formData, profile_image: e.target.value })} />
+                </label>
+                <label className="form-group">
+                  <span className="form-label">Vehicle photo URL</span>
+                  <input type="url" className="form-control" value={formData.vehicle_photo_url} onChange={(e) => setFormData({ ...formData, vehicle_photo_url: e.target.value })} />
+                </label>
+                <label className="form-group">
+                  <span className="form-label">Languages (comma-separated)</span>
+                  <input className="form-control" value={formData.languages} onChange={(e) => setFormData({ ...formData, languages: e.target.value })} />
+                </label>
+                <label className="form-group">
+                  <span className="form-label">Learner pass photos (one URL per line, up to six)</span>
+                  <textarea className="form-control" rows={3} value={formData.booking_gallery} onChange={(e) => setFormData({ ...formData, booking_gallery: e.target.value })} />
+                </label>
+              </div>
+              <label className="form-group">
+                <span className="form-label">
+                  <input type="checkbox" checked={formData.wwcc_verified}
+                    onChange={(event) => setFormData({ ...formData, wwcc_verified: event.target.checked })} />
+                  {' '}WWCC verified
+                </span>
+              </label>
+              <label className="form-group">
+                <span className="form-label">Booking locations</span>
+                <select className="form-select" multiple size={5} value={formData.location_ids.map(String)}
+                  onChange={(e) => setFormData({ ...formData, location_ids: Array.from(e.target.selectedOptions, (option) => Number(option.value)) })}>
+                  {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
+                </select>
+                <span className="form-hint">Hold Ctrl or Command to select multiple locations.</span>
+              </label>
+
 
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
                 <button type="button" onClick={() => setModalOpen(false)} className="button button-outline">

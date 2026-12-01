@@ -190,46 +190,8 @@ export default function MockTest() {
 
       {/* 3. BOOKING ENGINE WIZARD */}
       <section style={{ padding: 'clamp(40px, 5vw, 64px) 0' }}>
-        <div className="mock-booking-card-wrap">
-          <div className="mock-booking-card glass-panel-3d" style={{ background: '#ffffff' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '16px',
-                marginBottom: '28px',
-                paddingBottom: '20px',
-                borderBottom: '1px solid #f1f5f9',
-              }}
-            >
-              <div>
-                <h2 style={{ fontSize: '22px', fontWeight: 850, color: '#0f172a', margin: '0 0 4px' }}>
-                  Book Your VORT Mock Test & Assessment
-                </h2>
-                <p style={{ color: '#64748b', fontSize: '13.5px', margin: 0 }}>
-                  Select your suburb or preferred test centre hub (Thebarton, Port Adelaide, Marion) to view available slots.
-                </p>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: '#eaf7ef',
-                  border: '1.5px solid #86efac',
-                  borderRadius: '14px',
-                  padding: '8px 16px',
-                  color: '#15803d',
-                  textAlign: 'right',
-                }}
-              >
-                <div style={{ fontSize: '20px', fontWeight: 900 }}>$190 AUD</div>
-                <div style={{ fontSize: '11px', fontWeight: 700 }}>90-Min Full Mock Assessment</div>
-              </div>
-            </div>
-
-            <BookingWizard defaultServiceSlug="vort-mock-test" forcedIsTest={false} />
-          </div>
+        <div className="container" style={{ maxWidth: '1160px' }}>
+          <BookingWizard defaultServiceSlug="vort-mock-test" forcedIsTest={false} />
         </div>
       </section>
 

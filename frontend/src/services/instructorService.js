@@ -23,6 +23,11 @@ export const instructorService = {
   },
 
   // Instructor Onboarding & SMS Verification
+  async getServiceAreas() {
+    const { data } = await api.get('/locations');
+    return data.data;
+  },
+
   async signup(formData) {
     const res = await api.post('/instructors/signup', formData, {
       headers: {

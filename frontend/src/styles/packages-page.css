@@ -274,6 +274,9 @@
 }
 
 .pkg-book-btn {
+  position: relative;
+  z-index: 1;
+  cursor: pointer;
   width: 100%;
   padding: 13px 20px;
   border-radius: 12px;
@@ -287,6 +290,10 @@
   gap: 8px;
   transition: all 0.2s ease;
   margin-top: auto;
+}
+
+.pkg-book-btn svg {
+  pointer-events: none;
 }
 
 .pkg-book-btn.primary {

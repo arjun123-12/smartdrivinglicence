@@ -69,6 +69,9 @@ class StripePaymentService
 
         // 1. Transaction to atomically reserve slot and calculate server-side price
         $booking = DB::transaction(function () use ($validated, $startTime, $endTime, $authenticatedUser, $clientIp, $userAgent) {
+            $instructor = Instructor::whereKey($validated['instructor_id'])->lockForUpdate()->firstOrFail();
+            app(GoogleCalendarService::class)->ensureFree($instructor, $startTime, $endTime);
+
             // Check double-booking conflicts (active or unexpired pending holds)
             $conflictingBooking = Booking::where('instructor_id', $validated['instructor_id'])
                 ->where(function ($q) {
@@ -119,7 +122,7 @@ class StripePaymentService
 
             // Calculate price strictly from server-side database models
             $service = ServiceType::findOrFail($validated['service_type_id']);
-            $instructor = Instructor::findOrFail($validated['instructor_id']);
+
             $package = !empty($validated['package_id']) ? LessonPackage::find($validated['package_id']) : null;
 
             if ($package) {
@@ -307,6 +310,12 @@ class StripePaymentService
             ]);
             abort(422, 'The reservation for this slot has expired. Please select a fresh appointment slot.');
         }
+
+        app(GoogleCalendarService::class)->ensureFree(
+            $booking->instructor,
+            $booking->start_time,
+            $booking->end_time
+        );
 
         // Check latest payment record
         $latestPayment = Payment::where('booking_id', $booking->id)->latest()->first();
