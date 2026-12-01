@@ -1,6 +1,5 @@
 import React, { lazy, Suspense, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarDays, CarFront, CircleDot, Route, ShieldCheck } from 'lucide-react';
+import { CarFront, CircleDot, Route, ShieldCheck } from 'lucide-react';
 import SectionHeading from '../typography/SectionHeading';
 import '../../styles/vort-practice.css';
 
@@ -46,11 +45,6 @@ export default function WhatIsVort() {
             ))}
           </ul>
 
-          <Link to="/book-test" className="vort-practice__book">
-            <CalendarDays aria-hidden="true" />
-            Book Your VORT Test
-            <ArrowRight aria-hidden="true" />
-          </Link>
         </div>
       </div>
 
