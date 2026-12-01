@@ -5,7 +5,7 @@
 
 .vort-booking-hero {
   background: radial-gradient(ellipse at 85% 25%, #1d513e, transparent 55%), #0a192d;
-  padding-block: clamp(3rem, 8vw, 7rem);
+  padding-block: clamp(2.5rem, 6vw, 4.5rem);
 }
 
 .vort-booking-hero__layout {
@@ -60,15 +60,15 @@
 
 .vort-booking-body {
   display: grid;
-  gap: clamp(3.5rem, 8vw, 6.5rem);
-  padding-block: clamp(3rem, 7vw, 6rem);
+  gap: clamp(2.5rem, 5vw, 4.5rem);
+  padding-block: clamp(2.25rem, 5vw, 4.25rem);
 }
 
 .vort-booking-section {
-  width: min(100%, 73rem);
+  width: min(100%, 74rem);
   min-width: 0;
   margin-inline: auto;
-  scroll-margin-top: 7rem;
+  scroll-margin-top: 6.5rem;
 }
 
 .vort-booking-notice {

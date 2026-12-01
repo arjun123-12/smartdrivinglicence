@@ -5,10 +5,11 @@ import bookingService from '../../services/bookingService';
 
 const LocationPickerMap = lazy(() => import('./LocationPickerMap'));
 import packageService from '../../services/packageService';
+import instructorService from '../../services/instructorService';
 import paymentService from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockServices, mockLocations, mockPackages } from '../../services/mockData';
+import { mockServices, mockLocations, mockPackages, mockInstructors } from '../../services/mockData';
 import {
   Calendar,
   Clock,
@@ -24,6 +25,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Sunrise,
   Sun,
   Moon,
@@ -134,6 +136,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [services, setServices] = useState([]);
   const [locations, setLocations] = useState([]);
   const [packages, setPackages] = useState([]);
+  const [catalogInstructors, setCatalogInstructors] = useState([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
   // Selections
@@ -223,11 +226,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           bookingService.getServices(),
           bookingService.getLocations(),
           packageService.getPackages(),
+          instructorService.getInstructors(),
         ]);
 
         const servicesRes = results[0].status === 'fulfilled' ? extractArray(results[0].value, mockServices) : mockServices;
         const locationsRes = results[1].status === 'fulfilled' ? extractArray(results[1].value, mockLocations) : mockLocations;
         const packagesRes = results[2].status === 'fulfilled' ? extractArray(results[2].value, mockPackages) : mockPackages;
+        const instructorsRes = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
 
         let filteredServices = servicesRes;
         if (forcedIsTest !== null && forcedIsTest !== undefined) {
@@ -241,6 +246,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setServices(filteredServices);
         setLocations(locationsRes);
         setPackages(packagesRes);
+        setCatalogInstructors(instructorsRes);
 
         let serviceToSelect = null;
         if (searchParams.get('service_id')) {
@@ -278,6 +284,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setServices(fallbackServices);
         setLocations(mockLocations);
         setPackages(mockPackages);
+        setCatalogInstructors(mockInstructors);
         if (fallbackServices.length > 0) setSelectedServiceId(fallbackServices[0].id.toString());
         if (mockLocations.length > 0) {
           setSelectedLocationId(mockLocations[0].id.toString());
@@ -323,8 +330,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       setAvailableSlots(slots);
       setBookingInstructors(instructors);
       setPreferredInstructorId((id) =>
+        !id ||
+        instructors.length === 0 ||
         instructors.some((instructor) => String(instructor.id) === id) ||
-        slots.some((slot) => String(slot.instructor_id) === id) ? id : ''
+        slots.some((slot) => String(slot.instructor_id) === id)
+          ? id
+          : ''
       );
     } catch (err) {
       if (requestId !== slotRequestId.current) return;
@@ -436,6 +447,55 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     return map;
   }, [availableSlots, bookingInstructors]);
 
+  // Rich list for Examiner / Instructor dropdown (merges live location providers with catalog metadata)
+  const selectableProviders = useMemo(() => {
+    const catalogById = new Map(safeArray(catalogInstructors).map((inst) => [String(inst.id), inst]));
+    const slotPriceById = new Map();
+    const slotCarById = new Map();
+    availableSlots.forEach((slot) => {
+      const key = String(slot.instructor_id);
+      if (!slotPriceById.has(key) && slot.price) slotPriceById.set(key, slot.price);
+      if (!slotCarById.has(key) && slot.car_model) slotCarById.set(key, slot.car_model);
+    });
+
+    if (bookingInstructors.length > 0 || availableProviders.size > 0) {
+      const merged = new Map();
+      safeArray(bookingInstructors).forEach((inst) => {
+        const key = String(inst.id);
+        const cat = catalogById.get(key) || {};
+        merged.set(key, {
+          ...cat,
+          ...inst,
+          id: key,
+          rate: slotPriceById.get(key) || (isTestService ? cat.vort_test_rate : cat.base_hourly_rate),
+          car_model: inst.car_model || slotCarById.get(key) || cat.car_model,
+        });
+      });
+      availableProviders.forEach((name, key) => {
+        if (!merged.has(key)) {
+          const cat = catalogById.get(key) || {};
+          merged.set(key, {
+            ...cat,
+            id: key,
+            name,
+            rate: slotPriceById.get(key) || (isTestService ? cat.vort_test_rate : cat.base_hourly_rate),
+            car_model: slotCarById.get(key) || cat.car_model,
+          });
+        }
+      });
+      return Array.from(merged.values());
+    }
+
+    // Fallback to matching catalog instructors/examiners while loading or if location has none assigned
+    return safeArray(catalogInstructors)
+      .filter((inst) => !isTestService || Boolean(inst.is_examiner))
+      .map((inst) => ({
+        ...inst,
+        id: String(inst.id),
+        rate: isTestService ? inst.vort_test_rate : inst.base_hourly_rate,
+      }));
+  }, [availableSlots, bookingInstructors, availableProviders, catalogInstructors, isTestService]);
+
   const matchingSlots = useMemo(() => {
     const base = preferredInstructorId
       ? availableSlots.filter((slot) => String(slot.instructor_id) === preferredInstructorId)
@@ -466,7 +526,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   const displayedInstructorId =
     preferredInstructorId || String(selectedSlot?.instructor_id ?? bookingInstructors[0]?.id ?? '');
-  const realInstructor = safeArray(bookingInstructors).find((inst) => String(inst.id) === displayedInstructorId);
+  const realInstructor =
+    selectableProviders.find((inst) => String(inst.id) === displayedInstructorId) ||
+    safeArray(bookingInstructors).find((inst) => String(inst.id) === displayedInstructorId);
+  const selectedPreferredProvider = preferredInstructorId
+    ? selectableProviders.find((inst) => String(inst.id) === preferredInstructorId)
+    : null;
   const showDemoProvider = import.meta.env.DEV && !loadingSlots && availableProviders.size === 0;
   const displayedInstructor = showDemoProvider ? demoBookingProvider : realInstructor;
   const providerLanguages = safeArray(displayedInstructor?.languages);
@@ -477,9 +542,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const durationMins = Number(
     selectedService?.default_duration_minutes || selectedService?.duration_minutes || (isTestService ? 90 : 60)
   );
+  const providerCustomPrice =
+    !selectedPackage && selectedPreferredProvider?.rate && Number(selectedPreferredProvider.rate) > 0
+      ? Number(selectedPreferredProvider.rate)
+      : null;
   const activePrice = selectedPackage
     ? Number(selectedPackage.current_price || 0)
-    : Number(selectedSlot?.price || selectedService?.default_price || (isTestService ? 240 : 99));
+    : Number(selectedSlot?.price || providerCustomPrice || selectedService?.default_price || (isTestService ? 240 : 99));
 
   const isFirstLessonSpecial =
     !selectedPackage &&
@@ -715,93 +784,206 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
             <div>
               <h2 className="bw-main-title">{mainHeadingStep1}</h2>
 
-              {/* Suburb or Postcode Search Combobox */}
-              <div className="bw-location-wrap" ref={locationWrapRef}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.45rem' }}>
-                  <label className="bw-field-label" htmlFor={suburbInputId} style={{ marginBottom: 0 }}>
-                    Your suburb or postcode
-                  </label>
-                  <button
-                    type="button"
-                    className="bw-map-toggle-btn"
-                    onClick={() => setShowStep1Map((prev) => !prev)}
-                  >
-                    <MapPin size={13} />
-                    <span>{showStep1Map ? 'Hide Map' : 'Choose on Map'}</span>
-                  </button>
-                </div>
-                <div className="bw-input-icon-wrap">
-                  <span className="bw-input-icon">
-                    <MapPin size={17} />
-                  </span>
-                  <input
-                    id={suburbInputId}
-                    type="text"
-                    className="bw-location-input"
-                    value={locationQuery}
-                    onFocus={() => setLocationDropdownOpen(true)}
-                    onChange={(e) => {
-                      setLocationQuery(e.target.value);
-                      setLocationDropdownOpen(true);
-                    }}
-                    placeholder="Start typing suburb or postcode (e.g. Thebarton, 5031)"
-                    autoComplete="off"
-                  />
-                  {locationQuery && (
+              {/* Top 2-Column Row: Suburb/Postcode + Choose an Examiner / Instructor */}
+              <div className="bw-top-fields-grid">
+                {/* Suburb or Postcode Search Combobox */}
+                <div className="bw-location-wrap" ref={locationWrapRef}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.45rem' }}>
+                    <label className="bw-field-label" htmlFor={suburbInputId} style={{ marginBottom: 0 }}>
+                      Your suburb or postcode
+                    </label>
                     <button
                       type="button"
-                      className="bw-location-clear"
-                      aria-label="Search another suburb"
-                      onClick={() => {
-                        setLocationQuery('');
+                      className="bw-map-toggle-btn"
+                      onClick={() => setShowStep1Map((prev) => !prev)}
+                    >
+                      <MapPin size={13} />
+                      <span>{showStep1Map ? 'Hide Map' : 'Choose on Map'}</span>
+                    </button>
+                  </div>
+                  <div className="bw-input-icon-wrap">
+                    <span className="bw-input-icon">
+                      <MapPin size={17} />
+                    </span>
+                    <input
+                      id={suburbInputId}
+                      type="text"
+                      className="bw-location-input"
+                      value={locationQuery}
+                      onFocus={() => setLocationDropdownOpen(true)}
+                      onChange={(e) => {
+                        setLocationQuery(e.target.value);
                         setLocationDropdownOpen(true);
                       }}
-                    >
-                      <X size={15} />
-                    </button>
-                  )}
-                </div>
-
-                {locationDropdownOpen && (
-                  <div className="bw-location-dropdown" role="listbox" aria-label="Available suburbs">
-                    {filteredLocations.length === 0 ? (
-                      <div style={{ padding: '0.65rem 0.75rem', fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
-                        No matching Adelaide suburbs found.
-                      </div>
-                    ) : (
-                      filteredLocations.map((loc) => {
-                        const isSel = loc.id?.toString() === selectedLocationId;
-                        return (
-                          <button
-                            key={loc.id}
-                            type="button"
-                            role="option"
-                            aria-selected={isSel}
-                            className={`bw-location-option ${isSel ? 'is-selected' : ''}`}
-                            onClick={() => {
-                              setSelectedLocationId(loc.id.toString());
-                              setLocationQuery(loc.name.toUpperCase());
-                              setLocationDropdownOpen(false);
-                              setSelectedSlot(null);
-                            }}
-                          >
-                            <span>
-                              <strong>{loc.name}</strong> · SA {loc.postcode}
-                            </span>
-                            {Boolean(loc.is_test_centre) && (
-                              <span className="bw-location-hub-tag">DIT Test Hub</span>
-                            )}
-                          </button>
-                        );
-                      })
+                      placeholder="Start typing suburb or postcode (e.g. Thebarton, 5031)"
+                      autoComplete="off"
+                    />
+                    {locationQuery && (
+                      <button
+                        type="button"
+                        className="bw-location-clear"
+                        aria-label="Search another suburb"
+                        onClick={() => {
+                          setLocationQuery('');
+                          setLocationDropdownOpen(true);
+                        }}
+                      >
+                        <X size={15} />
+                      </button>
                     )}
                   </div>
-                )}
 
-                <p className="bw-field-hint">
-                  Start typing your suburb, pick from the list, or click directly on the map below.
-                </p>
+                  {locationDropdownOpen && (
+                    <div className="bw-location-dropdown" role="listbox" aria-label="Available suburbs">
+                      {filteredLocations.length === 0 ? (
+                        <div style={{ padding: '0.65rem 0.75rem', fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
+                          No matching Adelaide suburbs found.
+                        </div>
+                      ) : (
+                        filteredLocations.map((loc) => {
+                          const isSel = loc.id?.toString() === selectedLocationId;
+                          return (
+                            <button
+                              key={loc.id}
+                              type="button"
+                              role="option"
+                              aria-selected={isSel}
+                              className={`bw-location-option ${isSel ? 'is-selected' : ''}`}
+                              onClick={() => {
+                                setSelectedLocationId(loc.id.toString());
+                                setLocationQuery(loc.name.toUpperCase());
+                                setLocationDropdownOpen(false);
+                                setSelectedSlot(null);
+                              }}
+                            >
+                              <span>
+                                <strong>{loc.name}</strong> · SA {loc.postcode}
+                              </span>
+                              {Boolean(loc.is_test_centre) && (
+                                <span className="bw-location-hub-tag">DIT Test Hub</span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+
+                  <p className="bw-field-hint">
+                    Pick your suburb from the list or pin it on the map.
+                  </p>
+                </div>
+
+                {/* Examiner / Instructor Dropdown */}
+                <div className="bw-examiner-wrap">
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.45rem' }}>
+                    <label className="bw-field-label" htmlFor={instructorSelectId} style={{ marginBottom: 0 }}>
+                      {isTestService ? 'Select Authorised VORT Examiner' : 'Choose Your Driving Instructor'}
+                    </label>
+                    {preferredInstructorId && (
+                      <button
+                        type="button"
+                        className="bw-clear-provider-btn"
+                        onClick={() => {
+                          setPreferredInstructorId('');
+                          setSelectedSlot(null);
+                        }}
+                      >
+                        Show all
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="bw-examiner-select-wrap">
+                    <span className="bw-input-icon">
+                      {isTestService ? <ShieldCheck size={17} /> : <User size={17} />}
+                    </span>
+                    <select
+                      id={instructorSelectId}
+                      className="bw-examiner-select"
+                      disabled={loadingInitial}
+                      value={
+                        selectableProviders.some((p) => String(p.id) === preferredInstructorId)
+                          ? preferredInstructorId
+                          : ''
+                      }
+                      onChange={(e) => {
+                        setPreferredInstructorId(e.target.value);
+                        setSelectedSlot(null);
+                      }}
+                    >
+                      <option value="">
+                        {loadingSlots && selectableProviders.length === 0
+                          ? `Loading ${providerLabel.toLowerCase()}s…`
+                          : selectableProviders.length > 0
+                            ? `Any available ${providerLabel.toLowerCase()} (${selectableProviders.length})`
+                            : `Any available ${providerLabel.toLowerCase()}`}
+                      </option>
+                      {selectableProviders.map((prov) => {
+                        const rateNum = Number(prov.rate || 0);
+                        const rateText = rateNum > 0 ? ` — $${formatCurrencyShort(rateNum)} AUD` : '';
+                        const carText = prov.car_model ? ` · ${prov.car_model}` : '';
+                        return (
+                          <option key={prov.id} value={prov.id}>
+                            {prov.name}{rateText}{carText}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <span className="bw-select-chevron" aria-hidden="true">
+                      <ChevronDown size={17} />
+                    </span>
+                  </div>
+
+                  <p className="bw-field-hint">
+                    {selectedPreferredProvider
+                      ? `Filtering available times for ${selectedPreferredProvider.name}.`
+                      : `Choose a preferred ${providerLabel.toLowerCase()} or leave on Any available.`}
+                  </p>
+                </div>
               </div>
+
+              {/* Selected Examiner / Instructor Compact Preview Card */}
+              {selectedPreferredProvider && (
+                <div className="bw-selected-provider-bar">
+                  <div className="bw-selected-provider-info">
+                    {selectedPreferredProvider.profile_image ? (
+                      <img src={selectedPreferredProvider.profile_image} alt="" className="bw-selected-provider-avatar" />
+                    ) : (
+                      <span className="bw-selected-provider-avatar" aria-hidden="true">
+                        <User size={18} />
+                      </span>
+                    )}
+                    <div>
+                      <div className="bw-selected-provider-name">
+                        <strong>{selectedPreferredProvider.name}</strong>
+                        <span className="bw-provider-badge">
+                          <ShieldCheck size={12} /> {isTestService ? 'Authorised VORT Examiner' : 'Accredited Instructor'}
+                        </span>
+                      </div>
+                      <div className="bw-selected-provider-meta">
+                        <Car size={13} />
+                        <span>
+                          {selectedPreferredProvider.car_model || 'Dual-Control Automatic Vehicle'}
+                          {selectedPreferredProvider.rate && Number(selectedPreferredProvider.rate) > 0
+                            ? ` · $${formatCurrencyShort(selectedPreferredProvider.rate)} AUD`
+                            : ''}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="bw-clear-provider-btn"
+                    onClick={() => {
+                      setPreferredInstructorId('');
+                      setSelectedSlot(null);
+                    }}
+                  >
+                    <X size={13} /> Clear filter
+                  </button>
+                </div>
+              )}
 
               {showStep1Map && (
                 <div className="bw-step1-map-panel">
@@ -911,38 +1093,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   </span>
                 </div>
 
-                <div>
-                  <label className="bw-field-label" htmlFor={instructorSelectId}>
-                    Choose an {providerLabel}
-                  </label>
-                  <select
-                    id={instructorSelectId}
-                    className="bw-instructor-filter"
-                    disabled={loadingSlots || availableProviders.size === 0}
-                    value={availableProviders.has(preferredInstructorId) ? preferredInstructorId : ''}
-                    onChange={(e) => {
-                      setPreferredInstructorId(e.target.value);
-                      setSelectedSlot(null);
-                    }}
-                  >
-                    <option value="">
-                      {!selectedLocationId
-                        ? 'Choose a location first'
-                        : loadingSlots
-                          ? `Loading ${providerLabel.toLowerCase()}s…`
-                          : errorMessage && availableProviders.size === 0
-                            ? `Could not load ${providerLabel.toLowerCase()}s`
-                            : availableProviders.size === 0
-                              ? `No ${providerLabel.toLowerCase()}s for this location`
-                              : `Any available ${providerLabel.toLowerCase()}`}
-                    </option>
-                    {Array.from(availableProviders, ([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {!loadingSlots && !errorMessage && matchingSlots.length > 0 && (
+                  <span className="bw-slots-count-pill">
+                    {matchingSlots.length} {matchingSlots.length === 1 ? 'slot' : 'slots'} available
+                  </span>
+                )}
               </div>
 
               {loadingSlots ? (
@@ -1515,64 +1670,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </div>
             </div>
 
-            {(displayedInstructor || selectedSlot) && (
-              <div className="bw-provider-box">
-                <div className="bw-provider-row">
-                  {displayedInstructor?.profile_image ? (
-                    <img src={displayedInstructor.profile_image} alt="" className="bw-provider-avatar" />
-                  ) : (
-                    <span className="bw-provider-avatar" aria-hidden="true"><User size={21} /></span>
-                  )}
-                  <div>
-                    <span className="bw-provider-kicker">{showDemoProvider ? 'Demo' : selectedSlot ? 'Your' : 'Featured'} {providerLabel}</span>
-                    <strong>{displayedInstructor?.name || selectedSlot?.instructor_name}</strong>
-                  </div>
-                </div>
-
-                {providerCar && (
-                  <div className="bw-provider-row bw-provider-car">
-                    {displayedInstructor?.vehicle_photo_url ? (
-                      <img src={displayedInstructor.vehicle_photo_url} alt="" className="bw-provider-avatar" />
-                    ) : (
-                      <span className="bw-provider-avatar" aria-hidden="true"><Car size={21} /></span>
-                    )}
-                    <div>
-                      <span className="bw-provider-kicker">Your car</span>
-                      <strong>{providerCar}</strong>
-                      {providerTransmission && <div>{providerTransmission === 'auto' ? 'Automatic' : providerTransmission}</div>}
-                    </div>
-                    {displayedInstructor?.vehicle_photo_url && (
-                      <a className="bw-provider-view" href={displayedInstructor.vehicle_photo_url} target="_blank"
-                        rel="noreferrer" aria-label={'View photo of ' + providerCar}>
-                        View <ChevronRight size={15} aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                )}
-
-                <ul className="bw-provider-chips" aria-label="Provider credentials and experience">
-                  {displayedInstructor?.wwcc_verified && (
-                    <li className="bw-provider-verified"><ShieldCheck size={14} aria-hidden="true" /> WWCC verified</li>
-                  )}
-                  {Number.isInteger(displayedInstructor?.completed_lessons_count) && (
-                    <li><Check size={14} aria-hidden="true" /> {displayedInstructor.completed_lessons_count} lessons</li>
-                  )}
-                  {providerLanguages.length > 0 && (
-                    <li title={providerLanguages.join(', ')}>{providerLanguages.length} {providerLanguages.length === 1 ? 'language' : 'languages'}</li>
-                  )}
-                </ul>
-
-                {(displayedInstructor?.bio || providerLanguages.length > 0) && (
-                  <details className="bw-provider-about" key={displayedInstructor?.id || displayedInstructor?.name}>
-                    <summary>About {displayedInstructor?.name}</summary>
-                    {displayedInstructor?.bio && <p>{displayedInstructor.bio}</p>}
-                    {providerLanguages.length > 0 && <p>Languages: {providerLanguages.join(', ')}</p>}
-                  </details>
-                )}
-                {showDemoProvider && <small>Sample details for local preview.</small>}
-              </div>
-            )}
-
             {/* 2. PAY YOUR WAY CARD */}
             <div className="bw-card">
               <div className="bw-side-card-body">
@@ -1682,6 +1779,64 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </div>
             </div>
           </aside>
+        )}
+
+        {step <= 5 && (displayedInstructor || selectedSlot) && (
+          <div className="bw-provider-box">
+            <div className="bw-provider-row">
+              {displayedInstructor?.profile_image ? (
+                <img src={displayedInstructor.profile_image} alt="" className="bw-provider-avatar" />
+              ) : (
+                <span className="bw-provider-avatar" aria-hidden="true"><User size={21} /></span>
+              )}
+              <div>
+                <span className="bw-provider-kicker">{showDemoProvider ? 'Demo' : selectedSlot ? 'Your' : 'Featured'} {providerLabel}</span>
+                <strong>{displayedInstructor?.name || selectedSlot?.instructor_name}</strong>
+              </div>
+            </div>
+
+            {providerCar && (
+              <div className="bw-provider-row bw-provider-car">
+                {displayedInstructor?.vehicle_photo_url ? (
+                  <img src={displayedInstructor.vehicle_photo_url} alt="" className="bw-provider-avatar" />
+                ) : (
+                  <span className="bw-provider-avatar" aria-hidden="true"><Car size={21} /></span>
+                )}
+                <div>
+                  <span className="bw-provider-kicker">Your car</span>
+                  <strong>{providerCar}</strong>
+                  {providerTransmission && <div>{providerTransmission === 'auto' ? 'Automatic' : providerTransmission}</div>}
+                </div>
+                {displayedInstructor?.vehicle_photo_url && (
+                  <a className="bw-provider-view" href={displayedInstructor.vehicle_photo_url} target="_blank"
+                    rel="noreferrer" aria-label={'View photo of ' + providerCar}>
+                    View <ChevronRight size={15} aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            )}
+
+            <ul className="bw-provider-chips" aria-label="Provider credentials and experience">
+              {displayedInstructor?.wwcc_verified && (
+                <li className="bw-provider-verified"><ShieldCheck size={14} aria-hidden="true" /> WWCC verified</li>
+              )}
+              {Number.isInteger(displayedInstructor?.completed_lessons_count) && (
+                <li><Check size={14} aria-hidden="true" /> {displayedInstructor.completed_lessons_count} lessons</li>
+              )}
+              {providerLanguages.length > 0 && (
+                <li title={providerLanguages.join(', ')}>{providerLanguages.length} {providerLanguages.length === 1 ? 'language' : 'languages'}</li>
+              )}
+            </ul>
+
+            {(displayedInstructor?.bio || providerLanguages.length > 0) && (
+              <details className="bw-provider-about" key={displayedInstructor?.id || displayedInstructor?.name}>
+                <summary>About {displayedInstructor?.name}</summary>
+                {displayedInstructor?.bio && <p>{displayedInstructor.bio}</p>}
+                {providerLanguages.length > 0 && <p>Languages: {providerLanguages.join(', ')}</p>}
+              </details>
+            )}
+            {showDemoProvider && <small>Sample details for local preview.</small>}
+          </div>
         )}
       </div>
     </div>
