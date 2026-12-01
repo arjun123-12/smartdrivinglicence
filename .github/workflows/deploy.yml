@@ -117,5 +117,5 @@ jobs:
       - name: Verify live website
         run: |
           curl -fsSL --retry 3 https://a1smartdriving.com.au/ -o /dev/null
-          curl -fsSL --retry 3 https://a1smartdriving.com.au/api/v1/faqs -o /dev/null
+          curl -fsSL --retry 3 https://a1smartdriving.com.au/api/v1/site/status -o /dev/null
           echo "SmartDriving deployment successful!"
