@@ -84,6 +84,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
         // Instructor private application & document routes
+        Route::get('/instructors/me/calendar', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'status']);
+        Route::post('/instructors/me/calendar/connect', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'connect'])->middleware('throttle:10,1');
+        Route::post('/instructors/me/calendar/complete', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'complete'])->middleware('throttle:10,1');
+        Route::delete('/instructors/me/calendar', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'disconnect']);
         Route::get('/instructors/me/application', [InstructorAuthController::class, 'getApplicationStatus']);
         Route::post('/instructors/me/resubmit', [InstructorAuthController::class, 'resubmitApplication']);
         Route::get('/instructors/{id}/documents/{type}', [InstructorAuthController::class, 'viewDocument']);

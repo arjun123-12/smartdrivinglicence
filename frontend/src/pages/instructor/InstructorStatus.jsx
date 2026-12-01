@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import instructorService from '../../services/instructorService';
+import GoogleCalendarConnection from './GoogleCalendarConnection';
 import {
   Clock,
   AlertTriangle,
@@ -180,6 +181,8 @@ export default function InstructorStatus() {
         )}
 
         {/* STATUS CARDS */}
+
+        {isApproved && <GoogleCalendarConnection />}
 
         {/* 1. APPROVED */}
         {isApproved && (

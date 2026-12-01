@@ -21,6 +21,11 @@ import {
  */
 export const getApiBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_BASE_URL;
+  const configuredUrl = envUrl?.trim().replace(/\/+$/, '');
+
+  if (import.meta.env.DEV && (!configuredUrl || ['http://127.0.0.1:8000/api/v1', 'http://localhost:8000/api/v1', '/api/v1'].includes(configuredUrl))) {
+    return '/api/v1';
+  }
 
   // 1. If explicit non-localhost production URL is configured
   if (envUrl && typeof envUrl === 'string' && envUrl.trim() !== '') {
@@ -74,6 +79,10 @@ api.interceptors.response.use(
     const isNetworkError = !error.response || error.code === 'ERR_NETWORK' || error.message?.includes('Network Error');
 
     if (isNetworkError) {
+      if (error.config?.skipDemoAuth || url.startsWith('/instructors/me/calendar')) return Promise.reject(error);
+      if (method !== 'get' && (url === '/admin/instructors' || url.startsWith('/admin/instructors/'))) {
+        return Promise.reject(error);
+      }
       // 1. Auth Login Fallback
       if (url.includes('/auth/login')) {
         let reqData = {};

@@ -131,7 +131,7 @@ export function AuthProvider({ children }) {
   const isTester = user?.is_tester === true || user?.role === 'tester' ||
     (user?.email && ['tester@smartdriving.com.au', 'stripetest@smartdriving.com.au'].includes(user.email.toLowerCase()));
   const canPreview = isAdmin || isTester || user?.can_preview === true;
-  const hasPreviewAccess = !isDevelopmentMode || (!!token && !!user && canPreview);
+  const hasPreviewAccess = !isDevelopmentMode || (!!token && !token.startsWith('static-') && !!user && canPreview);
 
   const value = {
     user,

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
@@ -16,9 +16,12 @@ import {
   Headphones,
   Rocket,
   CheckCircle2,
+  X,
 } from 'lucide-react';
 
 import '../../styles/hero.css';
+
+const LocationPickerMap = lazy(() => import('../booking/LocationPickerMap'));
 
 export default function Hero({
   locations = [],
@@ -27,6 +30,8 @@ export default function Hero({
   setSearchLocation = () => { },
   searchService = '',
   setSearchService = () => { },
+  pinnedAddress = '',
+  setPinnedAddress = () => { },
   handleSearchSubmit = () => { },
   heroConfig = {},
 }) {
@@ -60,6 +65,44 @@ export default function Hero({
   const noteText =
     heroConfig?.hero_search_note ||
     'Easy online booking for your next driving step';
+
+  const selectedLocationObj = (Array.isArray(locations) ? locations : []).find(
+    (loc) => loc.id?.toString() === searchLocation?.toString()
+  );
+
+  const selectedServiceObj = (Array.isArray(services) ? services : []).find(
+    (srv) => srv.id?.toString() === searchService?.toString()
+  );
+
+  const isTestSelected = [true, 1, '1', 'true'].includes(selectedServiceObj?.is_test);
+
+  const handleHeroMapSelect = (address, meta) => {
+    setPinnedAddress(address);
+    if (meta && Array.isArray(locations) && locations.length > 0) {
+      const sub = (meta.suburb || '').toLowerCase().trim();
+      const pc = String(meta.postcode || '').trim();
+      let matched = null;
+      if (sub) {
+        matched = locations.find(
+          (l) =>
+            l.name?.toLowerCase().trim() === sub ||
+            l.name?.toLowerCase().includes(sub) ||
+            sub.includes(l.name?.toLowerCase().trim())
+        );
+      }
+      if (!matched && pc) {
+        matched = locations.find((l) => String(l.postcode || '').trim() === pc);
+      }
+      if (matched?.id) {
+        setSearchLocation(matched.id.toString());
+      }
+    }
+  };
+
+  const tabQueryParams = new URLSearchParams();
+  if (searchLocation) tabQueryParams.set('location_id', searchLocation);
+  if (pinnedAddress) tabQueryParams.set('pickup_address', pinnedAddress);
+  const tabQueryStr = tabQueryParams.toString() ? `?${tabQueryParams.toString()}` : '';
 
   const benefits = [
     {
@@ -283,7 +326,7 @@ export default function Hero({
               </div>
 
               <Link
-                to="/book-lesson"
+                to={`/book-lesson${tabQueryStr}`}
                 className="sdh-tab"
               >
                 <CarFront size={21} />
@@ -291,7 +334,7 @@ export default function Hero({
               </Link>
 
               <Link
-                to="/book-test"
+                to={`/book-test${tabQueryStr}`}
                 className="sdh-tab"
               >
                 <CalendarDays size={21} />
@@ -315,144 +358,170 @@ export default function Hero({
               onSubmit={handleSearchSubmit}
             >
 
-              <p className="sdh-form-subtitle">
-                {subtitle}
-              </p>
+              <div className="sdh-booking-split">
+                <div className="sdh-booking-controls">
+                  <p className="sdh-form-subtitle">
+                    {subtitle} Or pick your pickup spot or DIT hub directly on the map.
+                  </p>
 
-              <div className="sdh-form-grid">
+                  {/* Location */}
+                  <div className="sdh-field">
+                    <label htmlFor="hero-location">
+                      <MapPin size={15} />
+                      {locationLabel}
+                    </label>
 
-                {/* Location */}
+                    <div className="sdh-select">
+                      <MapPin
+                        size={20}
+                        className="sdh-select-icon"
+                      />
 
-                <div className="sdh-field">
-
-                  <label htmlFor="hero-location">
-                    <MapPin size={15} />
-                    {locationLabel}
-                  </label>
-
-                  <div className="sdh-select">
-
-                    <MapPin
-                      size={20}
-                      className="sdh-select-icon"
-                    />
-
-                    <select
-                      id="hero-location"
-                      value={searchLocation}
-                      onChange={(e) =>
-                        setSearchLocation(e.target.value)
-                      }
-                      required
-                    >
-                      <option value="" disabled>
-                        Select your location
-                      </option>
-
-                      {(Array.isArray(locations)
-                        ? locations
-                        : []
-                      ).map((loc) => (
-                        <option
-                          key={loc.id}
-                          value={loc.id}
-                        >
-                          {loc.name} ({loc.postcode})
-                          {loc.is_test_centre
-                            ? ' ★ DIT Centre'
-                            : ''}
+                      <select
+                        id="hero-location"
+                        value={searchLocation}
+                        onChange={(e) => {
+                          setSearchLocation(e.target.value);
+                          setPinnedAddress('');
+                        }}
+                        required
+                      >
+                        <option value="" disabled>
+                          Select your location
                         </option>
-                      ))}
 
-                    </select>
+                        {(Array.isArray(locations)
+                          ? locations
+                          : []
+                        ).map((loc) => (
+                          <option
+                            key={loc.id}
+                            value={loc.id}
+                          >
+                            {loc.name} ({loc.postcode})
+                            {loc.is_test_centre
+                              ? ' ★ DIT Centre'
+                              : ''}
+                          </option>
+                        ))}
+                      </select>
 
-                    <ChevronDown
-                      size={18}
-                      className="sdh-select-chevron"
-                    />
+                      <ChevronDown
+                        size={18}
+                        className="sdh-select-chevron"
+                      />
+                    </div>
 
+                    {pinnedAddress && (
+                      <div className="sdh-pinned-pill">
+                        <MapPin size={13} />
+                        <span>Map pin: <strong>{pinnedAddress}</strong></span>
+                        <button
+                          type="button"
+                          onClick={() => setPinnedAddress('')}
+                          aria-label="Clear pinned address"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
-                </div>
+                  {/* Service */}
+                  <div className="sdh-field">
+                    <label htmlFor="hero-service">
+                      <Layers3 size={15} />
+                      {serviceLabel}
+                    </label>
 
-                {/* Service */}
+                    <div className="sdh-select">
+                      <CalendarDays
+                        size={20}
+                        className="sdh-select-icon"
+                      />
 
-                <div className="sdh-field">
-
-                  <label htmlFor="hero-service">
-                    <Layers3 size={15} />
-                    {serviceLabel}
-                  </label>
-
-                  <div className="sdh-select">
-
-                    <CalendarDays
-                      size={20}
-                      className="sdh-select-icon"
-                    />
-
-                    <select
-                      id="hero-service"
-                      value={searchService}
-                      onChange={(e) =>
-                        setSearchService(e.target.value)
-                      }
-                      required
-                    >
-                      <option value="" disabled>
-                        Select your service
-                      </option>
-
-                      {(Array.isArray(services)
-                        ? services
-                        : []
-                      ).map((srv) => (
-                        <option
-                          key={srv.id}
-                          value={srv.id}
-                        >
-                          {srv.name}
-                          {srv.default_price != null
-                            ? ` — from $${srv.default_price} AUD`
-                            : ''}
+                      <select
+                        id="hero-service"
+                        value={searchService}
+                        onChange={(e) =>
+                          setSearchService(e.target.value)
+                        }
+                        required
+                      >
+                        <option value="" disabled>
+                          Select your service
                         </option>
-                      ))}
 
-                    </select>
+                        {(Array.isArray(services)
+                          ? services
+                          : []
+                        ).map((srv) => (
+                          <option
+                            key={srv.id}
+                            value={srv.id}
+                          >
+                            {srv.name}
+                            {srv.default_price != null
+                              ? ` — from $${srv.default_price} AUD`
+                              : ''}
+                          </option>
+                        ))}
+                      </select>
 
-                    <ChevronDown
-                      size={18}
-                      className="sdh-select-chevron"
-                    />
-
+                      <ChevronDown
+                        size={18}
+                        className="sdh-select-chevron"
+                      />
+                    </div>
                   </div>
 
+                  {/* Search Button */}
+                  <button
+                    type="submit"
+                    className="sdh-submit"
+                  >
+                    <span>
+                      {selectedServiceObj
+                        ? isTestSelected
+                          ? 'Book VORT Test Slots'
+                          : 'Book Driving Lesson Slots'
+                        : buttonText}
+                    </span>
+                    <ArrowRight size={21} />
+                  </button>
+
+                  <div className="sdh-form-footer">
+                    <p>
+                      <LockKeyhole size={13} />
+                      {noteText}
+                    </p>
+
+                    <span>
+                      <CheckCircle2 size={15} />
+                      {isTestSelected ? 'VORT Test Flow' : 'Driving Lesson Flow'}
+                    </span>
+                  </div>
                 </div>
 
-                {/* Search Button */}
-
-                <button
-                  type="submit"
-                  className="sdh-submit"
-                >
-                  <span>{buttonText}</span>
-                  <ArrowRight size={21} />
-                </button>
-
-              </div>
-
-              <div className="sdh-form-footer">
-
-                <p>
-                  <LockKeyhole size={13} />
-                  {noteText}
-                </p>
-
-                <span>
-                  <CheckCircle2 size={15} />
-                  Online Booking
-                </span>
-
+                {/* Interactive Map Column */}
+                <div className="sdh-booking-map-col">
+                  <Suspense
+                    fallback={
+                      <div
+                        className="skeleton-shimmer"
+                        style={{ height: '250px', borderRadius: '12px', border: '1px solid #d7e0dc' }}
+                      />
+                    }
+                  >
+                    <LocationPickerMap
+                      compact={true}
+                      selectedLocation={selectedLocationObj}
+                      pickupAddress={pinnedAddress}
+                      isTestService={isTestSelected}
+                      onSelectAddress={handleHeroMapSelect}
+                    />
+                  </Suspense>
+                </div>
               </div>
 
             </form>

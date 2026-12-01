@@ -65,7 +65,7 @@
 }
 
 .vort-booking-section {
-  width: min(100%, 68rem);
+  width: min(100%, 73rem);
   min-width: 0;
   margin-inline: auto;
   scroll-margin-top: 7rem;
@@ -109,11 +109,10 @@
 }
 
 .vort-booking-wizard {
-  padding: clamp(0.75rem, 2.5vw, 1.65rem);
-  border: 1px solid #d7e5de;
-  border-radius: clamp(16px, 3vw, 28px);
-  background: #fff;
-  box-shadow: 0 6px 0 #dce9e2, 0 22px 44px #102c4010;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
 }
 
 .vort-booking-details {
@@ -137,6 +136,7 @@
 }
 
 @media (max-width: 760px) {
+
   .vort-booking-hero__layout,
   .vort-booking-details {
     grid-template-columns: minmax(0, 1fr);

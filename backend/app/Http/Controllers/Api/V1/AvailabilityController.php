@@ -10,6 +10,7 @@ use App\Models\InstructorAvailability;
 use App\Models\Location;
 use App\Models\ServiceType;
 use App\Models\Setting;
+use App\Services\GoogleCalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class AvailabilityController extends Controller
     /**
      * Search available time slots dynamically from MySQL data.
      */
-    public function searchSlots(Request $request): JsonResponse
+    public function searchSlots(Request $request, GoogleCalendarService $calendar): JsonResponse
     {
         $validated = $request->validate([
             'service_type_id' => 'required|exists:service_types,id',
@@ -31,7 +32,7 @@ class AvailabilityController extends Controller
 
         $service = ServiceType::findOrFail($validated['service_type_id']);
         $location = Location::findOrFail($validated['location_id']);
-        $targetDate = Carbon::parse($validated['date'])->startOfDay();
+        $targetDate = Carbon::parse($validated['date'], 'Australia/Adelaide')->startOfDay();
         $dayOfWeek = $targetDate->dayOfWeek; // 0 (Sun) to 6 (Sat)
         $durationMinutes = $service->default_duration_minutes ?? 60;
 
@@ -58,28 +59,11 @@ class AvailabilityController extends Controller
             });
         }
 
-        $instructors = $instructorQuery->get();
-
-        // Fallback: If no instructors explicitly mapped to this specific suburb yet,
-        // use accredited active instructors (examiners for VORT tests) servicing Greater Adelaide
-        if ($instructors->isEmpty()) {
-            $fallbackQuery = Instructor::where('is_active', true)
-                ->whereIn('verification_status', ['approved', 'verified']);
-            if ($service->is_test) {
-                $fallbackQuery->where('is_examiner', true);
-            }
-            if (!empty($validated['instructor_id'])) {
-                $fallbackQuery->where('id', $validated['instructor_id']);
-            }
-            if (!empty($validated['transmission'])) {
-                $trans = $validated['transmission'];
-                $fallbackQuery->where(function ($q) use ($trans) {
-                    $q->where('car_transmission', $trans)
-                      ->orWhere('car_transmission', 'both');
-                });
-            }
-            $instructors = $fallbackQuery->get();
-        }
+        $instructors = $instructorQuery->withCount([
+            'bookings as completed_lessons_count' => fn ($query) => $query
+                ->where('booking_status', 'completed')
+                ->whereHas('serviceType', fn ($serviceQuery) => $serviceQuery->where('is_test', false)),
+        ])->get();
 
         $leadHours = (int) Setting::get('booking_lead_time_hours', 12);
         $minimumStartTime = Carbon::now('Australia/Adelaide')->addHours($leadHours);
@@ -87,6 +71,12 @@ class AvailabilityController extends Controller
         $availableSlots = [];
 
         foreach ($instructors as $instructor) {
+            try {
+                $busyPeriods = $calendar->busyPeriods($instructor, $targetDate, $targetDate->copy()->addDay());
+            } catch (\Exception) {
+                // An unavailable connected calendar must never advertise unchecked slots.
+                continue;
+            }
             // Check day-of-week schedule
             $schedules = InstructorAvailability::where('instructor_id', $instructor->id)
                 ->where('day_of_week', $dayOfWeek)
@@ -169,7 +159,7 @@ class AvailabilityController extends Controller
                         return $slotStart->lt($exEnd) && $slotEnd->gt($exStart);
                     });
 
-                    if (!$hasBookingOverlap && !$hasExceptionOverlap) {
+                    if (!$hasBookingOverlap && !$hasExceptionOverlap && !$calendar->overlaps($busyPeriods, $slotStart, $slotEnd)) {
                         // Calculate price for this instructor & service
                         $price = $service->is_test 
                             ? (float) ($instructor->vort_test_rate > 0 ? $instructor->vort_test_rate : $service->default_price)
@@ -207,6 +197,21 @@ class AvailabilityController extends Controller
             'status' => 'success',
             'count' => count($availableSlots),
             'slots' => $availableSlots,
+            'instructors' => $instructors->map(fn (Instructor $instructor) => [
+                'id' => $instructor->id,
+                'name' => $instructor->name,
+                'bio' => $instructor->bio,
+                'profile_image' => $instructor->profile_image,
+                'vehicle_photo_url' => $instructor->vehicle_photo_url,
+                'booking_gallery' => $instructor->booking_gallery ?? [],
+                'car_model' => $instructor->car_model,
+                'car_transmission' => $instructor->car_transmission,
+                'car_dual_controls' => $instructor->car_dual_controls,
+                'languages' => $instructor->languages ?? [],
+                'wwcc_verified' => (bool) $instructor->wwcc_verified,
+                'completed_lessons_count' => (int) $instructor->completed_lessons_count,
+                'is_examiner' => $instructor->is_examiner,
+            ])->values(),
         ]);
     }
 }

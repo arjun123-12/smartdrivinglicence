@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import instructorService from '../../services/instructorService';
 import {
@@ -35,6 +35,28 @@ export default function InstructorSignup() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [serviceAreas, setServiceAreas] = useState(null);
+  const [serviceAreasError, setServiceAreasError] = useState(false);
+  const [areaSearch, setAreaSearch] = useState('');
+  const [areaLoadAttempt, setAreaLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    if (step !== 4) return;
+
+    let ignore = false;
+    instructorService.getServiceAreas()
+      .then((areas) => {
+        if (!Array.isArray(areas)) throw new Error('Invalid service areas response');
+        if (!ignore) {
+          setServiceAreas(areas);
+          setServiceAreasError(false);
+        }
+      })
+      .catch(() => {
+        if (!ignore) setServiceAreasError(true);
+      });
+    return () => { ignore = true; };
+  }, [step, areaLoadAttempt]);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -60,6 +82,7 @@ export default function InstructorSignup() {
     // Profile
     experience_years: 3,
     languages: ['English'],
+    location_ids: [],
     bio: '',
     profile_photo: null,
   });
@@ -111,6 +134,7 @@ export default function InstructorSignup() {
     }
     if (currentStep === 4) {
       if (formData.experience_years < 0) return 'Experience years cannot be negative.';
+      if (formData.location_ids.length === 0) return 'Select at least one service area.';
       if (!formData.bio.trim() || formData.bio.trim().length < 20) return 'Please provide an instructor bio of at least 20 characters.';
     }
     return null;
@@ -160,6 +184,7 @@ export default function InstructorSignup() {
 
     payload.append('experience_years', formData.experience_years);
     payload.append('languages', JSON.stringify(formData.languages));
+    formData.location_ids.forEach((id) => payload.append('location_ids[]', id));
     payload.append('bio', formData.bio.trim());
     if (formData.profile_photo) {
       payload.append('profile_photo', formData.profile_photo);
@@ -625,6 +650,45 @@ export default function InstructorSignup() {
                     })}
                   </div>
                 </div>
+
+                <fieldset className="form-group" style={{ border: 0, padding: 0, minWidth: 0 }}>
+                  <legend className="form-label">Service areas *</legend>
+                  <p className="form-hint">Select every city, suburb or test centre where you can offer services.</p>
+                  {serviceAreasError || serviceAreas?.length === 0 ? (
+                    <div role="status">
+                      <p>{serviceAreasError ? 'Service areas could not be loaded.' : 'No service areas have been added yet.'}</p>
+                      <button type="button" className="button button-outline" onClick={() => setAreaLoadAttempt((attempt) => attempt + 1)}>Reload service areas</button>
+                    </div>
+                  ) : !serviceAreas ? (
+                    <p role="status">Loading service areas…</p>
+                  ) : (
+                    <>
+                      <input type="search" className="form-control" aria-label="Filter service areas"
+                        placeholder="Search by city, suburb, test centre or postcode"
+                        value={areaSearch} onChange={(event) => setAreaSearch(event.target.value)} />
+                      <p className="form-hint">{formData.location_ids.length} selected</p>
+                      <div style={{ maxHeight: '15rem', overflowY: 'auto', display: 'grid', gap: '0.5rem', padding: '0.5rem' }}>
+                        {serviceAreas.filter((area) =>
+                          [area.name, area.postcode, area.test_centre_name].join(' ').toLowerCase().includes(areaSearch.trim().toLowerCase())
+                        ).map((area) => (
+                          <label key={area.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'baseline' }}>
+                            <input type="checkbox" checked={formData.location_ids.includes(area.id)}
+                              onChange={(event) => {
+                                const { checked } = event.target;
+                                setFormData((previous) => ({
+                                  ...previous,
+                                  location_ids: checked
+                                    ? [...previous.location_ids, area.id]
+                                    : previous.location_ids.filter((id) => id !== area.id),
+                                }));
+                              }} />
+                            <span>{area.name}{area.postcode ? ` (${area.postcode})` : ''}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </fieldset>
 
                 <div className="form-group" style={{ marginBottom: '1.25rem' }}>
                   <label className="form-label">Instructor Bio / Description *</label>

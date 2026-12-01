@@ -59,6 +59,7 @@ export default function Home() {
 
   const [searchLocation, setSearchLocation] = useState('');
   const [searchService, setSearchService] = useState('1'); // default VORT test
+  const [pinnedAddress, setPinnedAddress] = useState('');
 
   useEffect(() => {
     async function loadData() {
@@ -111,7 +112,14 @@ export default function Home() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    navigate(`/book-test?location_id=${searchLocation}&service_id=${searchService}`);
+    const selectedSrv = safeArray(services).find((s) => s.id?.toString() === searchService?.toString());
+    const isTest = [true, 1, '1', 'true'].includes(selectedSrv?.is_test);
+    const targetRoute = isTest ? '/book-test' : '/book-lesson';
+    const params = new URLSearchParams();
+    if (searchLocation) params.set('location_id', searchLocation);
+    if (searchService) params.set('service_id', searchService);
+    if (pinnedAddress) params.set('pickup_address', pinnedAddress);
+    navigate(`${targetRoute}?${params.toString()}`);
   };
 
   return (
@@ -124,6 +132,8 @@ export default function Home() {
         setSearchLocation={setSearchLocation}
         searchService={searchService}
         setSearchService={setSearchService}
+        pinnedAddress={pinnedAddress}
+        setPinnedAddress={setPinnedAddress}
         handleSearchSubmit={handleSearchSubmit}
         heroConfig={heroConfig}
       />
