@@ -318,8 +318,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         { allowMock: false }
       );
       if (requestId !== slotRequestId.current) return;
-      setAvailableSlots(extractArray(res.slots, []));
-      setBookingInstructors(extractArray(res.instructors, []));
+      const slots = extractArray(res.slots, []);
+      const instructors = extractArray(res.instructors, []);
+      setAvailableSlots(slots);
+      setBookingInstructors(instructors);
+      setPreferredInstructorId((id) =>
+        instructors.some((instructor) => String(instructor.id) === id) ||
+        slots.some((slot) => String(slot.instructor_id) === id) ? id : ''
+      );
     } catch (err) {
       if (requestId !== slotRequestId.current) return;
       setErrorMessage(
@@ -905,25 +911,38 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   </span>
                 </div>
 
-                {availableProviders.size > 0 && (
+                <div>
+                  <label className="bw-field-label" htmlFor={instructorSelectId}>
+                    Choose an {providerLabel}
+                  </label>
                   <select
                     id={instructorSelectId}
-                    aria-label={`Filter by ${providerLabel}`}
                     className="bw-instructor-filter"
-                    value={preferredInstructorId}
+                    disabled={loadingSlots || availableProviders.size === 0}
+                    value={availableProviders.has(preferredInstructorId) ? preferredInstructorId : ''}
                     onChange={(e) => {
                       setPreferredInstructorId(e.target.value);
                       setSelectedSlot(null);
                     }}
                   >
-                    <option value="">Any available {providerLabel.toLowerCase()}</option>
+                    <option value="">
+                      {!selectedLocationId
+                        ? 'Choose a location first'
+                        : loadingSlots
+                          ? `Loading ${providerLabel.toLowerCase()}s…`
+                          : errorMessage && availableProviders.size === 0
+                            ? `Could not load ${providerLabel.toLowerCase()}s`
+                            : availableProviders.size === 0
+                              ? `No ${providerLabel.toLowerCase()}s for this location`
+                              : `Any available ${providerLabel.toLowerCase()}`}
+                    </option>
                     {Array.from(availableProviders, ([id, name]) => (
                       <option key={id} value={id}>
                         {name}
                       </option>
                     ))}
                   </select>
-                )}
+                </div>
               </div>
 
               {loadingSlots ? (
