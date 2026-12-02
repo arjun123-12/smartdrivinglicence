@@ -100,12 +100,12 @@
   position: absolute;
   z-index: -4;
 
-  inset: 0 0 0 38%;
+  inset: 0;
 
-  background-image: url('/images/hero-driving.jpg'), url('https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=1920&q=85');
+  background-image: var(--page-hero-photo);
   background-repeat: no-repeat;
   background-size: cover;
-  background-position: center 55%;
+  background-position: var(--page-hero-position);
 }
 
 /* Dark fade on left */
@@ -116,16 +116,7 @@
   z-index: -3;
   pointer-events: none;
 
-  background:
-    linear-gradient(90deg,
-      #061725 0%,
-      #091f31 25%,
-      rgba(9, 31, 49, 0.96) 37%,
-      rgba(9, 31, 49, 0.50) 54%,
-      rgba(9, 31, 49, 0.07) 77%),
-    linear-gradient(0deg,
-      rgba(4, 20, 33, 0.66),
-      transparent 45%);
+  background: var(--page-hero-overlay);
 }
 
 /* Large curved automotive styling */

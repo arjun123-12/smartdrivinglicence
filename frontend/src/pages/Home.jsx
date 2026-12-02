@@ -20,7 +20,6 @@ import RoadJourney from '../components/home/RoadJourney';
 import InfiniteMarquee from '../components/home/InfiniteMarquee';
 import OldWayVsNewWay from '../components/home/OldWayVsNewWay';
 import PassedWall from '../components/home/PassedWall';
-import WhatIsVort from '../components/home/WhatIsVort';
 import StudentStories from '../components/home/StudentStories';
 import WhyPreVort from '../components/home/WhyPreVort';
 import FaqSection from '../components/home/FaqSection';
@@ -157,7 +156,6 @@ export default function Home() {
       <InfiniteMarquee />
 
       {/* 4. WHAT IS A VORT? */}
-      <WhatIsVort />
 
       {/* 5. REAL SUCCESS STORIES FROM OUR STUDENTS */}
       <StudentStories />

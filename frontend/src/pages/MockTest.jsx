@@ -1,4 +1,4 @@
-import React, { useState, lazy, Suspense } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import BookingWizard from '../components/booking/BookingWizard';
 import TiltCard from '../components/effects/TiltCard';
@@ -16,13 +16,10 @@ import {
   ArrowRight,
   MapPin,
   Car,
-  Compass,
   DollarSign,
   Sparkles,
 } from 'lucide-react';
 import '../styles/mock-test.css';
-
-const RoadScenario3D = lazy(() => import('../components/3d/RoadScenario3D'));
 
 export default function MockTest() {
   const [openFaq, setOpenFaq] = useState(null);
@@ -125,27 +122,6 @@ export default function MockTest() {
                 <span>Thebarton, Port Adelaide & Marion Hubs</span>
               </div>
             </div>
-          </ScrollReveal>
-        </div>
-      </section>
-
-      {/* 3D MANOEUVRE SIMULATION */}
-      <section style={{ padding: '3rem 1rem' }}>
-        <div className="container" style={{ maxWidth: '960px', margin: '0 auto' }}>
-          <ScrollReveal direction="up" distance={30}>
-            <SectionHeading
-              eyebrow="3D Manoeuvre Inspection"
-              eyebrowIcon={Compass}
-              liveDot={true}
-              title="Practice Test Scenarios Before You Sit The VORT"
-              highlightWord="VORT"
-              subtitle="Simulate kerb stops, 3-point turns, and parallel parking in interactive 3D:"
-              theme="dark"
-              size="md"
-            />
-            <Suspense fallback={<div className="loading-spinner" style={{ minHeight: '380px' }} />}>
-              <RoadScenario3D />
-            </Suspense>
           </ScrollReveal>
         </div>
       </section>

@@ -1670,40 +1670,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </div>
             </div>
 
-            {/* 2. PAY YOUR WAY CARD */}
-            <div className="bw-card">
-              <div className="bw-side-card-body">
-                <h3 className="bw-side-card-title">Pay your way</h3>
-                <p className="bw-payway-sub">
-                  4 interest-free payments from <strong>${instalmentAmount}</strong>
-                </p>
-
-                <div className="bw-payway-timeline" aria-hidden="true">
-                  <div className="bw-payway-node is-now">
-                    <span className="bw-payway-dot" />
-                    <span>Today</span>
-                  </div>
-                  <div className="bw-payway-node">
-                    <span className="bw-payway-dot" />
-                    <span>Wk 2</span>
-                  </div>
-                  <div className="bw-payway-node">
-                    <span className="bw-payway-dot" />
-                    <span>Wk 4</span>
-                  </div>
-                  <div className="bw-payway-node">
-                    <span className="bw-payway-dot" />
-                    <span>Wk 6</span>
-                  </div>
-                </div>
-
-                <div className="bw-payway-badges">
-                  <span className="bw-badge-afterpay">afterpay</span>
-                  <span className="bw-badge-klarna">Klarna.</span>
-                </div>
-              </div>
-            </div>
-
             {/* 3. WHY BOOK WITH A1 SMART DRIVING CARD */}
             <div className="bw-card">
               <div className="bw-side-card-body">
