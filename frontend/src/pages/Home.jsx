@@ -20,7 +20,6 @@ import RoadJourney from '../components/home/RoadJourney';
 import InfiniteMarquee from '../components/home/InfiniteMarquee';
 import OldWayVsNewWay from '../components/home/OldWayVsNewWay';
 import PassedWall from '../components/home/PassedWall';
-import WhatIsVort from '../components/home/WhatIsVort';
 import StudentStories from '../components/home/StudentStories';
 import WhyPreVort from '../components/home/WhyPreVort';
 import FaqSection from '../components/home/FaqSection';
@@ -157,7 +156,6 @@ export default function Home() {
       <InfiniteMarquee />
 
       {/* 4. WHAT IS A VORT? */}
-      <WhatIsVort />
 
       {/* 5. REAL SUCCESS STORIES FROM OUR STUDENTS */}
       <StudentStories />
@@ -183,7 +181,11 @@ export default function Home() {
             {safeArray(packages).map((pkg, idx) => (
               <ScrollReveal key={pkg.id} direction="up" distance={30} delay={idx * 0.08}>
                 <TiltCard maxTilt={8} scale={1.02}>
-                  <div className={`package-card card ${pkg.is_featured ? 'featured' : ''}`}>
+                  <Link
+                    to={`/book-lesson?package_id=${pkg.id}`}
+                    className={`package-card card home-package-link ${pkg.is_featured ? 'featured' : ''}`}
+                    aria-label={`Select ${pkg.name}`}
+                  >
                     <div className="card-body home-package-body">
                       <div className="home-package-badge-slot">
                         {pkg.is_featured ? <span className="package-badge">Most Popular</span> : null}
@@ -214,15 +216,8 @@ export default function Home() {
                         ))}
                       </ul>
 
-                      <Link
-                        to={`/book-lesson?package_id=${pkg.id}`}
-                        className={`button button-full ${pkg.is_featured ? 'button-accent' : 'button-primary'}`}
-                        style={{ marginTop: 'auto' }}
-                      >
-                        Select Package
-                      </Link>
                     </div>
-                  </div>
+                  </Link>
                 </TiltCard>
               </ScrollReveal>
             ))}
@@ -329,10 +324,6 @@ export default function Home() {
                   style={{ marginBottom: '2.5rem' }}
                 />
                 <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                  <MagneticButton as={Link} to="/book-test" variant="gold">
-                    <span>Book a VORT Test Now</span>
-                    <ArrowRight size={18} />
-                  </MagneticButton>
                   <MagneticButton as={Link} to="/contact" variant="outline" style={{ background: 'rgba(255, 255, 255, 0.1)', borderColor: 'rgba(255, 255, 255, 0.3)' }}>
                     <Phone size={18} />
                     <span>Contact Support</span>

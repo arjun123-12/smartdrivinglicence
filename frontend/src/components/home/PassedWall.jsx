@@ -1,6 +1,5 @@
 import React, { lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, MapPin, CheckCircle, Trophy, Sparkles, Award } from 'lucide-react';
+import { MapPin, CheckCircle, Trophy, Sparkles, Award } from 'lucide-react';
 import DepthCarousel from '../effects/DepthCarousel';
 import TiltCard from '../effects/TiltCard';
 import ScrollReveal from '../effects/ScrollReveal';
@@ -83,12 +82,6 @@ export default function PassedWall() {
               <TrophyPass3D />
             </Suspense>
 
-            <div className="passwall-content-actions" style={{ marginTop: '1.25rem' }}>
-              <Link to="/book-test" className="magnetic-btn" style={{ textDecoration: 'none' }}>
-                <span>Book Your VORT Test</span>
-                <ArrowRight size={19} />
-              </Link>
-            </div>
           </div>
         </ScrollReveal>
 

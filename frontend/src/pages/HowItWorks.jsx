@@ -1,13 +1,10 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle, AlertTriangle, Award, Car, Clock, ArrowRight, ShieldCheck, FileText, Compass } from 'lucide-react';
+import { CheckCircle, AlertTriangle, Award, Car, Clock, ArrowRight, ShieldCheck, FileText } from 'lucide-react';
 import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import MagneticButton from '../components/effects/MagneticButton';
 import PageHeading from '../components/typography/PageHeading';
-import SectionHeading from '../components/typography/SectionHeading';
-
-const RoadScenario3D = lazy(() => import('../components/3d/RoadScenario3D'));
 
 export default function HowItWorks() {
   return (
@@ -24,25 +21,6 @@ export default function HowItWorks() {
       />
 
       <div className="container section">
-        {/* Interactive 3D Manoeuvre Showcase */}
-        <div style={{ maxWidth: '960px', margin: '0 auto 4rem auto' }}>
-          <ScrollReveal direction="up" distance={30}>
-          <SectionHeading
-            eyebrow="Interactive 3D Simulation"
-            eyebrowIcon={Compass}
-            liveDot={true}
-            title="Visualise the 5 Mandatory Manoeuvres"
-            highlightWord="5 Mandatory Manoeuvres"
-            subtitle="Test criteria require safe vehicle control, accurate mirror observation, and blind spot checks. Toggle between manoeuvres in 3D:"
-            theme="dark"
-            size="md"
-          />
-            <Suspense fallback={<div className="loading-spinner" style={{ minHeight: '380px' }} />}>
-              <RoadScenario3D />
-            </Suspense>
-          </ScrollReveal>
-        </div>
-
         {/* Step by step */}
         <div style={{ maxWidth: '960px', margin: '0 auto 4rem auto' }}>
           <h2 style={{ textAlign: 'center', marginBottom: '2.5rem', color: '#ffffff', fontSize: '2rem', fontWeight: 800 }}>

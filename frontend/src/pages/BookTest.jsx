@@ -26,7 +26,7 @@ const testDetails = [
 
 export default function BookTest() {
   return (
-    <main className="vort-booking-page">
+    <div className="vort-booking-page">
       <section className="vort-booking-hero">
         <div className="container vort-booking-hero__layout">
           <div>
@@ -100,6 +100,6 @@ export default function BookTest() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

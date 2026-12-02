@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
 import ScrollReveal from '../effects/ScrollReveal';
 import TiltCard from '../effects/TiltCard';
 import MagneticButton from '../effects/MagneticButton';
@@ -8,7 +7,6 @@ import {
   Compass,
   ShieldCheck,
   Award,
-  ArrowRight,
   CheckCircle2,
   Clock,
   Car,
@@ -31,8 +29,6 @@ export default function RoadJourney() {
         'Introductory skill assessment',
         'Stress-free calm atmosphere',
       ],
-      link: '/book-lesson',
-      linkText: 'Book Intro Lesson',
     },
     {
       step: '02',
@@ -46,8 +42,6 @@ export default function RoadJourney() {
         'South Australian road rule mastery',
         'Online Hazard Perception Test prep',
       ],
-      link: '/lesson-packages',
-      linkText: 'View Lesson Packages',
     },
     {
       step: '03',
@@ -61,8 +55,6 @@ export default function RoadJourney() {
         'Dual-control vehicle test hire',
         'Direct Service SA pass submission',
       ],
-      link: '/book-test',
-      linkText: 'Book VORT Test',
     },
   ];
 
@@ -227,22 +219,6 @@ export default function RoadJourney() {
                       </div>
                     </div>
 
-                    <div style={{ borderTop: isSelected ? '1px solid rgba(255, 255, 255, 0.12)' : '1px solid #E2E8F0', paddingTop: '1.25rem' }}>
-                      <Link
-                        to={st.link}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          fontSize: '0.875rem',
-                          fontWeight: 700,
-                          color: isSelected ? '#4ade80' : 'var(--color-primary, #1B6C31)',
-                          textDecoration: 'none',
-                        }}
-                      >
-                        {st.linkText} <ArrowRight size={14} />
-                      </Link>
-                    </div>
                   </div>
                 </TiltCard>
               </ScrollReveal>
