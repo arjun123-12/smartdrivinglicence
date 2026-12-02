@@ -117,6 +117,126 @@
   padding: clamp(40px, 5vw, 72px) 0;
 }
 
+.fl-booking-section .bw-shell {
+  --lesson-ink: #102841;
+  --lesson-green: #17653c;
+  --lesson-border: #d8e7df;
+  border-color: var(--lesson-border);
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 0 0, #e1f2e9, transparent 60%), #f4f8f6;
+  box-shadow: 0 24px 65px #1028411a, 0 3px 8px #1028410a;
+}
+
+.fl-booking-section .bw-stepper-bar {
+  border-radius: 23px 23px 0 0;
+  border-bottom-color: #234c47;
+  background: linear-gradient(115deg, #0d2037 25%, #174d43);
+}
+
+.fl-booking-section .bw-step-item {
+  border-radius: 10px;
+  opacity: 1;
+}
+
+.fl-booking-section .bw-step-label,
+.fl-booking-section .bw-step-item.is-completed .bw-step-label {
+  color: #cadbd8;
+}
+
+.fl-booking-section .bw-step-item.is-active .bw-step-label,
+.fl-booking-section .bw-step-item.is-clickable:hover .bw-step-label {
+  color: #fff;
+}
+
+.fl-booking-section .bw-step-circle {
+  background: #203b4a;
+  border-color: #78968e;
+  color: #eef7f3;
+}
+
+.fl-booking-section .bw-step-item.is-active .bw-step-circle {
+  border-color: #a5ebc0;
+  background: #a5ebc0;
+  color: #12372b;
+  box-shadow: 0 0 0 4px #a5ebc029;
+}
+
+.fl-booking-section .bw-step-item.is-completed .bw-step-circle {
+  border-color: #88c6a7;
+  background: #264d40;
+  color: #b7f0cb;
+}
+
+.fl-booking-section .bw-step-connector {
+  background: #688a81;
+}
+
+.fl-booking-section .bw-step-connector.is-completed {
+  background: #a5ebc0;
+}
+
+.fl-booking-section .bw-main-col {
+  padding: clamp(1rem, 2.8vw, 2rem);
+  border: 1px solid var(--lesson-border);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 28px #1028410a;
+}
+
+.fl-booking-section .bw-main-title {
+  color: var(--lesson-ink);
+  font-size: clamp(1.5rem, 2.6vw, 2.15rem);
+  letter-spacing: -0.04em;
+}
+
+.fl-booking-section :is(.bw-location-input, .bw-examiner-select, .bw-form-grid-2 .form-control) {
+  border-color: var(--lesson-border);
+  border-radius: 11px;
+  background-color: #f6faf8;
+}
+
+.fl-booking-section :is(.bw-date-card, .bw-slot-pill) {
+  border-color: var(--lesson-border);
+  border-radius: 11px;
+}
+
+.fl-booking-section :is(.bw-date-card, .bw-slot-pill).is-selected {
+  border-color: var(--lesson-green);
+  background: linear-gradient(145deg, #23784b, #155c37);
+  box-shadow: 0 4px 12px #17653c30;
+}
+
+.fl-booking-section .bw-card {
+  border-color: var(--lesson-border);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px #1028410d;
+}
+
+.fl-booking-section .bw-summary-header {
+  border-bottom: 1px solid #416452;
+  background: linear-gradient(125deg, #102841, #184739);
+  padding-block: 1rem;
+  font-size: 0.95rem;
+}
+
+.fl-booking-section .bw-continue-btn {
+  background: linear-gradient(125deg, #217848, #155b35);
+  border-radius: 11px;
+}
+
+.fl-booking-section .bw-continue-btn:hover:not(:disabled) {
+  background: #124a2d;
+}
+
+.fl-booking-section .bw-shell :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid #278153;
+  outline-offset: 2px;
+}
+
+.fl-booking-section .bw-stepper-bar button:focus-visible {
+  outline-color: #a5ebc0;
+}
+
 .fl-booking-card {
   max-width: 1060px;
   margin: 0 auto;
