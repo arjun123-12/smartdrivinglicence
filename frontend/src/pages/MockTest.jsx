@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import BookingWizard from '../components/booking/BookingWizard';
 import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import MagneticButton from '../components/effects/MagneticButton';
@@ -85,7 +84,7 @@ export default function MockTest() {
   ];
 
   return (
-    <div className="scene-perspective-container">
+    <div className="mock-test-page scene-perspective-container">
       {/* 1. HERO SECTION */}
       <section className="mock-hero premium-page-hero premium-page-hero--road">
         <div className="mock-hero-bg" aria-hidden="true" />
@@ -97,7 +96,7 @@ export default function MockTest() {
             </div>
 
             <h1 className="mock-hero-title">
-              VORT Mock Driving Test — <span>Adelaide</span>
+              VORT Mock Driving Test in <span>Adelaide</span>
             </h1>
 
             <p className="mock-hero-desc">
@@ -127,16 +126,17 @@ export default function MockTest() {
       </section>
 
       {/* 2. THE 3-STAGE BREAKDOWN */}
-      <section className="mock-stages-section">
+      <section className="mock-stages-section" aria-labelledby="mock-stages-heading">
         <div className="container">
           <SectionHeading
+            headingId="mock-stages-heading"
             eyebrow="Official Scoring Criteria"
             eyebrowIcon={Sparkles}
             liveDot={true}
             title="What Your VORT Mock Test Covers"
             highlightWord="VORT Mock Test"
             subtitle="Your accredited instructor replicates the silent, formal conditions of an official government examination so nothing surprises you on the day."
-            theme="dark"
+            theme="light"
             size="md"
           />
 
@@ -164,19 +164,15 @@ export default function MockTest() {
         </div>
       </section>
 
-      {/* 3. BOOKING ENGINE WIZARD */}
-      <section style={{ padding: 'clamp(40px, 5vw, 64px) 0' }}>
-        <div className="container" style={{ maxWidth: '1160px' }}>
-          <BookingWizard defaultServiceSlug="vort-mock-test" forcedIsTest={false} />
-        </div>
-      </section>
-
-      {/* 4. FAQ ACCORDION */}
-      <section style={{ padding: '3rem 1rem 5rem' }}>
-        <div className="container" style={{ maxWidth: '850px', margin: '0 auto' }}>
-          <h2 style={{ textAlign: 'center', color: '#ffffff', fontSize: '2rem', fontWeight: 800, marginBottom: '2.5rem' }}>
-            Mock Test Common Questions
-          </h2>
+      {/* FAQ ACCORDION */}
+      <section className="mock-faq-section" aria-labelledby="mock-faq-heading">
+        <div className="container">
+          <SectionHeading
+            headingId="mock-faq-heading"
+            title="Common Questions About the Mock Test"
+            highlightWord="Mock Test"
+            size="md"
+          />
           <div className="faq-3d-list">
             {faqs.map((f, i) => {
               const isOpen = openFaq === i;

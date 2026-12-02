@@ -3,9 +3,46 @@
 ========================================== */
 
 .mock-test-page {
-  background-color: #f8fafc;
+  background-color: #f5f9f6;
   color: #1e293b;
   overflow-x: hidden;
+}
+
+.mock-faq-section {
+  padding-block: clamp(2.75rem, 6vw, 5rem);
+}
+
+.mock-faq-section {
+  border-top: 1px solid #dce8df;
+}
+
+.mock-faq-section > .container {
+  max-width: 850px;
+}
+
+.mock-faq-section .accordion-3d-item {
+  background: #fff;
+  border-color: #d4e3da;
+  box-shadow: 0 5px 18px #0d26450d;
+}
+
+.mock-faq-section .accordion-3d-trigger {
+  color: #123047;
+  text-align: left;
+}
+
+.mock-faq-section .accordion-3d-icon {
+  color: #19643b;
+  background: #e9f4ec;
+}
+
+.mock-faq-section .accordion-3d-content {
+  color: #40576a;
+}
+
+.mock-faq-section .accordion-3d-trigger:focus-visible {
+  outline: 2px solid #19643b;
+  outline-offset: -3px;
 }
 
 /* Hero */
