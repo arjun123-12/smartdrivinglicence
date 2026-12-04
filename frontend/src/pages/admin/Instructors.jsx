@@ -284,6 +284,7 @@ export default function AdminInstructors({ examinerModule = false }) {
   };
 
   // Filter instructors by tab
+  const originalTransmission = instructors.find((provider) => provider.id === editingId)?.car_transmission;
   const moduleProviders = instructors.filter((provider) => Boolean(provider.is_examiner) === examinerModule);
   const pendingCount = moduleProviders.filter((i) => i.verification_status === 'pending_review').length;
   const filteredInstructors = moduleProviders.filter((inst) => {
@@ -864,6 +865,11 @@ export default function AdminInstructors({ examinerModule = false }) {
                     onChange={(e) => setFormData({ ...formData, car_transmission: e.target.value })}
                   >
                     <option value="auto">Automatic</option>
+                    {originalTransmission && originalTransmission !== 'auto' && (
+                      <option value={originalTransmission}>
+                        {originalTransmission === 'both' ? 'Automatic and manual' : originalTransmission === 'manual' ? 'Manual' : originalTransmission}
+                      </option>
+                    )}
                   </select>
                 </div>
 

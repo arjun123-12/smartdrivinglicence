@@ -331,7 +331,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       setBookingInstructors(instructors);
       setPreferredInstructorId((id) =>
         !id ||
-        instructors.length === 0 ||
         instructors.some((instructor) => String(instructor.id) === id) ||
         slots.some((slot) => String(slot.instructor_id) === id)
           ? id
@@ -486,7 +485,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       return Array.from(merged.values());
     }
 
-    // Fallback to matching catalog instructors/examiners while loading or if location has none assigned
+    if (selectedLocationId) return [];
+
+    // Before choosing a location, show the catalog for the selected service.
     return safeArray(catalogInstructors)
       .filter((inst) => Boolean(inst.is_examiner) === isTestService)
       .map((inst) => ({
@@ -494,7 +495,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         id: String(inst.id),
         rate: isTestService ? inst.vort_test_rate : inst.base_hourly_rate,
       }));
-  }, [availableSlots, bookingInstructors, availableProviders, catalogInstructors, isTestService]);
+  }, [availableSlots, bookingInstructors, availableProviders, catalogInstructors, isTestService, selectedLocationId]);
 
   const matchingSlots = useMemo(() => {
     const base = preferredInstructorId
@@ -532,7 +533,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const selectedPreferredProvider = preferredInstructorId
     ? selectableProviders.find((inst) => String(inst.id) === preferredInstructorId)
     : null;
-  const showDemoProvider = import.meta.env.DEV && !loadingSlots && availableProviders.size === 0;
+  const showDemoProvider = import.meta.env.DEV && !selectedLocationId && !loadingSlots && availableProviders.size === 0;
   const displayedInstructor = showDemoProvider ? demoBookingProvider : realInstructor;
   const providerLanguages = safeArray(displayedInstructor?.languages);
   const providerCar = displayedInstructor?.car_model || selectedSlot?.car_model;

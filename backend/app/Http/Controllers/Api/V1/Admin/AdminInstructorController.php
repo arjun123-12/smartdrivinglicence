@@ -8,6 +8,7 @@ use App\Models\Instructor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class AdminInstructorController extends Controller
 {
@@ -113,7 +114,7 @@ class AdminInstructorController extends Controller
             'is_examiner' => 'required|boolean',
             'wwcc_verified' => 'sometimes|boolean',
             'examiner_accreditation_no' => 'nullable|string|max:100',
-            'car_transmission' => 'required|in:auto',
+            'car_transmission' => ['required', Rule::in(['auto', $instructor->car_transmission])],
             'car_model' => 'nullable|string|max:100',
             'car_year' => 'nullable|string|max:4',
             'base_hourly_rate' => 'required|numeric|min:20',
