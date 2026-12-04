@@ -189,10 +189,6 @@ class StripePaymentService
 
             $session = $client->checkout->sessions->create([
                 'mode' => 'payment',
-                'currency' => 'aud',
-                'locale' => 'en-AU',
-                'adaptive_pricing' => ['enabled' => false],
-                'billing_address_collection' => 'auto',
                 'client_reference_id' => $booking->booking_reference,
                 'customer_email' => $booking->customer?->email,
                 'line_items' => [
@@ -351,10 +347,6 @@ class StripePaymentService
 
         $session = $client->checkout->sessions->create([
             'mode' => 'payment',
-            'currency' => 'aud',
-            'locale' => 'en-AU',
-            'adaptive_pricing' => ['enabled' => false],
-            'billing_address_collection' => 'auto',
             'client_reference_id' => $booking->booking_reference,
             'customer_email' => $booking->customer?->email,
             'line_items' => [

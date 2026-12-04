@@ -43,9 +43,7 @@ class AvailabilityController extends Controller
                 $q->where('locations.id', $location->id);
             });
 
-        if ($service->is_test) {
-            $instructorQuery->where('is_examiner', true);
-        }
+        $instructorQuery->where('is_examiner', (bool) $service->is_test);
 
         if (!empty($validated['instructor_id'])) {
             $instructorQuery->where('id', $validated['instructor_id']);

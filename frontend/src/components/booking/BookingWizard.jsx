@@ -325,8 +325,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         { allowMock: false }
       );
       if (requestId !== slotRequestId.current) return;
-      const slots = extractArray(res.slots, []);
-      const instructors = extractArray(res.instructors, []);
+      const slots = extractArray(res.slots, []).filter((slot) => Boolean(slot.is_examiner) === isTestService);
+      const instructors = extractArray(res.instructors, []).filter((instructor) => Boolean(instructor.is_examiner) === isTestService);
       setAvailableSlots(slots);
       setBookingInstructors(instructors);
       setPreferredInstructorId((id) =>
@@ -488,7 +488,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
     // Fallback to matching catalog instructors/examiners while loading or if location has none assigned
     return safeArray(catalogInstructors)
-      .filter((inst) => !isTestService || Boolean(inst.is_examiner))
+      .filter((inst) => Boolean(inst.is_examiner) === isTestService)
       .map((inst) => ({
         ...inst,
         id: String(inst.id),
