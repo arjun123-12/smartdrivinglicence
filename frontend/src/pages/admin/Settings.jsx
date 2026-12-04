@@ -349,38 +349,13 @@ export default function AdminSettings() {
 
           {/* Live Preview Column */}
           <div style={{ position: 'sticky', top: '1rem' }}>
-            <div
-              className="card"
-              style={{
-                padding: '1.5rem',
-                background: 'linear-gradient(155deg, #0b2136 0%, #0d2645 100%)',
-                color: '#ffffff',
-                border: '1px solid rgba(255,255,255,0.08)',
-              }}
-            >
-              <div
-                className="flex-between"
-                style={{
-                  marginBottom: '1.15rem',
-                  borderBottom: '1px solid rgba(255,255,255,0.12)',
-                  paddingBottom: '0.75rem',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 'var(--font-size-xs)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                    color: '#9fb3c8',
-                    fontWeight: 700,
-                  }}
-                >
+            <div className="sdh-admin-preview-shell">
+              <div className="sdh-admin-preview-topbar">
+                <span className="sdh-admin-preview-live">
+                  <span className={`sdh-admin-preview-dot ${heroEnabled ? '' : 'is-off'}`} />
                   Real-Time Homepage Preview
                 </span>
-                <span
-                  className={`badge ${heroEnabled ? 'badge-success' : 'badge-warning'}`}
-                  style={{ fontSize: '11px' }}
-                >
+                <span className={`sdh-admin-preview-status ${heroEnabled ? 'is-active' : 'is-hidden'}`}>
                   {heroEnabled ? 'Card Active' : 'Hidden'}
                 </span>
               </div>
@@ -388,12 +363,14 @@ export default function AdminSettings() {
               {/* Homepage Hero Search Card Preview */}
               <div className={`sdh-admin-preview-card ${!heroEnabled ? 'is-hidden' : ''}`}>
                 <div className="sdh-admin-preview-header">
-                  <div className="sdh-admin-preview-icon">
-                    <Search size={19} />
-                  </div>
-                  <div className="sdh-admin-preview-header-text">
-                    <span className="sdh-admin-preview-eyebrow">Homepage Search Widget</span>
-                    <h3>{heroTitle || 'Find Your Driving Service'}</h3>
+                  <div className="sdh-admin-preview-header-main">
+                    <div className="sdh-admin-preview-icon">
+                      <Search size={19} />
+                    </div>
+                    <div className="sdh-admin-preview-header-text">
+                      <span className="sdh-admin-preview-eyebrow">Homepage Search Widget</span>
+                      <h3>{heroTitle || 'Find Your Driving Service'}</h3>
+                    </div>
                   </div>
                 </div>
 
@@ -408,7 +385,9 @@ export default function AdminSettings() {
                       <span>{heroLocationLabel || 'Your suburb or test centre'}</span>
                     </label>
                     <div className="sdh-admin-preview-select">
-                      <MapPin size={17} className="sdh-admin-preview-select-icon" />
+                      <span className="sdh-admin-preview-select-badge">
+                        <MapPin size={15} />
+                      </span>
                       <select id="preview-location" defaultValue="1">
                         <option value="1">Marion (5043) ★ DIT Centre</option>
                         <option value="2">Elizabeth (5112) ★ DIT Centre</option>
@@ -424,7 +403,9 @@ export default function AdminSettings() {
                       <span>{heroServiceLabel || 'Service required'}</span>
                     </label>
                     <div className="sdh-admin-preview-select">
-                      <CalendarDays size={17} className="sdh-admin-preview-select-icon" />
+                      <span className="sdh-admin-preview-select-badge">
+                        <CalendarDays size={15} />
+                      </span>
                       <select id="preview-service" defaultValue="1">
                         <option value="1">VORT Driving Test — from $240.00 AUD</option>
                         <option value="2">Standard Driving Lesson (60 Mins) — from $85.00 AUD</option>
@@ -438,12 +419,18 @@ export default function AdminSettings() {
                     <ArrowRight size={18} />
                   </button>
 
-                  {heroNote && (
-                    <p className="sdh-admin-preview-footer">
-                      <LockKeyhole size={14} />
-                      <span>{heroNote}</span>
-                    </p>
-                  )}
+                  <div className="sdh-admin-preview-footer">
+                    {heroNote && (
+                      <span className="sdh-admin-preview-footer-item">
+                        <LockKeyhole size={14} />
+                        <span>{heroNote}</span>
+                      </span>
+                    )}
+                    <span className="sdh-admin-preview-footer-item">
+                      <CheckCircle size={14} />
+                      <span>SA Accredited Examiners</span>
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>

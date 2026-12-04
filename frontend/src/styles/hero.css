@@ -2167,14 +2167,82 @@
    ADMIN SETTINGS HERO SEARCH PREVIEW CARD
    ============================================= */
 
+.sdh-admin-preview-shell {
+  padding: 1.5rem;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 92% 6%, rgba(25, 107, 53, 0.26), transparent 46%),
+    linear-gradient(155deg, #071829 0%, #0d2645 58%, #102d50 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 22px 46px rgba(6, 20, 38, 0.28);
+}
+
+.sdh-admin-preview-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 0.9rem;
+  margin-bottom: 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.sdh-admin-preview-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #b8cae0;
+}
+
+.sdh-admin-preview-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.2);
+  flex-shrink: 0;
+}
+
+.sdh-admin-preview-dot.is-off {
+  background: #fbbf24;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.2);
+}
+
+.sdh-admin-preview-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.sdh-admin-preview-status.is-active {
+  background: rgba(25, 107, 53, 0.34);
+  color: #86efac;
+  border: 1px solid rgba(134, 239, 172, 0.35);
+}
+
+.sdh-admin-preview-status.is-hidden {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border: 1px solid rgba(252, 211, 77, 0.35);
+}
+
 .sdh-admin-preview-card {
   background: #ffffff;
   color: #102743;
   border-radius: 16px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 18px 38px rgba(4, 15, 30, 0.38);
-  transition: opacity 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 18px 42px rgba(2, 10, 22, 0.44);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .sdh-admin-preview-card.is-hidden {
@@ -2184,22 +2252,33 @@
 .sdh-admin-preview-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: 16px 20px;
-  background: linear-gradient(135deg, #0b2136 0%, #123354 100%);
+  background:
+    radial-gradient(circle at 85% 20%, rgba(121, 220, 130, 0.14), transparent 55%),
+    linear-gradient(135deg, #0b2136 0%, #123354 100%);
   border-bottom: 3px solid #196b35;
+}
+
+.sdh-admin-preview-header-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .sdh-admin-preview-icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   flex-shrink: 0;
-  border-radius: 10px;
-  background: rgba(25, 107, 53, 0.28);
-  border: 1px solid rgba(121, 220, 130, 0.38);
-  color: #79dc82;
+  border-radius: 11px;
+  background: linear-gradient(145deg, rgba(25, 107, 53, 0.42), rgba(16, 83, 38, 0.42));
+  border: 1px solid rgba(121, 220, 130, 0.42);
+  color: #86efac;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
 .sdh-admin-preview-header-text {
@@ -2212,23 +2291,24 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #79dc82;
+  color: #86efac;
   margin-bottom: 2px;
 }
 
 .sdh-admin-preview-header-text h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 700;
   line-height: 1.25;
   color: #ffffff;
 }
 
 .sdh-admin-preview-body {
-  padding: 20px;
+  padding: 20px 22px 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  background: #ffffff;
 }
 
 .sdh-admin-preview-subtitle {
@@ -2249,7 +2329,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 700;
   color: #102743;
 }
 
@@ -2262,15 +2342,15 @@
   position: relative;
   display: flex;
   align-items: center;
-  height: 46px;
+  height: 48px;
   background: #f8faf9;
   border: 1.5px solid #d5e0db;
-  border-radius: 10px;
+  border-radius: 12px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .sdh-admin-preview-select:hover {
-  border-color: #9cb8a8;
+  border-color: #96b8a4;
   background: #ffffff;
 }
 
@@ -2283,7 +2363,7 @@
 .sdh-admin-preview-select select {
   width: 100%;
   height: 100%;
-  padding: 0 38px 0 40px;
+  padding: 0 38px 0 48px;
   border: none;
   background: transparent;
   appearance: none;
@@ -2298,10 +2378,16 @@
   text-overflow: ellipsis;
 }
 
-.sdh-admin-preview-select-icon {
+.sdh-admin-preview-select-badge {
   position: absolute;
-  left: 13px;
+  left: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #ebf5ee;
   color: #196b35;
+  display: grid;
+  place-items: center;
   pointer-events: none;
 }
 
@@ -2318,25 +2404,29 @@
   justify-content: center;
   gap: 9px;
   width: 100%;
-  min-height: 48px;
+  min-height: 50px;
   margin-top: 4px;
   padding: 0 20px;
   border: none;
-  border-radius: 10px;
-  background: #196b35;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1d7a3e 0%, #145a2c 100%);
   color: #ffffff;
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 16px rgba(25, 107, 53, 0.24);
-  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 22px rgba(25, 107, 53, 0.28);
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .sdh-admin-preview-submit:hover {
-  background: #105326;
+  background: linear-gradient(135deg, #196b35 0%, #0f4c24 100%);
   transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(25, 107, 53, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 26px rgba(25, 107, 53, 0.34);
 }
 
 .sdh-admin-preview-submit svg {
@@ -2351,7 +2441,9 @@
 .sdh-admin-preview-footer {
   display: flex;
   align-items: center;
-  gap: 7px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 2px 0 0;
   padding-top: 12px;
   border-top: 1px solid #e9eef2;
@@ -2360,7 +2452,13 @@
   color: #64748b;
 }
 
-.sdh-admin-preview-footer svg {
+.sdh-admin-preview-footer-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sdh-admin-preview-footer-item svg {
   color: #196b35;
   flex-shrink: 0;
 }
