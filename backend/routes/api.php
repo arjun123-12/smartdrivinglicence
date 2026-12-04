@@ -111,6 +111,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/instructors/{id}/approve', [AdminInstructorController::class, 'approveApplication']);
         Route::post('/instructors/{id}/request-changes', [AdminInstructorController::class, 'requestChanges']);
         Route::put('/instructors/{id}', [AdminInstructorController::class, 'update']);
+        Route::delete('/instructors/{id}', [AdminInstructorController::class, 'destroy']);
         Route::patch('/instructors/{id}/toggle', [AdminInstructorController::class, 'toggleStatus']);
 
         Route::get('/packages', [AdminPackageController::class, 'index']);

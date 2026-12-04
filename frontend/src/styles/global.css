@@ -102,10 +102,16 @@ a:hover {
   color: var(--color-secondary-hover);
 }
 
-img, svg {
+img {
   display: block;
   max-width: 100%;
   height: auto;
+}
+
+svg {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
 }
 
 ul, ol {

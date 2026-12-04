@@ -68,12 +68,12 @@ export const adminService = {
 
   // Instructors
   async getInstructors() {
-    try {
-      const res = await api.get('/admin/instructors');
-      return extractArray(res, mockInstructors);
-    } catch {
-      return mockInstructors;
-    }
+    const res = await api.get('/admin/instructors', { skipDemoAuth: true });
+    return extractArray(res);
+  },
+
+  async deleteInstructor(id) {
+    await api.delete(`/admin/instructors/${id}`);
   },
 
   async createInstructor(data) {

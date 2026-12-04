@@ -3,7 +3,7 @@ import adminService from '../../services/adminService';
 import bookingService from '../../services/bookingService';
 import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockInstructors, mockLocations } from '../../services/mockData';
+import { mockLocations } from '../../services/mockData';
 import {
   Plus,
   Edit,
@@ -11,6 +11,7 @@ import {
   Shield,
   Award,
   Power,
+  Trash2,
   RefreshCw,
   FileText,
   Clock,
@@ -26,6 +27,8 @@ export default function AdminInstructors() {
   const [instructors, setInstructors] = useState([]);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'pending_review', 'approved', 'changes_requested'
 
   // Add / Edit Modal
@@ -67,21 +70,21 @@ export default function AdminInstructors() {
 
   const loadData = async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const results = await Promise.allSettled([
         adminService.getInstructors(),
         bookingService.getLocations(),
       ]);
 
-      const insts = results[0].status === 'fulfilled' ? extractArray(results[0].value, mockInstructors) : mockInstructors;
+      const insts = results[0].status === 'fulfilled' ? results[0].value : [];
       const locs = results[1].status === 'fulfilled' ? extractArray(results[1].value, mockLocations) : mockLocations;
 
       setInstructors(insts);
       setLocations(locs);
-    } catch (err) {
-      console.warn('AdminInstructors load caught error, using fallbacks:', err);
-      setInstructors(mockInstructors);
-      setLocations(mockLocations);
+      if (results[0].status === 'rejected') {
+        setLoadError('Could not load instructors. Refresh the page to try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -93,6 +96,22 @@ export default function AdminInstructors() {
       loadData();
     } catch {
       alert('Could not toggle instructor status.');
+    }
+  };
+
+  const handleDelete = async (instructor) => {
+    if (!window.confirm(`Permanently delete the profile for ${instructor.name}?`)) return;
+
+    setDeletingId(instructor.id);
+    setAlertMsg('');
+    try {
+      await adminService.deleteInstructor(instructor.id);
+      setInstructors((current) => current.filter((item) => item.id !== instructor.id));
+      setAlertMsg('Instructor profile deleted.');
+    } catch (err) {
+      window.alert(err.response?.data?.message || 'Could not delete instructor.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -387,6 +406,8 @@ export default function AdminInstructors() {
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
+              ) : loadError ? (
+                <tr><td colSpan="7" role="alert">{loadError}</td></tr>
               ) : filteredInstructors.length === 0 ? (
                 <tr>
                   <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
@@ -466,24 +487,43 @@ export default function AdminInstructors() {
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                        <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'nowrap' }}>
                           <button
+                            type="button"
                             onClick={() => openReviewModal(inst)}
                             className="button button-sm button-primary"
                             title="Review accreditation documents and application"
-                            style={{ display: 'flex', alignItems: 'center', gap: '4px' }}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                           >
-                            <Eye size={13} /> Review
-                          </button>
-                          <button onClick={() => openEdit(inst)} className="button button-sm button-outline">
-                            <Edit size={13} />
+                            <Eye size={14} /> Review
                           </button>
                           <button
+                            type="button"
+                            onClick={() => openEdit(inst)}
+                            className="button button-sm button-outline"
+                            title="Edit instructor"
+                            aria-label={`Edit ${inst.name}`}
+                          >
+                            <Edit size={14} />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleToggle(inst.id)}
                             className={`button button-sm ${inst.is_active ? 'button-outline' : 'button-secondary'}`}
-                            title="Toggle Active Status"
+                            title={inst.is_active ? 'Disable instructor' : 'Enable instructor'}
+                            aria-label={`${inst.is_active ? 'Disable' : 'Enable'} ${inst.name}`}
                           >
-                            <Power size={13} />
+                            <Power size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(inst)}
+                            disabled={deletingId !== null}
+                            className="button button-sm button-danger"
+                            aria-label={`Delete ${inst.name}`}
+                            title="Delete instructor"
+                          >
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>

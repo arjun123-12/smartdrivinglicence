@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\Instructor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminInstructorController extends Controller
 {
@@ -134,6 +135,27 @@ class AdminInstructorController extends Controller
             'message' => 'Instructor details updated.',
             'data' => $instructor->load('locations'),
         ]);
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        return DB::transaction(function () use ($id) {
+            $instructor = Instructor::whereKey($id)->lockForUpdate()->firstOrFail();
+
+            if ($instructor->bookings()->exists()) {
+                return response()->json([
+                    'message' => 'This instructor has booking history. Disable their profile instead.',
+                ], 409);
+            }
+
+            $instructor->locations()->detach();
+            $instructor->availabilities()->delete();
+            $instructor->exceptions()->delete();
+            $instructor->examinerCredentials()->delete();
+            $instructor->delete();
+
+            return response()->json(['status' => 'success']);
+        });
     }
 
     public function toggleStatus(int $id): JsonResponse
