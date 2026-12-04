@@ -75,8 +75,16 @@ api.interceptors.response.use(
     const url = error.config?.url || '';
     const method = (error.config?.method || 'get').toLowerCase();
 
-    // Check if error is network offline / connection refused (e.g. running on another PC without local backend)
-    const isNetworkError = !error.response || error.code === 'ERR_NETWORK' || error.message?.includes('Network Error');
+    // Check if error is network offline / connection refused / Vite proxy 503 (e.g. backend on :8000 not running)
+    const isNetworkError =
+      !error.response ||
+      error.code === 'ERR_NETWORK' ||
+      error.message?.includes('Network Error') ||
+      error.response?.data?.proxy_error === true ||
+      error.response?.status === 502 ||
+      error.response?.status === 503 ||
+      error.response?.status === 504 ||
+      (import.meta.env.DEV && error.response?.status === 500 && !error.response?.data?.message);
 
     if (isNetworkError) {
       if (error.config?.skipDemoAuth || url.startsWith('/instructors/me/calendar')) return Promise.reject(error);
@@ -156,6 +164,34 @@ api.interceptors.response.use(
       }
 
       // 3. Public Endpoints Fallbacks
+      if (url.includes('/site/status')) {
+        return Promise.resolve({
+          status: 200,
+          data: {
+            status: 'success',
+            development_mode: false,
+            preview_allowed: false,
+            authenticated: false,
+            user: null,
+          },
+        });
+      }
+
+      if (url.includes('/settings/public')) {
+        const publicSettingsMap = mockSettings.reduce((acc, item) => {
+          if (item?.key) acc[item.key] = item.value;
+          return acc;
+        }, {});
+        return Promise.resolve({
+          status: 200,
+          data: {
+            status: 'success',
+            settings: publicSettingsMap,
+            data: publicSettingsMap,
+          },
+        });
+      }
+
       if (url.includes('/locations')) {
         return Promise.resolve({ status: 200, data: { status: 'success', data: mockLocations } });
       }
@@ -217,6 +253,10 @@ api.interceptors.response.use(
           return Promise.resolve({ status: 200, data: { status: 'success', message: 'Settings saved successfully' } });
         }
         return Promise.resolve({ status: 200, data: { status: 'success', data: mockSettings, settings: mockSettings } });
+      }
+
+      if (url.includes('/admin/availability')) {
+        return Promise.resolve({ status: 200, data: { status: 'success', data: [] } });
       }
     }
 

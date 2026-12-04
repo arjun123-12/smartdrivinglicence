@@ -77,21 +77,15 @@ export const adminService = {
   },
 
   async createInstructor(data) {
-    try {
-      const res = await api.post('/admin/instructors', data);
-      return res.data;
-    } catch {
-      return { status: 'success', message: 'Instructor added successfully', data: { id: Date.now(), ...data } };
-    }
+    const res = await api.post('/admin/instructors', data, { skipDemoAuth: true });
+    if (res.data?.status !== 'success') throw new Error('Could not create instructor.');
+    return res.data;
   },
 
   async updateInstructor(id, data) {
-    try {
-      const res = await api.put(`/admin/instructors/${id}`, data);
-      return res.data;
-    } catch {
-      return { status: 'success', message: 'Instructor updated successfully' };
-    }
+    const res = await api.put(`/admin/instructors/${id}`, data, { skipDemoAuth: true });
+    if (res.data?.status !== 'success') throw new Error('Could not update instructor.');
+    return res.data;
   },
 
   async toggleInstructor(id) {
@@ -358,76 +352,39 @@ export const adminService = {
 
   // Availability
   async getAvailability(params = {}) {
-    try {
-      const res = await api.get('/admin/availability', { params });
-      const raw = res.data || res;
-      return {
-        status: raw.status || 'success',
-        instructors: extractArray(raw.instructors || raw.data?.instructors, mockInstructors),
-        selected_instructor_id: raw.selected_instructor_id || (mockInstructors[0]?.id || 1),
-        selected_instructor: raw.selected_instructor || null,
-        schedules: extractArray(raw.schedules || raw.data?.schedules, []),
-        exceptions: extractArray(raw.exceptions || raw.data?.exceptions, []),
-        assigned_locations_count: raw.assigned_locations_count ?? 0,
-        total_locations_count: raw.total_locations_count ?? 0,
-      };
-    } catch {
-      return {
-        status: 'success',
-        instructors: mockInstructors,
-        selected_instructor_id: mockInstructors[0]?.id || 1,
-        selected_instructor: null,
-        schedules: [],
-        exceptions: [],
-        assigned_locations_count: 261,
-        total_locations_count: 261,
-      };
-    }
+    const { data: response } = await api.get('/admin/availability', { params, skipDemoAuth: true });
+    if (response?.status !== 'success') throw new Error('Unexpected availability response.');
+    return response;
   },
 
   async updateSchedule(data) {
-    try {
-      const res = await api.post('/admin/availability/schedule', data);
-      return res.data;
-    } catch {
-      return { status: 'success', message: 'Schedule updated' };
-    }
+    const { data: response } = await api.post('/admin/availability/schedule', data, { skipDemoAuth: true });
+    if (response?.status !== 'success') throw new Error('Unexpected availability response.');
+    return response;
   },
 
-  async seedDefaultSchedule(instructorId = null) {
-    try {
-      const res = await api.post('/admin/availability/seed-default', { instructor_id: instructorId });
-      return res.data;
-    } catch {
-      return { status: 'success', message: 'Default 7-day schedule enabled.' };
-    }
+  async seedDefaultSchedule(instructorId) {
+    const { data: response } = await api.post('/admin/availability/seed-default', { instructor_id: instructorId }, { skipDemoAuth: true });
+    if (response?.status !== 'success') throw new Error('Unexpected availability response.');
+    return response;
   },
 
   async assignLocations(data) {
-    try {
-      const res = await api.post('/admin/availability/assign-locations', data);
-      return res.data;
-    } catch {
-      return { status: 'success', message: 'Locations linked successfully.' };
-    }
+    const { data: response } = await api.post('/admin/availability/assign-locations', data, { skipDemoAuth: true });
+    if (response?.status !== 'success') throw new Error('Unexpected availability response.');
+    return response;
   },
 
   async createException(data) {
-    try {
-      const res = await api.post('/admin/availability/exceptions', data);
-      return res.data;
-    } catch {
-      return { status: 'success', message: 'Leave/exception created' };
-    }
+    const { data: response } = await api.post('/admin/availability/exceptions', data, { skipDemoAuth: true });
+    if (response?.status !== 'success') throw new Error('Unexpected availability response.');
+    return response;
   },
 
   async deleteException(id) {
-    try {
-      const res = await api.delete(`/admin/availability/exceptions/${id}`);
-      return res.data;
-    } catch {
-      return { status: 'success', message: 'Exception deleted' };
-    }
+    const { data: response } = await api.delete('/admin/availability/exceptions/' + id, { skipDemoAuth: true });
+    if (response?.status !== 'success') throw new Error('Unexpected availability response.');
+    return response;
   },
 
   // Payments & Refunds

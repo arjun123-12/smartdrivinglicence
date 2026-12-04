@@ -10,6 +10,8 @@ class Location extends Model
         'name',
         'postcode',
         'state',
+        'city',
+        'street_address',
         'test_centre_name',
         'is_test_centre',
         'is_active',
@@ -19,6 +21,8 @@ class Location extends Model
         'is_test_centre' => 'boolean',
         'is_active' => 'boolean',
     ];
+
+    protected $hidden = ['street_address'];
 
     public function instructors()
     {

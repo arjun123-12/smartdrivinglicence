@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import adminService from '../../services/adminService';
 import bookingService from '../../services/bookingService';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockInstructors } from '../../services/mockData';
+import { useSearchParams } from 'react-router-dom';
 import {
   Clock,
   Plus,
@@ -20,9 +20,18 @@ import {
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export default function AdminAvailability() {
+  const [searchParams] = useSearchParams();
   const [instructors, setInstructors] = useState([]);
-  const [selectedInstructorId, setSelectedInstructorId] = useState('');
+  const [requestedId, setRequestedId] = useState(searchParams.get('instructor_id') || '');
   const [selectedInstructor, setSelectedInstructor] = useState(null);
+  const selectedInstructorId = String(selectedInstructor?.id ?? '');
+  const [locations, setLocations] = useState([]);
+  const [locationIds, setLocationIds] = useState([]);
+  const [services, setServices] = useState([]);
+  const [testLocation, setTestLocation] = useState('');
+  const [testService, setTestService] = useState('');
+  const [tested, setTested] = useState(false);
+  const [deletingException, setDeletingException] = useState(false);
   const [assignedLocationsCount, setAssignedLocationsCount] = useState(0);
   const [totalLocationsCount, setTotalLocationsCount] = useState(0);
   const [schedules, setSchedules] = useState([]);
@@ -31,6 +40,10 @@ export default function AdminAvailability() {
 
   // Exception form
   const [exDate, setExDate] = useState('');
+  const [leavePeriod, setLeavePeriod] = useState('full');
+  const [leaveStart, setLeaveStart] = useState('09:00');
+  const [leaveEnd, setLeaveEnd] = useState('12:00');
+  const unavailableDateInput = useRef(null);
   const [exReason, setExReason] = useState('Personal leave / holiday');
   const [savingException, setSavingException] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
@@ -49,22 +62,34 @@ export default function AdminAvailability() {
   const [testingSlots, setTestingSlots] = useState(false);
 
   useEffect(() => {
-    loadAvailability(selectedInstructorId);
-  }, [selectedInstructorId]);
+    loadAvailability(requestedId);
+  }, [requestedId]);
+
+  useEffect(() => {
+    if (!loading && searchParams.get('section') === 'unavailable-dates') {
+      unavailableDateInput.current?.focus();
+    }
+  }, [loading, searchParams]);
 
   const loadAvailability = async (id = '') => {
     setLoading(true);
     setErrorMsg('');
     try {
       const res = await adminService.getAvailability(id ? { instructor_id: id } : {});
-      const insts = extractArray(res?.instructors, mockInstructors);
-      setInstructors(insts);
-
-      const activeId = id || res?.selected_instructor_id?.toString() || (insts[0]?.id?.toString() || '1');
-      setSelectedInstructorId(activeId);
-      setSelectedInstructor(res?.selected_instructor || insts.find((i) => i.id?.toString() === activeId));
-      setAssignedLocationsCount(res?.assigned_locations_count ?? 261);
-      setTotalLocationsCount(res?.total_locations_count ?? 261);
+      const provider = res.selected_instructor;
+      const assigned = safeArray(provider?.locations);
+      const matchingServices = safeArray(res.services).filter((service) => Boolean(service.is_test) === Boolean(provider?.is_examiner));
+      setInstructors(safeArray(res.instructors));
+      setSelectedInstructor(provider);
+      setLocations(safeArray(res.locations));
+      setLocationIds(assigned.map((location) => String(location.id)));
+      setServices(matchingServices);
+      setTestLocation(String(assigned[0]?.id ?? ''));
+      setTestService(String(matchingServices[0]?.id ?? ''));
+      setTestSlots([]);
+      setTested(false);
+      setAssignedLocationsCount(res.assigned_locations_count ?? 0);
+      setTotalLocationsCount(res.total_locations_count ?? 0);
 
       // Normalise schedules for all 7 days
       const rawScheds = extractArray(res?.schedules, []);
@@ -81,18 +106,8 @@ export default function AdminAvailability() {
       setSchedules(completeScheds);
       setExceptions(extractArray(res?.exceptions, []));
     } catch (err) {
-      console.warn('AdminAvailability load error, using fallback:', err);
-      setInstructors(mockInstructors);
-      if (mockInstructors.length > 0) setSelectedInstructorId(mockInstructors[0].id.toString());
-      setSchedules(
-        DAYS.map((_, dayIdx) => ({
-          day_of_week: dayIdx,
-          start_time: '08:00:00',
-          end_time: '17:30:00',
-          is_active: dayIdx !== 0, // Mon-Sat active
-        }))
-      );
-      setExceptions([]);
+      setSelectedInstructor(null);
+      setErrorMsg(err.response?.data?.message || 'Could not load provider availability.');
     } finally {
       setLoading(false);
     }
@@ -162,6 +177,8 @@ export default function AdminAvailability() {
         })),
       });
       setAlertMsg('Weekly shift roster saved successfully for this instructor.');
+      setTestSlots([]);
+      setTested(false);
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to update working hours schedule.');
     } finally {
@@ -169,7 +186,7 @@ export default function AdminAvailability() {
     }
   };
 
-  const handleAssignAllLocations = async () => {
+  const handleAssignLocations = async (assignAll = false) => {
     if (!selectedInstructorId) return;
     setAssigningLocations(true);
     setAlertMsg('');
@@ -177,7 +194,8 @@ export default function AdminAvailability() {
     try {
       const res = await adminService.assignLocations({
         instructor_id: selectedInstructorId,
-        assign_all: true,
+        assign_all: assignAll,
+        location_ids: locationIds,
       });
       setAlertMsg(res.message || 'Assigned instructor to all Adelaide suburbs and DIT test centres.');
       loadAvailability(selectedInstructorId);
@@ -188,7 +206,7 @@ export default function AdminAvailability() {
     }
   };
 
-  const handleSeedAllInstructors = async () => {
+  const handleSeedSchedule = async () => {
     if (!confirm('Activate 7-day schedule (Mon-Sun 8:00 AM - 5:30 PM) for this instructor?')) return;
     setSeedingSchedules(true);
     setAlertMsg('');
@@ -207,6 +225,10 @@ export default function AdminAvailability() {
   const handleAddException = async (e) => {
     e.preventDefault();
     if (!exDate) return;
+    if (leavePeriod === 'partial' && leaveEnd <= leaveStart) {
+      setErrorMsg('End time must be after start time.');
+      return;
+    }
     setSavingException(true);
     setAlertMsg('');
     setErrorMsg('');
@@ -214,10 +236,12 @@ export default function AdminAvailability() {
       await adminService.createException({
         instructor_id: selectedInstructorId,
         date: exDate,
+        start_time: leavePeriod === 'partial' ? leaveStart + ':00' : null,
+        end_time: leavePeriod === 'partial' ? leaveEnd + ':00' : null,
         is_unavailable: true,
         reason: exReason,
       });
-      setAlertMsg('Blackout date / leave saved.');
+      setAlertMsg(`Unavailability saved for ${selectedInstructor.name}.`);
       setExDate('');
       loadAvailability(selectedInstructorId);
     } catch (err) {
@@ -228,39 +252,47 @@ export default function AdminAvailability() {
   };
 
   const handleDeleteException = async (id) => {
+    setDeletingException(true);
     try {
       await adminService.deleteException(id);
       setAlertMsg('Exception removed.');
       loadAvailability(selectedInstructorId);
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Could not delete exception.');
+    } finally {
+      setDeletingException(false);
     }
   };
 
   const handleRunLiveTest = async () => {
-    if (!testDate) return;
+    if (!testDate || !testLocation || !testService) return;
     setTestingSlots(true);
+    setTested(false);
+    setTestSlots([]);
+    setErrorMsg('');
     try {
       const res = await bookingService.searchAvailability({
-        service_type_id: 1, // VORT
-        location_id: 11, // Elizabeth
+        service_type_id: testService,
+        location_id: testLocation,
         date: testDate,
         instructor_id: selectedInstructorId,
-      });
+      }, { allowMock: false });
       setTestSlots(extractArray(res?.slots, []));
+      setTested(true);
     } catch (err) {
-      console.warn('Slot test error:', err);
-      setTestSlots([]);
+      setErrorMsg(err.response?.data?.message || 'Could not check live slots.');
     } finally {
       setTestingSlots(false);
     }
   };
 
+  const busy = savingException || savingSchedule || assigningLocations || seedingSchedules || testingSlots || deletingException;
+
   return (
     <div>
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2>Instructor Availability & Roster</h2>
+          <h2>Instructor & Examiner Availability</h2>
           <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
             Configure regular working shifts (Mon–Sun), Adelaide suburb coverage, and blackout dates for bookings
           </p>
@@ -269,13 +301,20 @@ export default function AdminAvailability() {
         {/* Instructor picker */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 700, color: 'var(--color-text-muted)' }}>
-            SELECT INSTRUCTOR:
+            Select instructor or examiner
           </span>
           <select
             className="form-select"
             style={{ width: 'auto', minWidth: '240px', fontWeight: 600 }}
-            value={selectedInstructorId}
-            onChange={(e) => setSelectedInstructorId(e.target.value)}
+            aria-label="Select instructor or examiner"
+            value={requestedId || selectedInstructorId}
+            disabled={loading || busy}
+            onChange={(event) => {
+              setAlertMsg('');
+              setExDate('');
+              setLeavePeriod('full');
+              setRequestedId(event.target.value);
+            }}
           >
             {safeArray(instructors).map((inst) => (
               <option key={inst.id} value={inst.id}>
@@ -300,6 +339,14 @@ export default function AdminAvailability() {
         </div>
       )}
 
+      {loading ? <p role="status">Loading availability…</p> : !selectedInstructor ? (
+        <button type="button" className="button button-outline" onClick={() => {
+          if (requestedId) setRequestedId('');
+          else loadAvailability();
+        }}>Reload availability</button>
+      ) : (
+      <fieldset disabled={busy} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+      <legend style={{ marginBottom: '0.75rem', fontWeight: 700 }}>{selectedInstructor.name}</legend>
       {/* Suburb Coverage & Fast Preset Banner */}
       <div
         className="card"
@@ -336,7 +383,7 @@ export default function AdminAvailability() {
             <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
               Assigned to{' '}
               <strong style={{ color: 'var(--color-primary)' }}>
-                {assignedLocationsCount} / {totalLocationsCount || 261}
+                {assignedLocationsCount} / {totalLocationsCount}
               </strong>{' '}
               locations {assignedLocationsCount >= (totalLocationsCount || 261) ? '✓ (Full Greater Adelaide Coverage)' : ''}
             </div>
@@ -346,16 +393,16 @@ export default function AdminAvailability() {
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={handleAssignAllLocations}
+            onClick={() => handleAssignLocations(true)}
             disabled={assigningLocations}
             className="button button-sm button-outline"
-            title="Link this instructor to all 261 Greater Adelaide suburbs and test hubs"
+            title="Link this provider to all available locations"
           >
             <Sparkles size={14} /> {assigningLocations ? 'Assigning...' : 'Assign All Adelaide Suburbs & Centres'}
           </button>
           <button
             type="button"
-            onClick={handleSeedAllInstructors}
+            onClick={handleSeedSchedule}
             disabled={seedingSchedules}
             className="button button-sm button-secondary"
             title="Ensure 7-day shifts are active (8:00 AM - 5:30 PM)"
@@ -363,6 +410,24 @@ export default function AdminAvailability() {
             <RefreshCw size={14} /> {seedingSchedules ? 'Activating...' : 'Activate Full 7-Day Shifts'}
           </button>
         </div>
+      </div>
+
+      <div className="card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
+        <label htmlFor="provider-locations" className="form-label">Assigned suburbs, cities and test centres</label>
+        <select id="provider-locations" multiple size={6} className="form-select" value={locationIds}
+          onChange={(event) => setLocationIds(Array.from(event.target.selectedOptions, (option) => option.value))}>
+          {[false, true].map((testCentre) => (
+            <optgroup key={String(testCentre)} label={testCentre ? 'Test centres' : 'Suburbs and cities'}>
+              {locations.filter((location) => Boolean(location.is_test_centre) === testCentre).map((location) => (
+                <option key={location.id} value={location.id}>{location.name} ({location.postcode})</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <p>Hold Ctrl (Windows) or Command (Mac) to select multiple locations.</p>
+        <button type="button" className="button button-sm button-primary" onClick={() => handleAssignLocations()}>
+          Save Assigned Locations
+        </button>
       </div>
 
       <div className="grid grid-2" style={{ alignItems: 'start', gap: '2rem' }}>
@@ -484,21 +549,43 @@ export default function AdminAvailability() {
           {/* Add Blackout Date */}
           <div className="card" style={{ padding: '1.5rem' }}>
             <h3 style={{ fontSize: '1.15rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Calendar size={18} color="var(--color-secondary)" /> Add Blackout Date / Leave
+              <Calendar size={18} color="var(--color-secondary)" /> Unavailable Dates
             </h3>
+            <p>Block a specific date or time for {selectedInstructor.name}. Use Weekly Working Shifts for recurring days off.</p>
 
             <form onSubmit={handleAddException}>
               <div className="form-group" style={{ marginBottom: '0.75rem' }}>
-                <label className="form-label" style={{ fontSize: 'var(--font-size-xs)' }}>Date *</label>
+                <label htmlFor="unavailable-date" className="form-label" style={{ fontSize: 'var(--font-size-xs)' }}>Date *</label>
                 <input
+                  id="unavailable-date"
+                  ref={unavailableDateInput}
                   type="date"
                   className="form-control"
                   required
-                  min={new Date().toISOString().split('T')[0]}
+                  min={new Intl.DateTimeFormat('sv-SE', { timeZone: 'Australia/Adelaide', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}
                   value={exDate}
                   onChange={(e) => setExDate(e.target.value)}
                 />
               </div>
+              <label className="form-group">
+                <span className="form-label">Unavailable for</span>
+                <select className="form-select" value={leavePeriod} onChange={(event) => setLeavePeriod(event.target.value)}>
+                  <option value="full">Full day</option>
+                  <option value="partial">Specific hours</option>
+                </select>
+              </label>
+              {leavePeriod === 'partial' && (
+                <div className="grid grid-2">
+                  <label className="form-group">
+                    <span className="form-label">Start time (Adelaide)</span>
+                    <input type="time" className="form-control" required value={leaveStart} onChange={(event) => setLeaveStart(event.target.value)} />
+                  </label>
+                  <label className="form-group">
+                    <span className="form-label">End time (Adelaide)</span>
+                    <input type="time" className="form-control" required value={leaveEnd} onChange={(event) => setLeaveEnd(event.target.value)} />
+                  </label>
+                </div>
+              )}
 
               <div className="form-group" style={{ marginBottom: '1rem' }}>
                 <label className="form-label" style={{ fontSize: 'var(--font-size-xs)' }}>Reason</label>
@@ -513,7 +600,7 @@ export default function AdminAvailability() {
               </div>
 
               <button type="submit" disabled={savingException} className="button button-outline button-full">
-                <Plus size={16} /> {savingException ? 'Adding...' : 'Mark Full Day Unavailable'}
+                <Plus size={16} /> {savingException ? 'Saving…' : 'Save Unavailable Date'}
               </button>
             </form>
 
@@ -543,7 +630,9 @@ export default function AdminAvailability() {
                       }}
                     >
                       <div>
-                        <strong>{new Date(ex.date).toLocaleDateString()}</strong>: {ex.reason}
+                        <strong>{new Date(ex.date.slice(0, 10) + 'T12:00:00').toLocaleDateString('en-AU')}</strong>
+                        {' · '}{ex.start_time && ex.end_time ? `${ex.start_time.slice(0, 5)}–${ex.end_time.slice(0, 5)}` : 'Full day'}
+                        {' · '}{ex.reason}
                       </div>
                       <button
                         onClick={() => handleDeleteException(ex.id)}
@@ -566,27 +655,36 @@ export default function AdminAvailability() {
               <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <Search size={16} color="var(--color-secondary)" /> Live Appointment Slot Tester
               </div>
-              <span className="badge badge-outline" style={{ fontSize: '10px' }}>
-                Elizabeth (5112) Test Hub
-              </span>
             </div>
             <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginBottom: '0.75rem' }}>
               Preview customer booking slots generated in real time for this instructor:
             </p>
 
-            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <div style={{ display: 'grid', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              <select className="form-select" aria-label="Service to test" value={testService}
+                onChange={(event) => { setTestService(event.target.value); setTestSlots([]); setTested(false); }}>
+                <option value="" disabled>Select a service</option>
+                {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
+              </select>
+              <select className="form-select" aria-label="Location to test" value={testLocation}
+                onChange={(event) => { setTestLocation(event.target.value); setTestSlots([]); setTested(false); }}>
+                <option value="" disabled>Select an assigned location</option>
+                {safeArray(selectedInstructor.locations).map((location) => (
+                  <option key={location.id} value={location.id}>{location.name} ({location.postcode})</option>
+                ))}
+              </select>
               <input
                 type="date"
                 className="form-control"
                 style={{ fontSize: '0.85rem', padding: '0.35rem 0.5rem' }}
                 value={testDate}
                 min={new Date().toISOString().split('T')[0]}
-                onChange={(e) => setTestDate(e.target.value)}
+                onChange={(e) => { setTestDate(e.target.value); setTestSlots([]); setTested(false); }}
               />
               <button
                 type="button"
                 onClick={handleRunLiveTest}
-                disabled={testingSlots}
+                disabled={testingSlots || !testService || !testLocation || !testDate}
                 className="button button-sm button-outline"
               >
                 {testingSlots ? 'Querying...' : 'Test Date'}
@@ -623,12 +721,14 @@ export default function AdminAvailability() {
               </div>
             ) : (
               <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                Click "Test Date" to verify customer slots for {testDate}.
+                {tested ? 'No bookable slots for this selection.' : 'Choose a service, location and date to check live slots.'}
               </div>
             )}
           </div>
         </div>
       </div>
+      </fieldset>
+      )}
     </div>
   );
 }

@@ -148,7 +148,10 @@ export default function AppRoutes() {
       >
         <Route index element={<AdminDashboard />} />
         <Route path="bookings" element={<AdminBookings />} />
-        <Route path="instructors" element={<AdminInstructors />} />
+        <Route path="bookings/lessons" element={<AdminBookings key="lessons" type="lesson" />} />
+        <Route path="bookings/vort" element={<AdminBookings key="vort" type="vort" />} />
+        <Route path="instructors" element={<AdminInstructors key="instructors" />} />
+        <Route path="examiners" element={<AdminInstructors key="examiners" examinerModule />} />
         <Route path="packages" element={<AdminPackages />} />
         <Route path="customers" element={<AdminCustomers />} />
         <Route path="services" element={<AdminServices />} />

@@ -12,6 +12,28 @@ export default defineConfig({
       '/api': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true,
+        configure: (proxy) => {
+          let loggedOffline = false;
+          proxy.removeAllListeners('error');
+          proxy.on('error', (err, _req, res) => {
+            if (!loggedOffline) {
+              loggedOffline = true;
+              console.warn(
+                `[vite] Local Laravel API unreachable at http://127.0.0.1:8000 (${err.code || err.message}). Falling back to frontend offline demo data. Start backend with: php backend/artisan serve --host=127.0.0.1 --port=8000`
+              );
+            }
+            if (res && !res.headersSent && !res.writableEnded) {
+              res.writeHead(503, { 'Content-Type': 'application/json' });
+              res.end(
+                JSON.stringify({
+                  status: 'offline',
+                  proxy_error: true,
+                  message: 'Local backend API on 127.0.0.1:8000 is offline.',
+                })
+              );
+            }
+          });
+        },
       },
     },
   },

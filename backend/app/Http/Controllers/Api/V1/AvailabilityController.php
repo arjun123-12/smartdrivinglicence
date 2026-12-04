@@ -78,7 +78,6 @@ class AvailabilityController extends Controller
             // Check day-of-week schedule
             $schedules = InstructorAvailability::where('instructor_id', $instructor->id)
                 ->where('day_of_week', $dayOfWeek)
-                ->where('is_active', true)
                 ->get();
 
             // If instructor has no explicit schedule record for this day, provide default working hours (08:30 - 17:30)
@@ -90,6 +89,8 @@ class AvailabilityController extends Controller
                         'is_active' => true,
                     ]
                 ]);
+            } else {
+                $schedules = $schedules->where('is_active', true);
             }
 
             // Check full-day or partial exception for this date

@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import adminService from '../../services/adminService';
-import bookingService from '../../services/bookingService';
 import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockLocations } from '../../services/mockData';
+import ProviderLocationPicker from '../../components/admin/ProviderLocationPicker';
 import {
   Plus,
   Edit,
@@ -23,9 +23,12 @@ import {
   Car
 } from 'lucide-react';
 
-export default function AdminInstructors() {
+export default function AdminInstructors({ examinerModule = false }) {
+  const roleLabel = examinerModule ? 'VORT Examiner' : 'Driving Instructor';
   const [instructors, setInstructors] = useState([]);
   const [locations, setLocations] = useState([]);
+  const [savingLocation, setSavingLocation] = useState(false);
+  const [locationLoadError, setLocationLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [deletingId, setDeletingId] = useState(null);
@@ -43,7 +46,7 @@ export default function AdminInstructors() {
     vehicle_photo_url: '',
     booking_gallery: '',
     languages: 'English',
-    is_examiner: false,
+    is_examiner: examinerModule,
     wwcc_verified: false,
     examiner_accreditation_no: '',
     car_transmission: 'auto',
@@ -74,14 +77,15 @@ export default function AdminInstructors() {
     try {
       const results = await Promise.allSettled([
         adminService.getInstructors(),
-        bookingService.getLocations(),
+        api.get('/admin/locations', { skipDemoAuth: true }),
       ]);
 
       const insts = results[0].status === 'fulfilled' ? results[0].value : [];
-      const locs = results[1].status === 'fulfilled' ? extractArray(results[1].value, mockLocations) : mockLocations;
+      const locationData = results[1].status === 'fulfilled' ? results[1].value.data : null;
 
       setInstructors(insts);
-      setLocations(locs);
+      setLocations(extractArray(locationData));
+      setLocationLoadError(!Array.isArray(locationData?.data));
       if (results[0].status === 'rejected') {
         setLoadError('Could not load instructors. Refresh the page to try again.');
       }
@@ -126,7 +130,7 @@ export default function AdminInstructors() {
       vehicle_photo_url: '',
       booking_gallery: '',
       languages: 'English',
-      is_examiner: false,
+      is_examiner: examinerModule,
       wwcc_verified: false,
       examiner_accreditation_no: '',
       car_transmission: 'auto',
@@ -165,6 +169,7 @@ export default function AdminInstructors() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (savingLocation) return;
     setSaving(true);
     try {
       const payload = {
@@ -279,10 +284,11 @@ export default function AdminInstructors() {
   };
 
   // Filter instructors by tab
-  const pendingCount = instructors.filter((i) => i.verification_status === 'pending_review').length;
-  const filteredInstructors = instructors.filter((inst) => {
+  const moduleProviders = instructors.filter((provider) => Boolean(provider.is_examiner) === examinerModule);
+  const pendingCount = moduleProviders.filter((i) => i.verification_status === 'pending_review').length;
+  const filteredInstructors = moduleProviders.filter((inst) => {
     if (activeTab === 'pending_review') return inst.verification_status === 'pending_review';
-    if (activeTab === 'approved') return inst.verification_status === 'approved' || inst.verification_status === 'verified';
+    if (activeTab === 'approved') return inst.is_active && ['approved', 'verified'].includes(inst.verification_status);
     if (activeTab === 'changes_requested') return inst.verification_status === 'changes_requested';
     return true;
   });
@@ -291,14 +297,14 @@ export default function AdminInstructors() {
     <div>
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2>Instructor & Examiner Network</h2>
+          <h2>{roleLabel}s</h2>
           <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-            Manage driver trainer accreditations, examiner status, vehicle fleets, and review onboarding applications
+            Manage profiles, accreditations, vehicles and onboarding applications.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem' }}>
           <button onClick={openAdd} className="button button-primary">
-            <Plus size={16} /> Add Instructor / Examiner
+            <Plus size={16} /> Add {roleLabel}
           </button>
         </div>
       </div>
@@ -325,7 +331,7 @@ export default function AdminInstructors() {
             cursor: 'pointer',
           }}
         >
-          All ({instructors.length})
+          All ({moduleProviders.length})
         </button>
 
         <button
@@ -390,7 +396,7 @@ export default function AdminInstructors() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Instructor / Examiner</th>
+                <th>{roleLabel}</th>
                 <th>Accreditation & Role</th>
                 <th>Compliance Status</th>
                 <th>Vehicle & Rego</th>
@@ -411,7 +417,7 @@ export default function AdminInstructors() {
               ) : filteredInstructors.length === 0 ? (
                 <tr>
                   <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
-                    No instructors found for this filter tab.
+                    No {roleLabel.toLowerCase()}s found for this filter.
                   </td>
                 </tr>
               ) : (
@@ -497,6 +503,14 @@ export default function AdminInstructors() {
                           >
                             <Eye size={14} /> Review
                           </button>
+                          <Link to={`/admin/availability?instructor_id=${inst.id}`}
+                            className="button button-sm button-outline" title={`Manage availability for ${inst.name}`}>
+                            Schedule
+                          </Link>
+                          <Link to={`/admin/availability?instructor_id=${inst.id}&section=unavailable-dates`}
+                            className="button button-sm button-outline" aria-label={`Manage unavailable dates for ${inst.name}`}>
+                            Unavailable Dates
+                          </Link>
                           <button
                             type="button"
                             onClick={() => openEdit(inst)}
@@ -763,7 +777,7 @@ export default function AdminInstructors() {
       {modalOpen && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '2rem' }}>
-            <h3>{editingId ? 'Edit Instructor' : 'Add New Instructor / Examiner'}</h3>
+            <h3>{editingId ? 'Edit' : 'Add'} {roleLabel}</h3>
 
             <form onSubmit={handleSave} style={{ marginTop: '1.25rem' }}>
               <div className="grid grid-2">
@@ -820,6 +834,7 @@ export default function AdminInstructors() {
                     id="instructor-role"
                     className="form-select"
                     value={formData.is_examiner ? 'examiner' : 'instructor'}
+                    disabled={!editingId}
                     onChange={(e) => setFormData({ ...formData, is_examiner: e.target.value === 'examiner' })}
                   >
                     <option value="instructor">Driving Instructor</option>
@@ -908,22 +923,29 @@ export default function AdminInstructors() {
                   {' '}WWCC verified
                 </span>
               </label>
-              <label className="form-group">
-                <span className="form-label">Booking locations</span>
-                <select className="form-select" multiple size={5} value={formData.location_ids.map(String)}
-                  onChange={(e) => setFormData({ ...formData, location_ids: Array.from(e.target.selectedOptions, (option) => Number(option.value)) })}>
-                  {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-                </select>
-                <span className="form-hint">Hold Ctrl or Command to select multiple locations.</span>
-              </label>
+              {locationLoadError && <p role="alert">The full location list could not be loaded.</p>}
+              <ProviderLocationPicker
+                locations={locations}
+                selectedIds={formData.location_ids}
+                disabled={saving}
+                onSaving={setSavingLocation}
+                onChange={(location_ids) => setFormData((current) => ({ ...current, location_ids }))}
+                onCreate={(location) => {
+                  setLocations((current) => current.some((item) => item.id === location.id) ? current : [...current, location]);
+                  setFormData((current) => ({
+                    ...current,
+                    location_ids: [...new Set([...current.location_ids, location.id])],
+                  }));
+                }}
+              />
 
 
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
-                <button type="button" onClick={() => setModalOpen(false)} className="button button-outline">
+                <button type="button" disabled={saving || savingLocation} onClick={() => setModalOpen(false)} className="button button-outline">
                   Cancel
                 </button>
-                <button type="submit" disabled={saving} className="button button-primary">
-                  {saving ? 'Saving...' : 'Save Instructor'}
+                <button type="submit" disabled={saving || savingLocation} className="button button-primary">
+                  {saving ? 'Saving...' : `Save ${roleLabel}`}
                 </button>
               </div>
             </form>

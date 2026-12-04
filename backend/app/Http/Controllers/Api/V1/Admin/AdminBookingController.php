@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\Location;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,20 @@ class AdminBookingController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'type' => 'nullable|in:lesson,vort',
+            'location_id' => 'nullable|integer|exists:locations,id',
+        ]);
+
         $query = Booking::with(['customer', 'instructor', 'serviceType', 'package', 'location', 'latestPayment']);
+
+        if ($request->filled('type')) {
+            $query->whereHas('serviceType', fn ($service) => $service->where('is_test', $request->input('type') === 'vort'));
+        }
+
+        if ($request->filled('location_id')) {
+            $query->where('location_id', $request->input('location_id'));
+        }
 
         if ($request->filled('status')) {
             $query->where('booking_status', $request->input('status'));
@@ -35,7 +49,7 @@ class AdminBookingController extends Controller
             });
         }
 
-        $bookings = $query->orderBy('start_time', 'desc')->paginate(15);
+        $bookings = $query->orderByDesc('start_time')->orderByDesc('id')->paginate(15);
 
         return response()->json([
             'status' => 'success',
@@ -52,6 +66,41 @@ class AdminBookingController extends Controller
             'status' => 'success',
             'data' => $booking,
         ]);
+    }
+
+    public function updateLocation(Request $request, int $id): JsonResponse
+    {
+        $validated = $request->validate([
+            'location_id' => 'required_without:new_location|prohibits:new_location|nullable|integer|exists:locations,id',
+            'new_location' => 'required_without:location_id|array:name,postcode,state,is_test_centre,test_centre_name',
+            'new_location.name' => 'required_with:new_location|string|max:255',
+            'new_location.postcode' => 'required_with:new_location|string|max:10',
+            'new_location.state' => 'required_with:new_location|string|max:10',
+            'new_location.is_test_centre' => 'required_with:new_location|boolean',
+            'new_location.test_centre_name' => 'nullable|string|max:255',
+            'pickup_address' => 'nullable|string|max:500',
+        ]);
+
+        DB::transaction(function () use ($request, $id, $validated) {
+            $booking = Booking::whereKey($id)->lockForUpdate()->firstOrFail();
+            $old = $booking->only(['location_id', 'pickup_address']);
+            $locationId = $validated['location_id'] ?? Location::firstOrCreate($validated['new_location'], ['is_active' => true])->id;
+
+            $booking->update(['location_id' => $locationId] + array_intersect_key($validated, ['pickup_address' => true]));
+
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'admin_updated_booking_location',
+                'entity_type' => 'Booking',
+                'entity_id' => (string) $booking->id,
+                'old_values' => $old,
+                'new_values' => $booking->only(['location_id', 'pickup_address']),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+        });
+
+        return response()->json(['status' => 'success', 'message' => 'Booking location updated.']);
     }
 
     public function updateStatus(Request $request, int $id): JsonResponse

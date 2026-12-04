@@ -103,6 +103,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/bookings', [AdminBookingController::class, 'index']);
         Route::get('/bookings/{id}', [AdminBookingController::class, 'show']);
         Route::put('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
+        Route::put('/bookings/{id}/location', [AdminBookingController::class, 'updateLocation']);
         Route::post('/bookings/{id}/reschedule', [AdminBookingController::class, 'reschedule']);
 
         Route::get('/instructors', [AdminInstructorController::class, 'index']);

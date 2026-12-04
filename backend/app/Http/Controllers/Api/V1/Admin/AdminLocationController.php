@@ -17,7 +17,7 @@ class AdminLocationController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => $locations,
+            'data' => $locations->makeVisible('street_address'),
         ]);
     }
 
@@ -27,6 +27,8 @@ class AdminLocationController extends Controller
             'name' => 'required|string|max:255',
             'postcode' => 'required|string|max:10',
             'state' => 'nullable|string|max:10',
+            'city' => 'nullable|string|max:255',
+            'street_address' => 'nullable|string|max:255',
             'test_centre_name' => 'nullable|string|max:255',
             'is_test_centre' => 'boolean',
             'is_active' => 'boolean',
@@ -36,6 +38,8 @@ class AdminLocationController extends Controller
             'name' => $validated['name'],
             'postcode' => $validated['postcode'],
             'state' => $validated['state'] ?? 'SA',
+            'city' => $validated['city'] ?? null,
+            'street_address' => $validated['street_address'] ?? null,
             'test_centre_name' => $validated['test_centre_name'] ?? null,
             'is_test_centre' => $request->boolean('is_test_centre'),
             'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
@@ -44,7 +48,7 @@ class AdminLocationController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Location created successfully.',
-            'data' => $location,
+            'data' => $location->makeVisible('street_address'),
         ], 201);
     }
 

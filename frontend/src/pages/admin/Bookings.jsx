@@ -1,13 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
-import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockBookings } from '../../services/mockData';
-import { Search, Filter, Calendar, Clock, Edit, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import api from '../../services/api';
+import { Link } from 'react-router-dom';
+import { Search, CheckCircle, RefreshCw } from 'lucide-react';
 
-export default function AdminBookings() {
+export default function AdminBookings({ type = '' }) {
   const [bookings, setBookings] = useState([]);
   const [search, setSearch] = useState('');
+  const [submittedSearch, setSubmittedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [locations, setLocations] = useState([]);
+  const [locationError, setLocationError] = useState('');
+  const [page, setPage] = useState(1);
+  const [lastPage, setLastPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
+  const [error, setError] = useState('');
+  const [locationBooking, setLocationBooking] = useState(null);
+  const [editLocationId, setEditLocationId] = useState('');
+  const [savingLocation, setSavingLocation] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Status update modal
@@ -24,27 +35,91 @@ export default function AdminBookings() {
   const [alertMsg, setAlertMsg] = useState('');
 
   useEffect(() => {
-    loadBookings();
-  }, [statusFilter]);
+    let active = true;
+    api.get('/admin/locations', { skipDemoAuth: true }).then(({ data }) => {
+      if (active) {
+        setLocations(data.data);
+        setLocationError('');
+      }
+    }).catch(() => {
+      if (active) setLocationError('Location list could not load.');
+    });
+    return () => { active = false; };
+  }, [refresh]);
 
-  const loadBookings = async () => {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
-    setAlertMsg('');
-    try {
-      const data = await adminService.getBookings({ status: statusFilter, search });
-      setBookings(extractArray(data, mockBookings));
-    } catch (err) {
-      console.warn('AdminBookings load caught error, using fallback:', err);
-      setBookings(mockBookings);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setError('');
+    api.get('/admin/bookings', {
+      params: { type, status: statusFilter, search: submittedSearch, location_id: locationFilter, page },
+      skipDemoAuth: true,
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      if (page > data.data.last_page) {
+        setPage(data.data.last_page);
+        return;
+      }
+      setBookings(data.data.data);
+      setLastPage(data.data.last_page);
+    }).catch((err) => {
+      if (!controller.signal.aborted) setError(err.response?.data?.message || 'Bookings could not load.');
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [type, statusFilter, submittedSearch, locationFilter, page, refresh]);
+
+  const loadBookings = () => setRefresh((value) => value + 1);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    loadBookings();
+    setPage(1);
+    setSubmittedSearch(search.trim());
   };
+
+  const handleLocationSubmit = async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const locationId = form.get('location_id');
+    const locationFields = locationId === 'new'
+      ? {
+          new_location: {
+            name: form.get('name').trim(),
+            postcode: form.get('postcode').trim(),
+            state: form.get('state').trim().toUpperCase(),
+            is_test_centre: form.get('kind') === 'test_centre',
+          },
+        }
+      : { location_id: locationId };
+
+    setSavingLocation(true);
+    try {
+      const { data } = await api.put(`/admin/bookings/${locationBooking.id}/location`, {
+        ...locationFields,
+        pickup_address: form.get('pickup_address').trim(),
+      }, { skipDemoAuth: true });
+      if (data?.status !== 'success') throw new Error('Unexpected response from the booking API.');
+      setAlertMsg(`Location saved for ${locationBooking.booking_reference}.`);
+      setLocationBooking(null);
+      loadBookings();
+    } catch (err) {
+      window.alert(err.response?.data?.message || 'Booking location could not be saved.');
+    } finally {
+      setSavingLocation(false);
+    }
+  };
+
+  const locationOptions = [false, true].map((testCentre) => (
+    <optgroup key={String(testCentre)} label={testCentre ? 'Test centres' : 'Suburbs and cities'}>
+      {locations.filter((location) => Boolean(location.is_test_centre) === testCentre).map((location) => (
+        <option key={location.id} value={location.id}>
+          {location.test_centre_name || location.name} ({location.postcode}, {location.state})
+        </option>
+      ))}
+    </optgroup>
+  ));
 
   const handleStatusSubmit = async (e) => {
     e.preventDefault();
@@ -88,15 +163,27 @@ export default function AdminBookings() {
     <div>
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h2>Booking Management</h2>
+          <h2>{type === 'lesson' ? 'Lesson Bookings' : type === 'vort' ? 'VORT Test Bookings' : 'All Bookings'}</h2>
           <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-            Dispatch, reschedule, and manage learner driving lessons and VORT tests
+            Manage appointments, locations and booking status.
           </p>
         </div>
         <button onClick={loadBookings} className="button button-sm button-outline">
           <RefreshCw size={14} /> Refresh Records
         </button>
       </div>
+      <nav aria-label="Booking modules" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        {[
+          ['', '/admin/bookings', 'All bookings'],
+          ['lesson', '/admin/bookings/lessons', 'Lessons'],
+          ['vort', '/admin/bookings/vort', 'VORT tests'],
+        ].map(([value, path, label]) => (
+          <Link key={path} to={path} aria-current={value === type ? 'page' : undefined}
+            className={`button button-sm ${value === type ? 'button-primary' : 'button-outline'}`}>
+            {label}
+          </Link>
+        ))}
+      </nav>
 
       {alertMsg && (
         <div className="alert alert-success" style={{ marginBottom: '1.5rem' }}>
@@ -129,7 +216,7 @@ export default function AdminBookings() {
               className="form-select"
               style={{ width: 'auto' }}
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
             >
               <option value="">All Statuses</option>
               <option value="confirmed">Confirmed</option>
@@ -139,7 +226,13 @@ export default function AdminBookings() {
               <option value="cancelled">Cancelled</option>
             </select>
           </div>
+          <select className="form-select" aria-label="Filter by location" style={{ width: 'auto', maxWidth: '100%' }}
+            value={locationFilter} onChange={(e) => { setLocationFilter(e.target.value); setPage(1); }}>
+            <option value="">All locations</option>
+            {locationOptions}
+          </select>
         </form>
+        {locationError && <p role="alert">{locationError}</p>}
       </div>
 
       {/* Table */}
@@ -151,7 +244,7 @@ export default function AdminBookings() {
                 <th>Reference</th>
                 <th>Learner</th>
                 <th>Service Type</th>
-                <th>Instructor</th>
+                <th>{type === 'vort' ? 'Examiner' : type === 'lesson' ? 'Instructor' : 'Instructor / Examiner'}</th>
                 <th>Date & Time</th>
                 <th>Pickup Location</th>
                 <th>Price & Status</th>
@@ -165,14 +258,16 @@ export default function AdminBookings() {
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
-              ) : safeArray(bookings).length === 0 ? (
+              ) : error ? (
+                <tr><td colSpan="8" role="alert">{error}</td></tr>
+              ) : bookings.length === 0 ? (
                 <tr>
                   <td colSpan="8" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
                     No bookings found matching current filters.
                   </td>
                 </tr>
               ) : (
-                safeArray(bookings).map((b) => (
+                bookings.map((b) => (
                   <tr key={b.id}>
                     <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
                       {b.booking_reference}
@@ -193,7 +288,9 @@ export default function AdminBookings() {
                       </div>
                     </td>
                     <td style={{ fontSize: 'var(--font-size-xs)', maxWidth: '200px' }}>
-                      {b.pickup_address}
+                      <strong>{b.location?.test_centre_name || b.location?.name || '—'}</strong>
+                      {b.location?.postcode && <div>{b.location.postcode} {b.location.state}</div>}
+                      {b.pickup_address && <div>{b.pickup_address}</div>}
                     </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>${b.price_snapshot} AUD</div>
@@ -203,6 +300,12 @@ export default function AdminBookings() {
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                        <button type="button" className="button button-sm button-outline" onClick={() => {
+                          setEditLocationId(String(b.location_id ?? ''));
+                          setLocationBooking(b);
+                        }}>
+                          Edit Location
+                        </button>
                         <button
                           onClick={() => {
                             setEditingBooking(b);
@@ -234,6 +337,69 @@ export default function AdminBookings() {
           </table>
         </div>
       </div>
+      {!error && lastPage > 1 && (
+        <nav aria-label="Booking pages" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '1rem' }}>
+          <button type="button" className="button button-sm button-outline" disabled={loading || page <= 1}
+            onClick={() => setPage(page - 1)}>Previous</button>
+          <span>Page {page} of {lastPage}</span>
+          <button type="button" className="button button-sm button-outline" disabled={loading || page >= lastPage}
+            onClick={() => setPage(page + 1)}>Next</button>
+        </nav>
+      )}
+
+      {locationBooking && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
+          <div className="card" role="dialog" aria-modal="true" aria-labelledby="booking-location-title"
+            style={{ width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem' }}>
+            <h3 id="booking-location-title">Edit booking location</h3>
+            <p>{locationBooking.booking_reference}</p>
+            <form onSubmit={handleLocationSubmit}>
+              <label className="form-group">
+                <span className="form-label">Suburb, city or test centre</span>
+                <select name="location_id" className="form-select" required value={editLocationId}
+                  onChange={(event) => setEditLocationId(event.target.value)}>
+                  <option value="">Select a location</option>
+                  {locationOptions}
+                  <option value="new">Add a new location</option>
+                </select>
+              </label>
+              {editLocationId === 'new' && (
+                <>
+                  <label className="form-group">
+                    <span className="form-label">Location type</span>
+                    <select name="kind" className="form-select">
+                      <option value="area">Suburb or city</option>
+                      <option value="test_centre">Test centre</option>
+                    </select>
+                  </label>
+                  <label className="form-group">
+                    <span className="form-label">Name</span>
+                    <input name="name" className="form-control" required maxLength={255} />
+                  </label>
+                  <label className="form-group">
+                    <span className="form-label">Postcode</span>
+                    <input name="postcode" className="form-control" required maxLength={10} />
+                  </label>
+                  <label className="form-group">
+                    <span className="form-label">State</span>
+                    <input name="state" className="form-control" required maxLength={10} defaultValue="SA" />
+                  </label>
+                </>
+              )}
+              <label className="form-group">
+                <span className="form-label">Pickup address</span>
+                <input name="pickup_address" className="form-control" defaultValue={locationBooking.pickup_address || ''} maxLength={500} />
+              </label>
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                <button type="button" disabled={savingLocation} onClick={() => setLocationBooking(null)} className="button button-outline">Cancel</button>
+                <button type="submit" disabled={savingLocation} className="button button-primary">
+                  {savingLocation ? 'Saving…' : 'Save Location'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Edit Status Modal */}
       {editingBooking && (

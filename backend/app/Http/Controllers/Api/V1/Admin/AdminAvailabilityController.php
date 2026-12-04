@@ -7,16 +7,18 @@ use App\Models\AvailabilityException;
 use App\Models\Instructor;
 use App\Models\InstructorAvailability;
 use App\Models\Location;
+use App\Models\ServiceType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminAvailabilityController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $instructorId = $request->input('instructor_id');
+        $instructorId = $request->validate(['instructor_id' => 'nullable|exists:instructors,id'])['instructor_id'] ?? null;
 
-        $instructors = Instructor::where('is_active', true)->select('id', 'name', 'is_examiner')->get();
+        $instructors = Instructor::orderByDesc('is_active')->orderBy('name')->get(['id', 'name', 'is_examiner', 'is_active']);
 
         $selectedInstructorId = $instructorId ?? $instructors->first()?->id;
 
@@ -38,9 +40,9 @@ class AdminAvailabilityController extends Controller
                 $schedules[] = [
                     'instructor_id' => (int) $selectedInstructorId,
                     'day_of_week' => $day,
-                    'start_time' => '08:00:00',
+                    'start_time' => '08:30:00',
                     'end_time' => '17:30:00',
-                    'is_active' => false,
+                    'is_active' => true,
                 ];
             }
         }
@@ -59,6 +61,8 @@ class AdminAvailabilityController extends Controller
             'selected_instructor' => $selectedInstructor,
             'schedules' => $schedules,
             'exceptions' => $exceptions,
+            'locations' => Location::orderBy('name')->get(['id', 'name', 'postcode', 'is_test_centre']),
+            'services' => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'is_test']),
             'assigned_locations_count' => $selectedInstructor?->locations?->count() ?? 0,
             'total_locations_count' => $totalLocations,
         ]);
@@ -69,25 +73,28 @@ class AdminAvailabilityController extends Controller
         $validated = $request->validate([
             'instructor_id' => 'required|exists:instructors,id',
             'schedules' => 'required|array',
-            'schedules.*.day_of_week' => 'required|integer|between:0,6',
-            'schedules.*.start_time' => 'required|string',
-            'schedules.*.end_time' => 'required|string',
+            'schedules.*.day_of_week' => 'required|integer|between:0,6|distinct',
+            'schedules.*.start_time' => 'required|date_format:H:i:s',
+            'schedules.*.end_time' => 'required|date_format:H:i:s|after:schedules.*.start_time',
             'schedules.*.is_active' => 'required|boolean',
         ]);
 
-        foreach ($validated['schedules'] as $item) {
-            InstructorAvailability::updateOrCreate(
-                [
-                    'instructor_id' => $validated['instructor_id'],
-                    'day_of_week' => $item['day_of_week'],
-                ],
-                [
-                    'start_time' => $item['start_time'],
-                    'end_time' => $item['end_time'],
-                    'is_active' => $item['is_active'],
-                ]
-            );
-        }
+        DB::transaction(function () use ($validated) {
+            Instructor::whereKey($validated['instructor_id'])->lockForUpdate()->firstOrFail();
+            foreach ($validated['schedules'] as $item) {
+                InstructorAvailability::updateOrCreate(
+                    [
+                        'instructor_id' => $validated['instructor_id'],
+                        'day_of_week' => $item['day_of_week'],
+                    ],
+                    [
+                        'start_time' => $item['start_time'],
+                        'end_time' => $item['end_time'],
+                        'is_active' => $item['is_active'],
+                    ]
+                );
+            }
+        });
 
         return response()->json([
             'status' => 'success',
@@ -130,6 +137,7 @@ class AdminAvailabilityController extends Controller
             'instructor_id' => 'required|exists:instructors,id',
             'assign_all' => 'nullable|boolean',
             'location_ids' => 'nullable|array',
+            'location_ids.*' => 'integer|distinct|exists:locations,id',
         ]);
 
         $instructor = Instructor::findOrFail($validated['instructor_id']);
@@ -155,8 +163,8 @@ class AdminAvailabilityController extends Controller
         $validated = $request->validate([
             'instructor_id' => 'required|exists:instructors,id',
             'date' => 'required|date',
-            'start_time' => 'nullable|string',
-            'end_time' => 'nullable|string',
+            'start_time' => 'nullable|required_with:end_time|date_format:H:i,H:i:s',
+            'end_time' => 'nullable|required_with:start_time|date_format:H:i,H:i:s|after:start_time',
             'is_unavailable' => 'boolean',
             'reason' => 'required|string|max:255',
         ]);

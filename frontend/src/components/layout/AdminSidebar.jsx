@@ -54,15 +54,27 @@ export default function AdminSidebar() {
             </NavLink>
           </li>
           <li className="dashboard-nav-item">
-            <NavLink to="/admin/bookings" className={({ isActive }) => (isActive ? 'active' : '')}>
+            <NavLink to="/admin/bookings/lessons" className={({ isActive }) => (isActive ? 'active' : '')}>
               <CalendarCheck size={17} />
-              <span>Bookings</span>
+              <span>Lesson Bookings</span>
+            </NavLink>
+          </li>
+          <li className="dashboard-nav-item">
+            <NavLink to="/admin/bookings/vort" className={({ isActive }) => (isActive ? 'active' : '')}>
+              <CalendarCheck size={17} />
+              <span>VORT Test Bookings</span>
             </NavLink>
           </li>
           <li className="dashboard-nav-item">
             <NavLink to="/admin/instructors" className={({ isActive }) => (isActive ? 'active' : '')}>
               <Users size={17} />
-              <span>Instructors & Examiners</span>
+              <span>Driving Instructors</span>
+            </NavLink>
+          </li>
+          <li className="dashboard-nav-item">
+            <NavLink to="/admin/examiners" className={({ isActive }) => (isActive ? 'active' : '')}>
+              <UserCheck size={17} />
+              <span>VORT Examiners</span>
             </NavLink>
           </li>
           <li className="dashboard-nav-item">
