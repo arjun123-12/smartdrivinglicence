@@ -230,7 +230,7 @@ export default function InstructorSignup() {
         </div>
 
         {/* Step Progress Indicators */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem', marginBottom: '1.75rem' }}>
+        <div className="instructor-signup-steps">
           {[
             { num: 1, label: 'Account', icon: UserCheck },
             { num: 2, label: 'Documents', icon: FileText },
@@ -243,38 +243,14 @@ export default function InstructorSignup() {
             return (
               <div
                 key={item.num}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  padding: '0.6rem 0.75rem',
-                  borderRadius: '8px',
-                  background: isActive ? '#ffffff' : isDone ? 'rgba(34, 197, 94, 0.1)' : '#ffffff',
-                  border: isActive ? '2px solid var(--color-primary, #1B6C31)' : isDone ? '1px solid #22c55e' : '1px solid #e2e8f0',
-                  boxShadow: isActive ? '0 4px 6px -1px rgba(0, 0, 0, 0.05)' : 'none',
-                }}
+                className={`instructor-signup-step ${isActive ? 'is-active' : ''} ${isDone ? 'is-done' : ''}`}
               >
-                <div
-                  style={{
-                    width: '26px',
-                    height: '26px',
-                    borderRadius: '50%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    background: isDone ? '#22c55e' : isActive ? 'var(--color-primary, #1B6C31)' : '#e2e8f0',
-                    color: isDone || isActive ? '#ffffff' : '#64748b',
-                    flexShrink: 0,
-                  }}
-                >
+                <div className="instructor-signup-step-num">
                   {isDone ? '✓' : item.num}
                 </div>
-                <div style={{ display: 'none', md: 'block' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 700, color: isActive ? '#0f172a' : '#64748b', lineHeight: 1.2 }}>
-                    {item.label}
-                  </div>
+                <div className="instructor-signup-step-label">
+                  <Icon size={14} className="instructor-signup-step-icon" />
+                  <span>{item.label}</span>
                 </div>
               </div>
             );
