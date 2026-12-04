@@ -4,16 +4,13 @@ import instructorService from '../services/instructorService';
 import bookingService from '../services/bookingService';
 import { extractArray, safeArray } from '../utils/apiHelpers';
 import { mockInstructors, mockLocations } from '../services/mockData';
-import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import PageHeading from '../components/typography/PageHeading';
-import { Star, ShieldCheck, Car, Award, MapPin, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Award, ArrowRight } from 'lucide-react';
 
 export default function Instructors() {
   const [instructors, setInstructors] = useState([]);
   const [locations, setLocations] = useState([]);
-  const [filterTransmission, setFilterTransmission] = useState('all');
-  const [filterExaminerOnly, setFilterExaminerOnly] = useState(false);
   const [filterLocationId, setFilterLocationId] = useState('');
   const [loading, setLoading] = useState(true);
   const [expandedAreasId, setExpandedAreasId] = useState(null);
@@ -42,15 +39,16 @@ export default function Instructors() {
 
   const filtered = safeArray(instructors).filter((inst) => {
     if (!inst) return false;
-    if (filterExaminerOnly && !inst.is_examiner) {
-      return false;
-    }
     if (filterLocationId) {
       const match = safeArray(inst.locations).some((l) => l?.id?.toString() === filterLocationId);
       if (!match) return false;
     }
     return true;
   });
+  const sections = [
+    { id: 'driving-instructors', title: 'Driving Instructors', examiner: false },
+    { id: 'vort-examiners', title: 'VORT Examiners', examiner: true },
+  ];
 
   if (loading) {
     return (
@@ -74,7 +72,7 @@ export default function Instructors() {
       <div className="container section">
         {/* Filters */}
         <div className="card" style={{ padding: '1.25rem', marginBottom: '2.5rem', backgroundColor: 'var(--color-surface-subtle)' }}>
-          <div className="grid grid-3" style={{ alignItems: 'end', gap: '1rem' }}>
+          <div className="grid grid-2" style={{ alignItems: 'end', gap: '1rem' }}>
             <div className="form-group" style={{ margin: 0 }}>
               <label className="form-label">Transmission</label>
               <select
@@ -102,31 +100,29 @@ export default function Instructors() {
               </select>
             </div>
 
-            <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', height: '42px', fontWeight: 600, fontSize: 'var(--font-size-sm)' }}>
-                <input
-                  type="checkbox"
-                  checked={filterExaminerOnly}
-                  onChange={(e) => setFilterExaminerOnly(e.target.checked)}
-                />
-                Authorised VORT Examiners Only
-              </label>
-            </div>
           </div>
         </div>
 
-        {/* Instructor Cards */}
-        {filtered.length === 0 ? (
+        {sections.map(({ id, title, examiner }) => {
+          const providers = filtered.filter((inst) => Boolean(inst.is_examiner) === examiner);
+          return (
+          <section key={id} aria-labelledby={id} style={{ marginBottom: '3rem' }}>
+            <h2 id={id} style={{ marginBottom: '1.25rem' }}>{title}</h2>
+        {providers.length === 0 ? (
           <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
-            <p style={{ color: 'var(--color-text-muted)', margin: 0 }}>No instructors found matching your filter criteria. Try selecting &quot;All Adelaide Locations&quot;.</p>
+            <p style={{ color: 'var(--color-text-muted)', margin: 0 }}>No {title.toLowerCase()} found for this area.</p>
           </div>
         ) : (
           <div className="grid grid-3">
-            {filtered.map((inst, idx) => {
+            {providers.map((inst, idx) => {
               const areas = [...new Set(safeArray(inst.locations).map((location) => location?.name).filter(Boolean))];
+              const bookingParams = new URLSearchParams({ instructor_id: String(inst.id) });
+              const locationId = filterLocationId || safeArray(inst.locations).find((location) =>
+                location?.id && Boolean(location.is_test_centre) === examiner
+              )?.id || inst.locations?.[0]?.id;
+              if (locationId) bookingParams.set('location_id', String(locationId));
               return (
-              <ScrollReveal key={inst.id} direction="up" distance={30} delay={idx * 0.08} style={{ height: '100%', minWidth: 0 }}>
-                <TiltCard maxTilt={8} scale={1.02} stableActionTarget="a, button" style={{ height: '100%' }}>
+              <ScrollReveal key={inst.id} direction="up" distance={30} delay={Math.min(idx, 5) * 0.08} style={{ height: '100%', minWidth: 0 }}>
                   <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', height: '100%', margin: 0 }}>
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
                       <img
@@ -208,34 +204,31 @@ export default function Instructors() {
                           {expandedAreasId === inst.id && areas.map((area) => <li key={area}>{area}</li>)}
                         </ul>
                       )}
-                      <div><strong>Hourly Rate:</strong> ${inst.base_hourly_rate || '85'} AUD {inst.vort_test_rate > 0 && `| VORT: $${inst.vort_test_rate} AUD`}</div>
+                      {examiner ? (
+                        inst.vort_test_rate > 0 && <div><strong>VORT Rate:</strong> ${inst.vort_test_rate} AUD</div>
+                      ) : (
+                        <div><strong>Hourly Rate:</strong> ${inst.base_hourly_rate || '85'} AUD</div>
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
                       <Link
-                        to={inst.is_examiner ? '/book-lesson' : `/book-lesson?instructor_id=${inst.id}`}
-                        className="button button-primary button-sm"
+                        to={`${examiner ? '/book-test' : '/book-lesson'}?${bookingParams}`}
+                        className={`button button-sm ${examiner ? 'button-accent' : 'button-primary'}`}
                         style={{ flex: 1, textAlign: 'center' }}
                       >
-                        Book Lesson
+                        {examiner ? 'Book VORT Test' : 'Book Lesson'} <ArrowRight size={14} />
                       </Link>
-                      {inst.is_examiner && (
-                        <Link
-                          to={`/book-test?instructor_id=${inst.id}`}
-                          className="button button-accent button-sm"
-                          style={{ flex: 1, textAlign: 'center' }}
-                        >
-                          Book VORT Test
-                        </Link>
-                      )}
                     </div>
                   </div>
-                </TiltCard>
               </ScrollReveal>
               );
             })}
           </div>
         )}
+          </section>
+          );
+        })}
       </div>
     </div>
   );

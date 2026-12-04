@@ -23,7 +23,12 @@ export default function TiltCard({
 
   const handleMouseMove = useCallback(
     (e) => {
-      if (!cardRef.current || (stableActionTarget && e.target.closest(stableActionTarget))) return;
+      if (!cardRef.current) return;
+      const interactiveSelector = stableActionTarget || 'a, button, [role="button"], input, select, textarea';
+      if (e.target.closest(interactiveSelector)) {
+        setTransformStyle(`perspective(${perspective}px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`);
+        return;
+      }
       const rect = cardRef.current.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;

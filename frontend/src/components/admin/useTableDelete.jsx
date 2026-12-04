@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2, AlertCircle, CheckCircle } from 'lucide-react';
 import api from '../../services/api';
 
 export default function useTableDelete(rows, resource, reload, { eligible = () => true, loading = false } = {}) {
@@ -47,16 +47,25 @@ export default function useTableDelete(rows, resource, reload, { eligible = () =
 
   return {
     toolbar: (
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-        <button type="button" className="button button-sm button-danger" disabled={busy || loading || !selected.length}
-          onClick={() => remove(selected)}>
-          <Trash2 size={14} /> {busy ? 'Deleting…' : `Delete selected (${selected.length})`}
-        </button>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '0.85rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
+          <button type="button" className="button button-sm button-danger" disabled={busy || loading || !selected.length}
+            onClick={() => remove(selected)}>
+            <Trash2 size={14} /> {busy ? 'Deleting…' : `Delete selected (${selected.length})`}
+          </button>
+        </div>
         {result && (
-          <span role={result.errors.length ? 'alert' : 'status'}>
-            {result.deleted} deleted.
-            {result.errors.length > 0 && ` ${result.errors.length} request(s) blocked. ${[...new Set(result.errors)].join(' ')}`}
-          </span>
+          <div
+            role={result.errors.length ? 'alert' : 'status'}
+            className={`alert ${result.errors.length ? 'alert-error' : 'alert-success'}`}
+            style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+          >
+            {result.errors.length ? <AlertCircle size={17} /> : <CheckCircle size={17} />}
+            <span>
+              {result.deleted > 0 ? `${result.deleted} deleted.` : ''}
+              {result.errors.length > 0 && `${result.deleted > 0 ? ' ' : ''}${[...new Set(result.errors)].join(' ')}`}
+            </span>
+          </div>
         )}
       </div>
     ),

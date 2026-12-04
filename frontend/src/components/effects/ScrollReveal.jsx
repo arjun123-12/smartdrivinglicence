@@ -72,6 +72,7 @@ export default function ScrollReveal({
           duration,
           delay,
           ease: 'power3.out',
+          clearProps: 'transform',
           scrollTrigger: {
             trigger: containerRef.current,
             start,

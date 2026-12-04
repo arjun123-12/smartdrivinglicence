@@ -168,7 +168,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [availableSlots, setAvailableSlots] = useState([]);
   const [bookingInstructors, setBookingInstructors] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
-  const [preferredInstructorId, setPreferredInstructorId] = useState(() => searchParams.get('instructor_id') || '');
+  const linkedInstructorId = searchParams.get('instructor_id') || '';
+  const [preferredInstructorId, setPreferredInstructorId] = useState(linkedInstructorId);
   const slotRequestId = useRef(0);
   const wizardTopRef = useRef(null);
   const datePickerRef = useRef(null);
@@ -262,9 +263,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         }
 
         const locParam = searchParams.get('location_id');
+        const linkedProvider = safeArray(instructorsRes).find((inst) =>
+          String(inst.id) === linkedInstructorId && Boolean(inst.is_examiner) === Boolean(forcedIsTest)
+        );
+        setPreferredInstructorId(linkedProvider ? linkedInstructorId : '');
         const initialLoc = locParam
           ? safeArray(locationsRes).find((l) => l.id?.toString() === locParam)
-          : locationsRes[0];
+          : linkedProvider ? undefined : locationsRes[0];
 
         if (initialLoc) {
           setSelectedLocationId(initialLoc.id.toString());
@@ -294,7 +299,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       }
     }
     init();
-  }, [defaultServiceSlug, forcedIsTest, searchParams]);
+  }, [defaultServiceSlug, forcedIsTest, linkedInstructorId, searchParams]);
 
   // Fetch availability whenever location, date or service changes on Step 1
   useEffect(() => {
@@ -330,6 +335,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       setBookingInstructors(instructors);
       setPreferredInstructorId((id) =>
         !id ||
+        id === linkedInstructorId ||
         instructors.some((instructor) => String(instructor.id) === id) ||
         slots.some((slot) => String(slot.instructor_id) === id)
           ? id
@@ -447,6 +453,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   // Rich list for Examiner / Instructor dropdown (merges live location providers with catalog metadata)
   const selectableProviders = useMemo(() => {
     const catalogById = new Map(safeArray(catalogInstructors).map((inst) => [String(inst.id), inst]));
+    const linkedProvider = preferredInstructorId === linkedInstructorId ? catalogById.get(linkedInstructorId) : null;
     const slotCarById = new Map();
     availableSlots.forEach((slot) => {
       const key = String(slot.instructor_id);
@@ -476,10 +483,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           });
         }
       });
+      if (linkedProvider && !merged.has(linkedInstructorId)) {
+        merged.set(linkedInstructorId, { ...linkedProvider, id: linkedInstructorId });
+      }
       return Array.from(merged.values());
     }
 
-    if (selectedLocationId) return [];
+    if (selectedLocationId) return linkedProvider ? [{ ...linkedProvider, id: linkedInstructorId }] : [];
 
     // Before choosing a location, show the catalog for the selected service.
     return safeArray(catalogInstructors)
@@ -488,7 +498,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         ...inst,
         id: String(inst.id),
       }));
-  }, [availableSlots, bookingInstructors, availableProviders, catalogInstructors, isTestService, selectedLocationId]);
+  }, [availableSlots, bookingInstructors, availableProviders, catalogInstructors, isTestService, selectedLocationId, preferredInstructorId, linkedInstructorId]);
 
   const matchingSlots = useMemo(() => {
     const base = preferredInstructorId

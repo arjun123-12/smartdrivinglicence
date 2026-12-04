@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Booking;
 use App\Models\Instructor;
+use App\Models\Refund;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -138,15 +140,39 @@ class AdminInstructorController extends Controller
         ]);
     }
 
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id): JsonResponse
     {
-        return DB::transaction(function () use ($id) {
+        return DB::transaction(function () use ($request, $id) {
             $instructor = Instructor::whereKey($id)->lockForUpdate()->firstOrFail();
 
-            if ($instructor->bookings()->exists()) {
-                return response()->json([
-                    'message' => 'This instructor has booking history. Disable their profile instead.',
-                ], 409);
+            $bookings = $instructor->bookings()->lockForUpdate()->get();
+            foreach ($bookings as $booking) {
+                $hasPayment = $booking->payments()->exists()
+                    || Refund::where('booking_id', $booking->id)->exists()
+                    || in_array($booking->payment_status, ['paid', 'refunded', 'partially_refunded'], true);
+                $isActiveStatus = in_array($booking->booking_status, ['confirmed', 'completed'], true);
+                $hasActiveHold = $booking->booking_status === 'pending' && $booking->expires_at?->isFuture();
+                $hasReschedule = Booking::where('rescheduled_from_id', $booking->id)->exists();
+
+                if ($hasPayment || $isActiveStatus || $hasActiveHold || $hasReschedule) {
+                    return response()->json([
+                        'message' => 'This instructor has confirmed, completed, or paid booking history. Disable their profile instead.',
+                    ], 409);
+                }
+            }
+
+            foreach ($bookings as $booking) {
+                AuditLog::create([
+                    'user_id' => $request->user()?->id,
+                    'action' => 'admin_deleted_stale_booking_with_instructor',
+                    'entity_type' => 'Booking',
+                    'entity_id' => (string) $booking->id,
+                    'old_values' => $booking->only(['booking_reference', 'booking_status', 'payment_status', 'instructor_id']),
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+                $booking->items()->delete();
+                $booking->delete();
             }
 
             $instructor->locations()->detach();
