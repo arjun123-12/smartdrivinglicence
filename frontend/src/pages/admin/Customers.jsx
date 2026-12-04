@@ -50,7 +50,7 @@ export default function AdminCustomers() {
     }
   };
 
-  const deletion = useTableDelete(safeArray(customers), 'customers', loadCustomers, { eligible: (row) => !row.bookings_count, loading });
+  const deletion = useTableDelete(safeArray(customers), 'customers', loadCustomers, { loading });
 
   return (
     <div>

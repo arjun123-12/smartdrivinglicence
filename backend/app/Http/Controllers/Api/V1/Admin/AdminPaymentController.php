@@ -15,7 +15,7 @@ class AdminPaymentController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Payment::with(['booking.customer', 'booking.serviceType', 'refunds']);
+        $query = Payment::with(['booking.customer', 'booking.serviceType', 'refunds'])->whereNull('admin_deleted_at');
 
         if ($request->filled('status')) {
             $query->where('payment_status', $request->input('status'));
@@ -33,23 +33,21 @@ class AdminPaymentController extends Controller
     {
         DB::transaction(function () use ($request, $id) {
             $payment = Payment::lockForUpdate()->findOrFail($id);
-            abort_unless(
-                $payment->payment_status === 'failed' && !$payment->paid_at && !$payment->transaction_id
-                    && !$payment->stripe_session_id && !$payment->refunds()->exists(),
-                409,
-                'Only failed attempts without a gateway transaction, checkout session or refund can be deleted.'
-            );
+            if ($payment->admin_deleted_at !== null) {
+                return;
+            }
 
             AuditLog::create([
                 'user_id' => $request->user()->id,
-                'action' => 'admin_deleted_failed_payment',
+                'action' => 'admin_archived_payment',
                 'entity_type' => 'Payment',
                 'entity_id' => (string) $payment->id,
                 'old_values' => $payment->only(['payment_reference', 'booking_id']),
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
-            $payment->delete();
+            $payment->admin_deleted_at = now();
+            $payment->save();
         });
 
         return response()->json(['status' => 'success']);

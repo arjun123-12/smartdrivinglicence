@@ -12,7 +12,7 @@ class AdminCustomerController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = User::where('role', 'customer')
+        $query = User::where('role', 'customer')->whereNull('admin_deleted_at')
             ->with('customerProfile')
             ->withCount('bookings');
 
@@ -49,11 +49,8 @@ class AdminCustomerController extends Controller
     {
         DB::transaction(function () use ($id) {
             $customer = User::where('role', 'customer')->lockForUpdate()->findOrFail($id);
-            abort_if($customer->bookings()->exists(), 409, 'This customer has bookings. Disable the account instead.');
             $customer->tokens()->delete();
-            $customer->notifications()->delete();
-            $customer->customerProfile()->delete();
-            $customer->delete();
+            $customer->forceFill(['admin_deleted_at' => $customer->admin_deleted_at ?? now(), 'is_active' => false])->save();
         });
 
         return response()->json(['status' => 'success']);
@@ -61,7 +58,7 @@ class AdminCustomerController extends Controller
 
     public function toggleStatus(int $id): JsonResponse
     {
-        $customer = User::where('role', 'customer')->findOrFail($id);
+        $customer = User::where('role', 'customer')->whereNull('admin_deleted_at')->findOrFail($id);
         $customer->is_active = !$customer->is_active;
         $customer->save();
 

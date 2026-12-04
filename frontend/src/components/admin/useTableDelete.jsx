@@ -11,7 +11,7 @@ export default function useTableDelete(rows, resource, reload, { eligible = () =
   const all = ids.length > 0 && selected.length === ids.length;
 
   const remove = async (targetIds) => {
-    if (!targetIds.length || busy || !window.confirm(`Permanently delete ${targetIds.length} selected record(s)?`)) return;
+    if (!targetIds.length || busy || !window.confirm(`Archive ${targetIds.length} selected record(s) from the admin list? The records will stay in the database.`)) return;
     setBusy(true);
     setResult(null);
     let deleted = 0;
@@ -62,7 +62,7 @@ export default function useTableDelete(rows, resource, reload, { eligible = () =
           >
             {result.errors.length ? <AlertCircle size={17} /> : <CheckCircle size={17} />}
             <span>
-              {result.deleted > 0 ? `${result.deleted} deleted.` : ''}
+              {result.deleted > 0 ? `${result.deleted} archived.` : ''}
               {result.errors.length > 0 && `${result.deleted > 0 ? ' ' : ''}${[...new Set(result.errors)].join(' ')}`}
             </span>
           </div>

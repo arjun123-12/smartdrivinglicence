@@ -25,8 +25,8 @@ class PackageController extends Controller
 
     public function show(string $idOrSlug): JsonResponse
     {
-        $package = LessonPackage::where('id', $idOrSlug)
-            ->orWhere('slug', $idOrSlug)
+        $package = LessonPackage::whereNull('admin_deleted_at')
+            ->where(fn ($query) => $query->where('id', $idOrSlug)->orWhere('slug', $idOrSlug))
             ->with('features')
             ->firstOrFail();
 

@@ -13,7 +13,7 @@ class AdminPackageController extends Controller
 {
     public function index(): JsonResponse
     {
-        $packages = LessonPackage::with('features')
+        $packages = LessonPackage::with('features')->whereNull('admin_deleted_at')
             ->orderBy('display_order', 'asc')
             ->get();
 
@@ -73,7 +73,7 @@ class AdminPackageController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
-        $package = LessonPackage::findOrFail($id);
+        $package = LessonPackage::whereNull('admin_deleted_at')->findOrFail($id);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -114,8 +114,8 @@ class AdminPackageController extends Controller
     public function destroy(int $id): JsonResponse
     {
         $package = LessonPackage::findOrFail($id);
-        $package->features()->delete();
-        $package->delete();
+
+        $package->forceFill(['admin_deleted_at' => $package->admin_deleted_at ?? now(), 'is_active' => false])->save();
 
         return response()->json([
             'status' => 'success',

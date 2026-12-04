@@ -11,7 +11,7 @@ class AdminFaqController extends Controller
 {
     public function index(): JsonResponse
     {
-        $faqs = Faq::orderBy('display_order', 'asc')->get();
+        $faqs = Faq::whereNull('admin_deleted_at')->orderBy('display_order', 'asc')->get();
 
         return response()->json([
             'status' => 'success',
@@ -40,7 +40,7 @@ class AdminFaqController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
-        $faq = Faq::findOrFail($id);
+        $faq = Faq::whereNull('admin_deleted_at')->findOrFail($id);
 
         $validated = $request->validate([
             'category' => 'required|string|max:50',
@@ -62,7 +62,7 @@ class AdminFaqController extends Controller
     public function destroy(int $id): JsonResponse
     {
         $faq = Faq::findOrFail($id);
-        $faq->delete();
+        $faq->forceFill(['admin_deleted_at' => $faq->admin_deleted_at ?? now(), 'is_active' => false])->save();
 
         return response()->json([
             'status' => 'success',

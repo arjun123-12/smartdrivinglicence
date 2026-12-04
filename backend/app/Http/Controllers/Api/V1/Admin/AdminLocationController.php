@@ -12,7 +12,7 @@ class AdminLocationController extends Controller
 {
     public function index(): JsonResponse
     {
-        $locations = Location::orderBy('is_test_centre', 'desc')
+        $locations = Location::whereNull('admin_deleted_at')->orderBy('is_test_centre', 'desc')
             ->orderBy('name', 'asc')
             ->get();
 
@@ -55,7 +55,7 @@ class AdminLocationController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
-        $location = Location::findOrFail($id);
+        $location = Location::whereNull('admin_deleted_at')->findOrFail($id);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -86,9 +86,7 @@ class AdminLocationController extends Controller
     {
         DB::transaction(function () use ($id) {
             $location = Location::lockForUpdate()->findOrFail($id);
-            abort_if($location->bookings()->exists(), 409, 'This location has bookings. Disable it instead.');
-            $location->instructors()->detach();
-            $location->delete();
+                        $location->forceFill(['admin_deleted_at' => $location->admin_deleted_at ?? now(), 'is_active' => false])->save();
         });
 
         return response()->json([
@@ -101,7 +99,7 @@ class AdminLocationController extends Controller
     {
         (new \Database\Seeders\LocationSeeder())->run();
 
-        $locations = Location::orderBy('is_test_centre', 'desc')
+        $locations = Location::whereNull('admin_deleted_at')->orderBy('is_test_centre', 'desc')
             ->orderBy('name', 'asc')
             ->get();
 

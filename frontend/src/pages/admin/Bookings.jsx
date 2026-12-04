@@ -4,12 +4,6 @@ import api from '../../services/api';
 import { Link } from 'react-router-dom';
 import { Search, CheckCircle, RefreshCw, Trash2 } from 'lucide-react';
 
-function canDeleteBooking(booking) {
-  return !booking.latest_payment
-    && !['paid', 'refunded', 'partially_refunded'].includes(booking.payment_status)
-    && !(booking.booking_status === 'pending' && Date.parse(booking.expires_at) > Date.now());
-}
-
 export default function AdminBookings({ type = '' }) {
   const [bookings, setBookings] = useState([]);
   const [search, setSearch] = useState('');
@@ -82,12 +76,12 @@ export default function AdminBookings({ type = '' }) {
   }, [type, statusFilter, submittedSearch, locationFilter, page, refresh]);
 
   const loadBookings = () => setRefresh((value) => value + 1);
-  const deletableIds = bookings.filter(canDeleteBooking).map((booking) => booking.id);
+  const deletableIds = bookings.map((booking) => booking.id);
   const allSelected = deletableIds.length > 0 && deletableIds.every((id) => selectedIds.includes(id));
 
   const deleteBookings = async (ids) => {
     const count = ids.length;
-    if (!count || deleting || !window.confirm(`Permanently delete ${count === 1 ? 'this booking' : `these ${count} bookings`}?`)) return;
+    if (!count || deleting || !window.confirm(`Archive ${count === 1 ? 'this booking' : `these ${count} bookings`} from the admin list? Booking and payment history will be kept.`)) return;
 
     setDeleting(true);
     setDeleteError('');
@@ -97,7 +91,7 @@ export default function AdminBookings({ type = '' }) {
       if (data?.status !== 'success' || data.deleted_count !== count) throw new Error('Unexpected booking deletion response.');
       setBookings((current) => current.filter((booking) => !ids.includes(booking.id)));
       setSelectedIds([]);
-      setAlertMsg(count === 1 ? 'Booking deleted.' : `${count} bookings deleted.`);
+      setAlertMsg(count === 1 ? 'Booking archived.' : `${count} bookings archived.`);
       loadBookings();
     } catch (err) {
       setDeleteError(err.response?.data?.message || 'Bookings could not be deleted.');
@@ -316,7 +310,7 @@ export default function AdminBookings({ type = '' }) {
                   <tr key={b.id}>
                     <td>
                       <input type="checkbox" aria-label={`Select booking ${b.booking_reference}`}
-                        checked={selectedIds.includes(b.id)} disabled={deleting || !canDeleteBooking(b)}
+                        checked={selectedIds.includes(b.id)} disabled={deleting}
                         onChange={(event) => {
                           const checked = event.target.checked;
                           setSelectedIds((current) => checked ? [...current, b.id] : current.filter((id) => id !== b.id));
@@ -354,8 +348,8 @@ export default function AdminBookings({ type = '' }) {
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
                         <button type="button" className="button button-danger button-sm"
                           aria-label={`Delete booking ${b.booking_reference}`}
-                          title={canDeleteBooking(b) ? 'Delete booking' : 'Booking has payment history or an active checkout'}
-                          disabled={deleting || !canDeleteBooking(b)} onClick={() => deleteBookings([b.id])}>
+                          title="Archive booking"
+                          disabled={deleting} onClick={() => deleteBookings([b.id])}>
                           <Trash2 size={14} />
                         </button>
                         <button type="button" className="button button-sm button-outline" onClick={() => {

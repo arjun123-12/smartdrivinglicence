@@ -11,7 +11,7 @@ class AdminTestimonialController extends Controller
 {
     public function index(): JsonResponse
     {
-        $testimonials = Testimonial::orderBy('id', 'desc')->get();
+        $testimonials = Testimonial::whereNull('admin_deleted_at')->orderBy('id', 'desc')->get();
 
         return response()->json([
             'status' => 'success',
@@ -44,7 +44,7 @@ class AdminTestimonialController extends Controller
 
     public function toggleApproval(int $id): JsonResponse
     {
-        $testimonial = Testimonial::findOrFail($id);
+        $testimonial = Testimonial::whereNull('admin_deleted_at')->findOrFail($id);
         $testimonial->is_approved = !$testimonial->is_approved;
         $testimonial->approved_at = $testimonial->is_approved ? now() : null;
         $testimonial->save();
@@ -59,7 +59,7 @@ class AdminTestimonialController extends Controller
     public function destroy(int $id): JsonResponse
     {
         $testimonial = Testimonial::findOrFail($id);
-        $testimonial->delete();
+        $testimonial->forceFill(['admin_deleted_at' => $testimonial->admin_deleted_at ?? now(), 'is_approved' => false])->save();
 
         return response()->json([
             'status' => 'success',

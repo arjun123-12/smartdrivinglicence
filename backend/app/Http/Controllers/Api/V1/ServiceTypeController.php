@@ -23,8 +23,8 @@ class ServiceTypeController extends Controller
 
     public function show(string $idOrSlug): JsonResponse
     {
-        $service = ServiceType::where('id', $idOrSlug)
-            ->orWhere('slug', $idOrSlug)
+        $service = ServiceType::whereNull('admin_deleted_at')
+            ->where(fn ($query) => $query->where('id', $idOrSlug)->orWhere('slug', $idOrSlug))
             ->firstOrFail();
 
         return response()->json([

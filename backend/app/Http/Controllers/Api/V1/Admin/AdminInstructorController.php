@@ -15,6 +15,7 @@ class AdminInstructorController extends Controller
     public function index(): JsonResponse
     {
         $instructors = Instructor::with(['locations', 'examinerCredentials'])
+            ->whereNull('admin_deleted_at')
             ->orderBy('display_order', 'asc')
             ->orderBy('name', 'asc')
             ->get();
@@ -98,7 +99,7 @@ class AdminInstructorController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
-        $instructor = Instructor::findOrFail($id);
+        $instructor = Instructor::whereNull('admin_deleted_at')->findOrFail($id);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -143,36 +144,22 @@ class AdminInstructorController extends Controller
         return DB::transaction(function () use ($request, $id) {
             $instructor = Instructor::whereKey($id)->lockForUpdate()->firstOrFail();
 
-            $bookings = $instructor->bookings()->lockForUpdate()->get();
-            foreach ($bookings as $booking) {
-                $hasActiveHold = $booking->booking_status === 'pending' && $booking->expires_at?->isFuture();
-                $hasUpcomingBooking = $booking->end_time?->isFuture()
-                    && (in_array($booking->booking_status, ['confirmed', 'in_progress'], true)
-                        || ($booking->booking_status === 'pending' && $booking->expires_at === null));
-
-                if ($hasUpcomingBooking || $hasActiveHold) {
-                    return response()->json([
-                        'message' => 'This profile has upcoming bookings or an active checkout hold. Reassign upcoming bookings and wait for any active hold to expire before deleting.',
-                    ], 409);
-                }
+            if ($instructor->admin_deleted_at !== null) {
+                return response()->json(['status' => 'success']);
             }
-
-            $instructor->bookings()->update(['instructor_name_snapshot' => $instructor->name]);
 
             AuditLog::create([
                 'user_id' => $request->user()?->id,
-                'action' => 'admin_deleted_instructor',
+                'action' => 'admin_archived_instructor',
                 'entity_type' => 'Instructor',
                 'entity_id' => (string) $instructor->id,
-                'old_values' => ['preserved_bookings' => $bookings->count()],
+                'old_values' => ['is_active' => $instructor->is_active],
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
-            $instructor->locations()->detach();
-            $instructor->availabilities()->delete();
-            $instructor->exceptions()->delete();
-            $instructor->examinerCredentials()->delete();
-            $instructor->delete();
+            $instructor->admin_deleted_at = now();
+            $instructor->is_active = false;
+            $instructor->save();
 
             return response()->json(['status' => 'success']);
         });
@@ -180,7 +167,7 @@ class AdminInstructorController extends Controller
 
     public function toggleStatus(int $id): JsonResponse
     {
-        $instructor = Instructor::findOrFail($id);
+        $instructor = Instructor::whereNull('admin_deleted_at')->findOrFail($id);
         $instructor->is_active = !$instructor->is_active;
         $instructor->save();
 
@@ -196,7 +183,7 @@ class AdminInstructorController extends Controller
      */
     public function reviewApplication(int $id): JsonResponse
     {
-        $instructor = Instructor::with(['locations', 'examinerCredentials'])->findOrFail($id);
+        $instructor = Instructor::with(['locations', 'examinerCredentials'])->whereNull('admin_deleted_at')->findOrFail($id);
 
         return response()->json([
             'status' => 'success',
@@ -251,7 +238,7 @@ class AdminInstructorController extends Controller
      */
     public function approveApplication(Request $request, int $id): JsonResponse
     {
-        $instructor = Instructor::findOrFail($id);
+        $instructor = Instructor::whereNull('admin_deleted_at')->findOrFail($id);
         if ($instructor->is_examiner && $instructor->user_id) {
             abort_unless($instructor->phone_verified_at && $instructor->examiner_accreditation_no && $instructor->doc_permit_path,
                 422, 'Verify the applicant’s phone and examiner accreditation before approval.');
@@ -292,7 +279,7 @@ class AdminInstructorController extends Controller
             'reason' => 'required|string|min:5|max:2000',
         ]);
 
-        $instructor = Instructor::findOrFail($id);
+        $instructor = Instructor::whereNull('admin_deleted_at')->findOrFail($id);
         $instructor->verification_status = 'changes_requested';
         $instructor->admin_feedback = $validated['reason'];
         $instructor->is_active = false;

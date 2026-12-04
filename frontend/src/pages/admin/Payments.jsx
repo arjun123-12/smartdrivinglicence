@@ -57,7 +57,7 @@ export default function AdminPayments() {
     }
   };
 
-  const deletion = useTableDelete(safeArray(payments), 'payments', loadPayments, { eligible: (row) => row.payment_status === 'failed' && !row.paid_at && !row.transaction_id && !row.stripe_session_id && !row.refunds?.length, loading });
+  const deletion = useTableDelete(safeArray(payments), 'payments', loadPayments, { loading });
 
   return (
     <div>

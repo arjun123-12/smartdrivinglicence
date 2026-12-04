@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Location;
-use App\Models\Refund;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +20,8 @@ class AdminBookingController extends Controller
             'location_id' => 'nullable|integer|exists:locations,id',
         ]);
 
-        $query = Booking::with(['customer', 'instructor', 'serviceType', 'package', 'location', 'latestPayment']);
+        $query = Booking::with(['customer', 'instructor', 'serviceType', 'package', 'location', 'latestPayment'])
+            ->whereNull('admin_deleted_at');
 
         if ($request->filled('type')) {
             $query->whereHas('serviceType', fn ($service) => $service->where('is_test', $request->input('type') === 'vort'));
@@ -81,27 +81,21 @@ class AdminBookingController extends Controller
             abort_if($bookings->count() !== count($ids), 409, 'The selected bookings changed. Refresh the list and select them again.');
 
             foreach ($bookings as $booking) {
-                $hasPayment = $booking->payments()->exists()
-                    || Refund::where('booking_id', $booking->id)->exists()
-                    || in_array($booking->payment_status, ['paid', 'refunded', 'partially_refunded'], true);
-                $hasActiveHold = $booking->booking_status === 'pending' && $booking->expires_at?->isFuture();
-                $hasReschedule = Booking::where('rescheduled_from_id', $booking->id)->exists();
-                abort_if($hasPayment || $hasActiveHold || $hasReschedule, 409,
-                    "Booking {$booking->booking_reference} has a payment record, active checkout hold or linked reschedule.");
-            }
+                if ($booking->admin_deleted_at !== null) {
+                    continue;
+                }
 
-            foreach ($bookings as $booking) {
                 AuditLog::create([
                     'user_id' => $request->user()->id,
-                    'action' => 'admin_deleted_booking',
+                    'action' => 'admin_archived_booking',
                     'entity_type' => 'Booking',
                     'entity_id' => (string) $booking->id,
                     'old_values' => $booking->only(['booking_reference', 'booking_status', 'payment_status']),
                     'ip_address' => $request->ip(),
                     'user_agent' => $request->userAgent(),
                 ]);
-                $booking->items()->delete();
-                $booking->delete();
+                $booking->admin_deleted_at = now();
+                $booking->save();
             }
 
             return $bookings->count();

@@ -18,7 +18,7 @@ class AdminAvailabilityController extends Controller
     {
         $instructorId = $request->validate(['instructor_id' => 'nullable|exists:instructors,id'])['instructor_id'] ?? null;
 
-        $instructors = Instructor::orderByDesc('is_active')->orderBy('name')->get(['id', 'name', 'is_examiner', 'is_active']);
+        $instructors = Instructor::whereNull('admin_deleted_at')->orderByDesc('is_active')->orderBy('name')->get(['id', 'name', 'is_examiner', 'is_active']);
 
         $selectedInstructorId = $instructorId ?? $instructors->first()?->id;
 
@@ -61,7 +61,7 @@ class AdminAvailabilityController extends Controller
             'selected_instructor' => $selectedInstructor,
             'schedules' => $schedules,
             'exceptions' => $exceptions,
-            'locations' => Location::orderBy('name')->get(['id', 'name', 'postcode', 'state', 'city', 'is_test_centre']),
+            'locations' => Location::whereNull('admin_deleted_at')->orderBy('name')->get(['id', 'name', 'postcode', 'state', 'city', 'is_test_centre']),
             'services' => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'is_test']),
             'assigned_locations_count' => $selectedInstructor?->locations?->count() ?? 0,
             'total_locations_count' => $totalLocations,
@@ -143,7 +143,7 @@ class AdminAvailabilityController extends Controller
         $instructor = Instructor::findOrFail($validated['instructor_id']);
 
         if (!empty($validated['assign_all'])) {
-            $allIds = Location::pluck('id')->toArray();
+            $allIds = Location::whereNull('admin_deleted_at')->pluck('id')->toArray();
             $instructor->locations()->sync($allIds);
             $count = count($allIds);
         } else {

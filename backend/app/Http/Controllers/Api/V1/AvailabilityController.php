@@ -31,13 +31,13 @@ class AvailabilityController extends Controller
         ]);
 
         $service = ServiceType::findOrFail($validated['service_type_id']);
-        $location = Location::findOrFail($validated['location_id']);
+        $location = Location::whereNull('admin_deleted_at')->findOrFail($validated['location_id']);
         $targetDate = Carbon::parse($validated['date'], 'Australia/Adelaide')->startOfDay();
         $dayOfWeek = $targetDate->dayOfWeek; // 0 (Sun) to 6 (Sat)
         $durationMinutes = $service->default_duration_minutes ?? 60;
 
         // Query eligible instructors (only verified / approved active instructors)
-        $instructorQuery = Instructor::where('is_active', true)
+        $instructorQuery = Instructor::whereNull('admin_deleted_at')->where('is_active', true)
             ->whereIn('verification_status', ['approved', 'verified'])
             ->whereHas('locations', function ($q) use ($location) {
                 $q->where('locations.id', $location->id);

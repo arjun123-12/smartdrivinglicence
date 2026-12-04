@@ -34,7 +34,7 @@ class AdminDashboardController extends Controller
         $registeredCustomers = User::where('role', 'customer')->count();
         $pendingEnquiries = ContactEnquiry::where('status', 'new')->count();
 
-        $recentBookings = Booking::with(['customer', 'instructor', 'serviceType', 'latestPayment'])
+        $recentBookings = Booking::with(['customer', 'instructor', 'serviceType', 'latestPayment'])->whereNull('admin_deleted_at')
             ->orderBy('created_at', 'desc')
             ->limit(6)
             ->get();

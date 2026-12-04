@@ -13,7 +13,7 @@ class AdminServiceController extends Controller
 {
     public function index(): JsonResponse
     {
-        $services = ServiceType::orderBy('id', 'asc')->get();
+        $services = ServiceType::whereNull('admin_deleted_at')->orderBy('id', 'asc')->get();
 
         return response()->json([
             'status' => 'success',
@@ -53,8 +53,8 @@ class AdminServiceController extends Controller
     {
         DB::transaction(function () use ($id) {
             $service = ServiceType::lockForUpdate()->findOrFail($id);
-            abort_if($service->bookings()->exists(), 409, 'This service has bookings. Disable the service instead.');
-            $service->delete();
+
+            $service->forceFill(['admin_deleted_at' => $service->admin_deleted_at ?? now(), 'is_active' => false])->save();
         });
 
         return response()->json(['status' => 'success']);
@@ -62,7 +62,7 @@ class AdminServiceController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
-        $service = ServiceType::findOrFail($id);
+        $service = ServiceType::whereNull('admin_deleted_at')->findOrFail($id);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',

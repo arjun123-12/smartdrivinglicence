@@ -40,11 +40,7 @@ export default function AdminDashboard() {
   }, []);
 
   const recentBookings = extractArray(data?.recent_bookings);
-  const deletion = useTableDelete(recentBookings, 'bookings', load, {
-    eligible: (row) => !row.latest_payment && !['paid', 'refunded', 'partially_refunded'].includes(row.payment_status)
-      && !(row.booking_status === 'pending' && Date.parse(row.expires_at) > Date.now()),
-    loading,
-  });
+  const deletion = useTableDelete(recentBookings, 'bookings', load, { loading });
 
   if (loading) {
     return (
