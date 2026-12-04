@@ -309,6 +309,8 @@ class StripePaymentService
             abort(422, 'The reservation for this slot has expired. Please select a fresh appointment slot.');
         }
 
+        abort_if($booking->instructor === null, 422, 'This booking has no assigned instructor. Please select a fresh appointment slot.');
+
         app(GoogleCalendarService::class)->ensureFree(
             $booking->instructor,
             $booking->start_time,

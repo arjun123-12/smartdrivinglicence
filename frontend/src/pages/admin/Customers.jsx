@@ -186,7 +186,7 @@ export default function AdminCustomers() {
                     <div>
                       <div style={{ fontWeight: 700 }}>{b.service_type?.name} ({b.booking_reference})</div>
                       <div style={{ color: 'var(--color-text-muted)' }}>
-                        {new Date(b.start_time).toLocaleString()} with {b.instructor?.name}
+                        {new Date(b.start_time).toLocaleString()} with {b.instructor?.name ?? b.instructor_name_snapshot}
                       </div>
                     </div>
                     <span className={`badge ${b.booking_status === 'confirmed' ? 'badge-success' : 'badge-warning'}`}>

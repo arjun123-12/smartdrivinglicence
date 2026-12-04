@@ -216,13 +216,14 @@ class PaymentController extends Controller
 
         $instructorName = $booking->instructor?->name
             ?? $booking->instructor?->user?->name
+            ?? $booking->instructor_name_snapshot
             ?? 'Assigned Instructor';
 
         $instructorData = $booking->instructor ? [
             'id' => $booking->instructor->id,
             'name' => $instructorName,
             'profile_image' => $booking->instructor->profile_image,
-        ] : null;
+        ] : ($booking->instructor_name_snapshot ? ['name' => $instructorName] : null);
 
         $amountFormatted = $verifiedAmount !== null ? number_format($verifiedAmount, 2, '.', '') : null;
         $priceSnapshotFormatted = (float) $booking->price_snapshot > 0 ? number_format((float) $booking->price_snapshot, 2, '.', '') : null;

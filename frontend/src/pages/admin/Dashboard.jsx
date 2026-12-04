@@ -177,7 +177,7 @@ export default function AdminDashboard() {
                       {deletion.cell(b)}
                       <td style={{ fontWeight: 700 }}>{b.booking_reference}</td>
                       <td>{b.customer?.name}</td>
-                      <td>{b.instructor?.name}</td>
+                      <td>{b.instructor?.name ?? b.instructor_name_snapshot}</td>
                       <td>{b.service_type?.name}</td>
                       <td>
                         <span className={`badge ${b.booking_status === 'confirmed' ? 'badge-success' : b.booking_status === 'cancelled' ? 'badge-danger' : 'badge-warning'}`}>

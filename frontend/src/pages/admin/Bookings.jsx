@@ -331,7 +331,7 @@ export default function AdminBookings({ type = '' }) {
                     </td>
                     <td>{b.service_type?.name}</td>
                     <td>
-                      <div style={{ fontWeight: 600 }}>{b.instructor?.name}</div>
+                      <div style={{ fontWeight: 600 }}>{b.instructor?.name ?? b.instructor_name_snapshot}</div>
                       <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{b.instructor?.car_model}</div>
                     </td>
                     <td>
@@ -510,7 +510,7 @@ export default function AdminBookings({ type = '' }) {
           <div className="card" style={{ maxWidth: '440px', width: '100%', padding: '2rem' }}>
             <h3>Reschedule Appointment</h3>
             <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
-              Ref: <strong>{reschedulingBooking.booking_reference}</strong> (Instructor: {reschedulingBooking.instructor?.name})
+              Ref: <strong>{reschedulingBooking.booking_reference}</strong> (Instructor: {reschedulingBooking.instructor?.name ?? reschedulingBooking.instructor_name_snapshot})
             </p>
 
             <form onSubmit={handleRescheduleSubmit}>

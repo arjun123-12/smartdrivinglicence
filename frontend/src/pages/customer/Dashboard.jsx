@@ -143,7 +143,7 @@ export default function CustomerDashboard() {
                 <div className="flex-between" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
                     <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--color-primary)' }}>
-                      {b.service_type?.name} with {b.instructor?.name}
+                      {b.service_type?.name} with {b.instructor?.name ?? b.instructor_name_snapshot}
                     </div>
                     <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
                       <strong>Time:</strong> {new Date(b.start_time).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} @ {new Date(b.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

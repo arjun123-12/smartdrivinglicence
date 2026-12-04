@@ -197,6 +197,7 @@ class AdminBookingController extends Controller
         $startTime = Carbon::parse($validated['start_time']);
         $endTime = Carbon::parse($validated['end_time']);
         $instructorId = $validated['instructor_id'] ?? $booking->instructor_id;
+        abort_if($instructorId === null, 422, 'Select an instructor or examiner before rescheduling this booking.');
 
         DB::transaction(function () use ($booking, $instructorId, $startTime, $endTime) {
             // Check conflicts
