@@ -11,7 +11,6 @@ import {
   Calendar,
   AlertCircle,
   MapPin,
-  Sparkles,
   Search,
   Check,
   RefreshCw,
@@ -32,8 +31,7 @@ export default function AdminAvailability() {
   const [testService, setTestService] = useState('');
   const [tested, setTested] = useState(false);
   const [deletingException, setDeletingException] = useState(false);
-  const [assignedLocationsCount, setAssignedLocationsCount] = useState(0);
-  const [totalLocationsCount, setTotalLocationsCount] = useState(0);
+  const [areaQuery, setAreaQuery] = useState('');
   const [schedules, setSchedules] = useState([]);
   const [exceptions, setExceptions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -88,8 +86,6 @@ export default function AdminAvailability() {
       setTestService(String(matchingServices[0]?.id ?? ''));
       setTestSlots([]);
       setTested(false);
-      setAssignedLocationsCount(res.assigned_locations_count ?? 0);
-      setTotalLocationsCount(res.total_locations_count ?? 0);
 
       // Normalise schedules for all 7 days
       const rawScheds = extractArray(res?.schedules, []);
@@ -186,7 +182,7 @@ export default function AdminAvailability() {
     }
   };
 
-  const handleAssignLocations = async (assignAll = false) => {
+  const handleAssignLocations = async () => {
     if (!selectedInstructorId) return;
     setAssigningLocations(true);
     setAlertMsg('');
@@ -194,10 +190,9 @@ export default function AdminAvailability() {
     try {
       const res = await adminService.assignLocations({
         instructor_id: selectedInstructorId,
-        assign_all: assignAll,
         location_ids: locationIds,
       });
-      setAlertMsg(res.message || 'Assigned instructor to all Adelaide suburbs and DIT test centres.');
+      setAlertMsg(res.message || 'Assigned suburbs and cities saved.');
       loadAvailability(selectedInstructorId);
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to assign locations.');
@@ -288,6 +283,32 @@ export default function AdminAvailability() {
 
   const busy = savingException || savingSchedule || assigningLocations || seedingSchedules || testingSlots || deletingException;
 
+  const areasByKey = new Map();
+  for (const location of locations) {
+    if (location.is_test_centre || !location.name?.trim()) continue;
+    const name = location.name.trim();
+    const city = location.city?.trim();
+    const key = [name, location.postcode, location.state]
+      .map((part) => String(part ?? '').trim().replace(/\s+/g, ' ').toLowerCase()).join('|');
+    const existing = areasByKey.get(key);
+    if (existing) {
+      existing.ids.push(String(location.id));
+      if (!existing.city && city && city.toLowerCase() !== name.toLowerCase()) existing.city = city;
+    } else {
+      areasByKey.set(key, {
+        key, name, postcode: location.postcode, state: location.state,
+        city: city?.toLowerCase() === name.toLowerCase() ? '' : city,
+        ids: [String(location.id)],
+      });
+    }
+  }
+  const areas = [...areasByKey.values()];
+  const selectedAreaIds = new Set(locationIds);
+  const selectedAreaCount = areas.filter((area) => area.ids.some((id) => selectedAreaIds.has(id))).length;
+  const visibleAreas = areas.filter((area) =>
+    [area.name, area.city, area.postcode, area.state].filter(Boolean).join(' ').toLowerCase().includes(areaQuery.trim().toLowerCase())
+  );
+
   return (
     <div>
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -312,6 +333,7 @@ export default function AdminAvailability() {
             onChange={(event) => {
               setAlertMsg('');
               setExDate('');
+              setAreaQuery('');
               setLeavePeriod('full');
               setRequestedId(event.target.value);
             }}
@@ -378,28 +400,19 @@ export default function AdminAvailability() {
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: '0.95rem' }}>
-              Adelaide Suburb & Test Centre Coverage
+              Suburb & City Coverage
             </div>
             <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
               Assigned to{' '}
               <strong style={{ color: 'var(--color-primary)' }}>
-                {assignedLocationsCount} / {totalLocationsCount}
+                {selectedAreaCount} / {areas.length}
               </strong>{' '}
-              locations {assignedLocationsCount >= (totalLocationsCount || 261) ? '✓ (Full Greater Adelaide Coverage)' : ''}
+              suburbs and cities
             </div>
           </div>
         </div>
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => handleAssignLocations(true)}
-            disabled={assigningLocations}
-            className="button button-sm button-outline"
-            title="Link this provider to all available locations"
-          >
-            <Sparkles size={14} /> {assigningLocations ? 'Assigning...' : 'Assign All Adelaide Suburbs & Centres'}
-          </button>
           <button
             type="button"
             onClick={handleSeedSchedule}
@@ -413,21 +426,36 @@ export default function AdminAvailability() {
       </div>
 
       <div className="card" style={{ padding: '1.25rem', marginBottom: '1.5rem' }}>
-        <label htmlFor="provider-locations" className="form-label">Assigned suburbs, cities and test centres</label>
-        <select id="provider-locations" multiple size={6} className="form-select" value={locationIds}
-          onChange={(event) => setLocationIds(Array.from(event.target.selectedOptions, (option) => option.value))}>
-          {[false, true].map((testCentre) => (
-            <optgroup key={String(testCentre)} label={testCentre ? 'Test centres' : 'Suburbs and cities'}>
-              {locations.filter((location) => Boolean(location.is_test_centre) === testCentre).map((location) => (
-                <option key={location.id} value={location.id}>{location.name} ({location.postcode})</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <p>Hold Ctrl (Windows) or Command (Mac) to select multiple locations.</p>
-        <button type="button" className="button button-sm button-primary" onClick={() => handleAssignLocations()}>
-          Save Assigned Locations
-        </button>
+        <div className="flex-between" style={{ gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+          <h3 style={{ margin: 0 }}>Assigned suburbs and cities</h3>
+          <button type="button" className="button button-sm button-primary" onClick={handleAssignLocations} disabled={assigningLocations}>
+            {assigningLocations ? 'Saving…' : 'Save Assigned Areas'}
+          </button>
+        </div>
+        <input type="search" className="form-control" value={areaQuery} aria-label="Search suburbs and cities"
+          placeholder="Search by suburb, city or postcode" onChange={(event) => setAreaQuery(event.target.value)} />
+        <div className="grid grid-3" style={{ maxHeight: '19rem', overflowY: 'auto', gap: '0.5rem', marginTop: '0.75rem' }}>
+          {visibleAreas.map((area) => {
+            const checked = area.ids.some((id) => selectedAreaIds.has(id));
+            return (
+              <label key={area.key} style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer',
+                padding: '0.6rem 0.75rem', border: '1px solid var(--color-border)', borderRadius: '0.65rem',
+                background: checked ? 'var(--color-primary-light)' : 'var(--color-surface-subtle)' }}>
+                <input type="checkbox" checked={checked} disabled={assigningLocations} onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setLocationIds((ids) => enabled ? [...new Set([...ids, ...area.ids])] : ids.filter((id) => !area.ids.includes(id)));
+                }} />
+                <span>
+                  <strong>{area.name}</strong>
+                  <small style={{ display: 'block', color: 'var(--color-text-muted)' }}>
+                    {[area.city, area.state, area.postcode].filter(Boolean).join(' · ')}
+                  </small>
+                </span>
+              </label>
+            );
+          })}
+          {visibleAreas.length === 0 && <p>No matching suburbs or cities.</p>}
+        </div>
       </div>
 
       <div className="grid grid-2" style={{ alignItems: 'start', gap: '2rem' }}>

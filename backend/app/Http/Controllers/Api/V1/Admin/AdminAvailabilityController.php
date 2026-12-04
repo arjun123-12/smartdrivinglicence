@@ -61,7 +61,7 @@ class AdminAvailabilityController extends Controller
             'selected_instructor' => $selectedInstructor,
             'schedules' => $schedules,
             'exceptions' => $exceptions,
-            'locations' => Location::orderBy('name')->get(['id', 'name', 'postcode', 'is_test_centre']),
+            'locations' => Location::orderBy('name')->get(['id', 'name', 'postcode', 'state', 'city', 'is_test_centre']),
             'services' => ServiceType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'is_test']),
             'assigned_locations_count' => $selectedInstructor?->locations?->count() ?? 0,
             'total_locations_count' => $totalLocations,
