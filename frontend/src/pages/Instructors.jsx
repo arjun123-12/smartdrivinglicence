@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import instructorService from '../services/instructorService';
 import bookingService from '../services/bookingService';
@@ -16,6 +16,8 @@ export default function Instructors() {
   const [filterExaminerOnly, setFilterExaminerOnly] = useState(false);
   const [filterLocationId, setFilterLocationId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [serviceAreas, setServiceAreas] = useState(null);
+  const areasDialog = useRef(null);
 
   useEffect(() => {
     async function load() {
@@ -121,8 +123,10 @@ export default function Instructors() {
           </div>
         ) : (
           <div className="grid grid-3">
-            {safeArray(filtered).map((inst, idx) => (
-              <ScrollReveal key={inst.id} direction="up" distance={30} delay={idx * 0.08}>
+            {filtered.map((inst, idx) => {
+              const areas = [...new Set(safeArray(inst.locations).map((location) => location?.name).filter(Boolean))];
+              return (
+              <ScrollReveal key={inst.id} direction="up" distance={30} delay={idx * 0.08} style={{ height: '100%', minWidth: 0 }}>
                 <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
                   <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', height: '100%', margin: 0 }}>
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
@@ -183,9 +187,23 @@ export default function Instructors() {
                     <div style={{ padding: '0.75rem', backgroundColor: 'var(--color-surface-subtle)', borderRadius: 'var(--radius-md)', fontSize: 'var(--font-size-xs)', marginBottom: '1.25rem' }}>
                       <div><strong>Vehicle:</strong> {inst.car_year ? `${inst.car_year} ` : ''}{inst.car_make || ''} {inst.car_model || 'Dual Control Car'} ({inst.car_transmission ? (inst.car_transmission.charAt(0).toUpperCase() + inst.car_transmission.slice(1)) : 'Automatic'})</div>
                       <div><strong>Qualifications:</strong> {inst.qualifications || 'Cert IV Transport & Logistics'}</div>
-                      {safeArray(inst.locations).length > 0 && (
-                        <div><strong>Service areas:</strong> {inst.locations.map((location) => location.name).join(', ')}</div>
-                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minHeight: '1.75rem' }}>
+                        <strong style={{ flexShrink: 0 }}>Service areas</strong>
+                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {areas[0] || '—'}
+                        </span>
+                        {areas.length > 0 && (
+                          <button type="button" className="badge badge-success" aria-haspopup="dialog"
+                            aria-label={`View all service areas for ${inst.name}`}
+                            style={{ marginLeft: 'auto', flexShrink: 0, cursor: 'pointer' }}
+                            onClick={() => {
+                              setServiceAreas({ name: inst.name, areas });
+                              areasDialog.current.showModal();
+                            }}>
+                            {areas.length > 1 ? `+${areas.length - 1}` : 'View'}
+                          </button>
+                        )}
+                      </div>
                       <div><strong>Hourly Rate:</strong> ${inst.base_hourly_rate || '85'} AUD {inst.vort_test_rate > 0 && `| VORT: $${inst.vort_test_rate} AUD`}</div>
                     </div>
 
@@ -210,10 +228,21 @@ export default function Instructors() {
                   </div>
                 </TiltCard>
               </ScrollReveal>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
+      <dialog ref={areasDialog} className="card" aria-labelledby="service-areas-title"
+        style={{ margin: 'auto', width: 'min(90vw, 440px)', maxHeight: '75vh', overflowY: 'auto', padding: '1.5rem' }}>
+        <h3 id="service-areas-title">Service areas for {serviceAreas?.name}</h3>
+        <ul style={{ paddingLeft: '1.25rem', margin: '1rem 0' }}>
+          {serviceAreas?.areas.map((area) => <li key={area}>{area}</li>)}
+        </ul>
+        <form method="dialog">
+          <button className="button button-sm button-outline">Close</button>
+        </form>
+      </dialog>
     </div>
   );
 }

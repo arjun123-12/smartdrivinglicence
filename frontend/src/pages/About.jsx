@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
 import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
@@ -20,8 +20,6 @@ import {
   Sparkles, 
   FileCheck2 
 } from 'lucide-react';
-
-const VehicleInspection3D = lazy(() => import('../components/3d/VehicleInspection3D'));
 
 export default function About() {
   return (
@@ -48,8 +46,7 @@ export default function About() {
         
         {/* Core Philosophy Banner */}
         <div className="card" style={{ padding: '2.5rem', marginBottom: '3rem', borderTop: '4px solid var(--color-primary)', boxShadow: 'var(--shadow-md)' }}>
-          <div className="grid grid-2" style={{ gap: '2.5rem', alignItems: 'center' }}>
-            <div>
+          <div style={{ maxWidth: '740px' }}>
               <span className="section-tag" style={{ marginBottom: '0.75rem', display: 'inline-block' }}>Our Teaching Approach</span>
               <h2 style={{ fontSize: '1.85rem', color: 'var(--color-secondary)', marginBottom: '1rem', fontWeight: 800 }}>
                 How We Teach You to Drive
@@ -64,13 +61,6 @@ export default function About() {
                 <CheckCircle size={18} />
                 <span>Calm, supportive &amp; structured learning environment</span>
               </div>
-            </div>
-
-            <div>
-              <Suspense fallback={<div className="loading-spinner" style={{ minHeight: '380px' }} />}>
-                <VehicleInspection3D />
-              </Suspense>
-            </div>
           </div>
         </div>
 
