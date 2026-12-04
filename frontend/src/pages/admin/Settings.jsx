@@ -349,64 +349,102 @@ export default function AdminSettings() {
 
           {/* Live Preview Column */}
           <div style={{ position: 'sticky', top: '1rem' }}>
-            <div className="card" style={{ padding: '1.75rem', backgroundColor: '#0D2645', color: '#ffffff' }}>
-              <div className="flex-between" style={{ marginBottom: '1.25rem', borderBottom: '1px solid rgba(255,255,255,0.12)', paddingBottom: '0.75rem' }}>
-                <span style={{ fontSize: 'var(--font-size-xs)', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#8da2bc', fontWeight: 700 }}>
+            <div
+              className="card"
+              style={{
+                padding: '1.5rem',
+                background: 'linear-gradient(155deg, #0b2136 0%, #0d2645 100%)',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.08)',
+              }}
+            >
+              <div
+                className="flex-between"
+                style={{
+                  marginBottom: '1.15rem',
+                  borderBottom: '1px solid rgba(255,255,255,0.12)',
+                  paddingBottom: '0.75rem',
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 'var(--font-size-xs)',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
+                    color: '#9fb3c8',
+                    fontWeight: 700,
+                  }}
+                >
                   Real-Time Homepage Preview
                 </span>
-                <span className="badge badge-success" style={{ fontSize: '10px' }}>
+                <span
+                  className={`badge ${heroEnabled ? 'badge-success' : 'badge-warning'}`}
+                  style={{ fontSize: '11px' }}
+                >
                   {heroEnabled ? 'Card Active' : 'Hidden'}
                 </span>
               </div>
 
-              {/* Exact Hero Search Card Preview */}
-              <div className="hero-search-card" style={{ margin: 0, boxShadow: '0 8px 30px rgba(0,0,0,0.3)' }}>
-                <div className="hero-search-heading">
-                  <div className="hero-search-icon">
-                    <Search size={21} />
+              {/* Homepage Hero Search Card Preview */}
+              <div className={`sdh-admin-preview-card ${!heroEnabled ? 'is-hidden' : ''}`}>
+                <div className="sdh-admin-preview-header">
+                  <div className="sdh-admin-preview-icon">
+                    <Search size={19} />
                   </div>
-                  <div>
-                    <h2>{heroTitle}</h2>
-                    <p>{heroSubtitle}</p>
+                  <div className="sdh-admin-preview-header-text">
+                    <span className="sdh-admin-preview-eyebrow">Homepage Search Widget</span>
+                    <h3>{heroTitle || 'Find Your Driving Service'}</h3>
                   </div>
                 </div>
 
-                <div className="hero-search-fields">
-                  <div className="hero-field">
-                    <label htmlFor="preview-location">{heroLocationLabel}</label>
-                    <div className="hero-select-wrap">
-                      <MapPin size={18} />
+                <div className="sdh-admin-preview-body">
+                  <p className="sdh-admin-preview-subtitle">
+                    {heroSubtitle || 'Choose your location and service to get started.'}
+                  </p>
+
+                  <div className="sdh-admin-preview-field">
+                    <label htmlFor="preview-location">
+                      <MapPin size={14} />
+                      <span>{heroLocationLabel || 'Your suburb or test centre'}</span>
+                    </label>
+                    <div className="sdh-admin-preview-select">
+                      <MapPin size={17} className="sdh-admin-preview-select-icon" />
                       <select id="preview-location" defaultValue="1">
                         <option value="1">Marion (5043) ★ DIT Centre</option>
                         <option value="2">Elizabeth (5112) ★ DIT Centre</option>
                         <option value="3">Adelaide CBD (5000)</option>
                       </select>
-                      <ChevronDown size={16} className="hero-select-arrow" />
+                      <ChevronDown size={16} className="sdh-admin-preview-select-chevron" />
                     </div>
                   </div>
 
-                  <div className="hero-field">
-                    <label htmlFor="preview-service">{heroServiceLabel}</label>
-                    <div className="hero-select-wrap">
-                      <CalendarDays size={18} />
+                  <div className="sdh-admin-preview-field">
+                    <label htmlFor="preview-service">
+                      <CalendarDays size={14} />
+                      <span>{heroServiceLabel || 'Service required'}</span>
+                    </label>
+                    <div className="sdh-admin-preview-select">
+                      <CalendarDays size={17} className="sdh-admin-preview-select-icon" />
                       <select id="preview-service" defaultValue="1">
                         <option value="1">VORT Driving Test — from $240.00 AUD</option>
                         <option value="2">Standard Driving Lesson (60 Mins) — from $85.00 AUD</option>
                       </select>
-                      <ChevronDown size={16} className="hero-select-arrow" />
+                      <ChevronDown size={16} className="sdh-admin-preview-select-chevron" />
                     </div>
                   </div>
+
+                  <button type="button" className="sdh-admin-preview-submit">
+                    <span>{heroButtonText || 'Find Available Slots'}</span>
+                    <ArrowRight size={18} />
+                  </button>
+
+                  {heroNote && (
+                    <p className="sdh-admin-preview-footer">
+                      <LockKeyhole size={14} />
+                      <span>{heroNote}</span>
+                    </p>
+                  )}
                 </div>
-
-                <button type="button" className="hero-search-submit">
-                  {heroButtonText}
-                  <ArrowRight size={19} />
-                </button>
-
-                <p className="hero-search-note">
-                  <LockKeyhole size={14} />
-                  {heroNote}
-                </p>
               </div>
             </div>
           </div>
