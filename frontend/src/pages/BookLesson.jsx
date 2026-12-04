@@ -24,7 +24,7 @@ export default function BookLesson() {
   // Estimator State
   const [logbookHours, setLogbookHours] = useState(15);
   const [transmission, setTransmission] = useState('auto');
-  const [confidence, setConfidence] = useState('beginner');
+  const [confidence, setConfidence] = useState('nervous');
 
   // FAQ Accordion State
   const [openFaq, setOpenFaq] = useState(null);
@@ -233,8 +233,8 @@ export default function BookLesson() {
                   <div className="fl-radio-group">
                     <button
                       type="button"
-                      className="fl-radio-btn active"
-                      style={{ cursor: 'default' }}
+                      className={`fl-radio-btn ${transmission === 'auto' ? 'active' : ''}`}
+                      onClick={() => setTransmission('auto')}
                     >
                       <Car size={16} /> Automatic (Dual-Control Fleet)
                     </button>
@@ -428,7 +428,7 @@ export default function BookLesson() {
           </p>
           <a
             href="#booking-engine"
-            className="button button-accent button-lg"
+            className="button button-primary button-lg"
             style={{ borderRadius: '9999px', padding: '14px 34px', fontSize: '15.5px', fontWeight: 800 }}
           >
             Book Your First Lesson for $99 Now <ArrowRight size={18} />

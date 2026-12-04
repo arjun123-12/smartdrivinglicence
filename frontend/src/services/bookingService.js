@@ -1,4 +1,4 @@
-import api from './api';
+import api, { isBackendOfflineError } from './api';
 import { mockServices, mockLocations } from './mockData';
 import { extractArray } from '../utils/apiHelpers';
 
@@ -146,7 +146,8 @@ export const bookingService = {
     try {
       const res = await api.get(`/bookings/${reference}`);
       return res.data.booking;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return {
         id: 101,
         booking_reference: reference || 'BK-DEMO-999',
@@ -161,7 +162,8 @@ export const bookingService = {
     try {
       const res = await api.get('/customer/bookings', { params: { tab } });
       return extractArray(res, []);
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return [];
     }
   },
@@ -170,7 +172,8 @@ export const bookingService = {
     try {
       const res = await api.post(`/customer/bookings/${id}/cancel`, { reason });
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Booking cancelled' };
     }
   },

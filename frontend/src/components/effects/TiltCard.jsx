@@ -26,7 +26,7 @@ export default function TiltCard({
       if (!cardRef.current) return;
       const interactiveSelector = stableActionTarget || 'a, button, [role="button"], input, select, textarea';
       if (e.target.closest(interactiveSelector)) {
-        setTransformStyle(`perspective(${perspective}px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`);
+        setTransformStyle('rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)');
         return;
       }
       const rect = cardRef.current.getBoundingClientRect();
@@ -43,18 +43,18 @@ export default function TiltCard({
       const glareY = (y / rect.height) * 100;
 
       setTransformStyle(
-        `perspective(${perspective}px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(${scale}, ${scale}, ${scale})`
+        `rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(${scale}, ${scale}, ${scale})`
       );
       setGlarePos({ x: glareX, y: glareY });
     },
-    [maxTilt, perspective, scale, stableActionTarget]
+    [maxTilt, scale, stableActionTarget]
   );
 
   const handleMouseEnter = () => setIsHovered(true);
 
   const handleMouseLeave = () => {
     setIsHovered(false);
-    setTransformStyle(`perspective(${perspective}px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`);
+    setTransformStyle('rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)');
   };
 
   return (

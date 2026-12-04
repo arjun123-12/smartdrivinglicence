@@ -66,6 +66,7 @@ export default function FAQs() {
         <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginBottom: '2.5rem', flexWrap: 'wrap' }}>
           {categories.map((cat) => (
             <button
+              type="button"
               key={cat}
               className={`button button-sm ${selectedCategory === cat ? 'button-primary' : 'button-outline'}`}
               onClick={() => setSelectedCategory(cat)}
@@ -77,7 +78,7 @@ export default function FAQs() {
 
         {/* Accordions */}
         <div style={{ maxWidth: '850px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {safeArray(filtered).map((faq) => {
+          {safeArray(filtered).map((faq, idx) => {
             const isOpen = !!openIds[faq.id];
             return (
               <ScrollReveal key={faq.id} direction="up" distance={20} delay={idx * 0.05}>

@@ -45,9 +45,7 @@
 
 /* Perspective Root Container */
 .scene-perspective-container {
-  perspective: var(--perspective-default);
-  perspective-origin: center center;
-  transform-style: preserve-3d;
+  position: relative;
 }
 
 /* Global 3D Background Canvas Layer */
@@ -67,7 +65,6 @@
 .immersive-page-wrapper {
   position: relative;
   z-index: 1;
-  transform-style: preserve-3d;
 }
 
 /* Glassmorphism Surface Base */

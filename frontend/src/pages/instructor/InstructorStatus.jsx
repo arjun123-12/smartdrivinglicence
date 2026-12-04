@@ -47,16 +47,17 @@ export default function InstructorStatus() {
     setErrorMessage('');
     try {
       const response = await instructorService.getApplicationStatus();
-      setData(response.data);
-      if (response.data) {
+      const appData = response?.instructor || response?.data || null;
+      setData(appData);
+      if (appData) {
         setResubmitForm((prev) => ({
           ...prev,
-          experience_years: response.data.experience_years || '',
-          bio: response.data.bio || '',
-          car_make: response.data.car_make || '',
-          car_model: response.data.car_model || '',
-          car_year: response.data.car_year || '',
-          car_rego: response.data.car_rego || '',
+          experience_years: appData.experience_years || '',
+          bio: appData.bio || '',
+          car_make: appData.car_make || '',
+          car_model: appData.car_model || '',
+          car_year: appData.car_year || '',
+          car_rego: appData.car_rego || '',
         }));
       }
     } catch (err) {

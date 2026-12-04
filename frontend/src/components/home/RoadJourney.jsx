@@ -96,10 +96,15 @@ export default function RoadJourney() {
 
             return (
               <ScrollReveal key={st.step} delay={i * 0.12}>
-                <TiltCard maxTilt={6} glareOpacity={0.25}>
-                  <div
+                <TiltCard maxTilt={6}>
+                  <button
+                    type="button"
                     onClick={() => setActiveStep(i)}
+                    aria-pressed={isSelected}
                     style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      font: 'inherit',
                       backgroundColor: isSelected ? 'var(--color-secondary, #0D2645)' : '#FFFFFF',
                       color: isSelected ? '#FFFFFF' : 'var(--color-text, #0D2645)',
                       borderRadius: '20px',
@@ -219,7 +224,7 @@ export default function RoadJourney() {
                       </div>
                     </div>
 
-                  </div>
+                  </button>
                 </TiltCard>
               </ScrollReveal>
             );

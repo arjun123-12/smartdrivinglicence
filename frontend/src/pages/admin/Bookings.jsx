@@ -266,6 +266,7 @@ export default function AdminBookings({ type = '' }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
         <button type="button" className="button button-danger button-sm"
           disabled={loading || deleting || Boolean(error) || selectedIds.length === 0}
+          title={selectedIds.length === 0 ? 'Select eligible unpaid bookings to delete' : 'Delete selected bookings'}
           onClick={() => deleteBookings(selectedIds)}>
           <Trash2 size={14} /> Delete selected{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
         </button>
@@ -400,7 +401,7 @@ export default function AdminBookings({ type = '' }) {
       )}
 
       {locationBooking && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" role="dialog" aria-modal="true" aria-labelledby="booking-location-title"
             style={{ width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', padding: '1.5rem' }}>
             <h3 id="booking-location-title">Edit booking location</h3>
@@ -451,7 +452,7 @@ export default function AdminBookings({ type = '' }) {
 
       {/* Edit Status Modal */}
       {editingBooking && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '440px', width: '100%', padding: '2rem' }}>
             <h3>Update Booking Status</h3>
             <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
@@ -500,7 +501,7 @@ export default function AdminBookings({ type = '' }) {
 
       {/* Reschedule Modal */}
       {reschedulingBooking && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '440px', width: '100%', padding: '2rem' }}>
             <h3>Reschedule Appointment</h3>
             <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>

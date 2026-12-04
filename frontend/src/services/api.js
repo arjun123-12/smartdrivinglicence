@@ -68,6 +68,16 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+export const isBackendOfflineError = (error) =>
+  !error?.response ||
+  error.code === 'ERR_NETWORK' ||
+  Boolean(error.message?.includes('Network Error')) ||
+  error.response?.data?.proxy_error === true ||
+  error.response?.status === 502 ||
+  error.response?.status === 503 ||
+  error.response?.status === 504 ||
+  (import.meta.env.DEV && error.response?.status === 500 && !error.response?.data?.message);
+
 // Response interceptor: handle token expiry & provide seamless fallback if backend is offline on another PC
 api.interceptors.response.use(
   (response) => response,
@@ -76,15 +86,7 @@ api.interceptors.response.use(
     const method = (error.config?.method || 'get').toLowerCase();
 
     // Check if error is network offline / connection refused / Vite proxy 503 (e.g. backend on :8000 not running)
-    const isNetworkError =
-      !error.response ||
-      error.code === 'ERR_NETWORK' ||
-      error.message?.includes('Network Error') ||
-      error.response?.data?.proxy_error === true ||
-      error.response?.status === 502 ||
-      error.response?.status === 503 ||
-      error.response?.status === 504 ||
-      (import.meta.env.DEV && error.response?.status === 500 && !error.response?.data?.message);
+    const isNetworkError = isBackendOfflineError(error);
 
     if (isNetworkError) {
       if (error.config?.skipDemoAuth || url.startsWith('/instructors/me/calendar')) return Promise.reject(error);
@@ -204,7 +206,7 @@ api.interceptors.response.use(
         return Promise.resolve({ status: 200, data: { status: 'success', data: mockPackages } });
       }
 
-      if (url.includes('/instructors')) {
+      if (method === 'get' && (url === '/instructors' || url.startsWith('/instructors?'))) {
         return Promise.resolve({ status: 200, data: { status: 'success', data: mockInstructors } });
       }
 

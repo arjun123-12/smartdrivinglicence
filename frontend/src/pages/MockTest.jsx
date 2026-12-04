@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
-import MagneticButton from '../components/effects/MagneticButton';
 import SectionHeading from '../components/typography/SectionHeading';
 import {
   ShieldCheck,
@@ -121,6 +120,23 @@ export default function MockTest() {
                 <span>Thebarton, Port Adelaide & Marion Hubs</span>
               </div>
             </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '28px' }}>
+              <Link
+                to="/book-lesson"
+                className="button button-primary button-lg"
+                style={{ borderRadius: '9999px', padding: '13px 28px', fontWeight: 800 }}
+              >
+                Book a Mock Driving Test <ArrowRight size={18} />
+              </Link>
+              <Link
+                to="/book-test"
+                className="button button-outline button-lg"
+                style={{ borderRadius: '9999px', padding: '13px 26px', color: '#ffffff', borderColor: 'rgba(255,255,255,0.35)' }}
+              >
+                Ready for Official VORT?
+              </Link>
+            </div>
           </ScrollReveal>
         </div>
       </section>
@@ -197,6 +213,34 @@ export default function MockTest() {
                 </div>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* BOOKING CTA */}
+      <section className="mock-booking-card-wrap">
+        <div
+          className="mock-booking-card"
+          style={{
+            background: 'linear-gradient(135deg, #08192E 0%, #0D2645 100%)',
+            color: '#ffffff',
+            textAlign: 'center',
+            border: 'none',
+          }}
+        >
+          <h2 style={{ color: '#ffffff', fontSize: 'clamp(24px, 3vw, 34px)', fontWeight: 850, margin: '0 0 12px' }}>
+            Test Your Readiness Before Exam Day
+          </h2>
+          <p style={{ color: 'rgba(255, 255, 255, 0.85)', maxWidth: '620px', margin: '0 auto 24px', fontSize: '15px', lineHeight: 1.65 }}>
+            Schedule a full 90-minute mock test with an accredited Adelaide instructor and eliminate common test-day surprises.
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <Link to="/book-lesson" className="button button-primary button-lg" style={{ borderRadius: '9999px', padding: '13px 30px' }}>
+              Schedule Mock Test Now <ArrowRight size={18} />
+            </Link>
+            <Link to="/lesson-packages" className="button button-outline button-lg" style={{ borderRadius: '9999px', padding: '13px 26px', color: '#ffffff', borderColor: 'rgba(255,255,255,0.35)' }}>
+              View Test Packages
+            </Link>
           </div>
         </div>
       </section>

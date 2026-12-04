@@ -50,7 +50,7 @@ export default function BentoServices({ services = [] }) {
           {/* 1. Large Hero Bento Card: Official VORT Test Prep & Car Hire (7 cols desktop) */}
           <div style={{ gridColumn: 'span 12', '@media(min-width: 992px)': { gridColumn: 'span 7' } }} className="bento-col-7">
             <ScrollReveal delay={0.1}>
-              <TiltCard maxTilt={7} glareOpacity={0.25}>
+              <TiltCard maxTilt={7}>
                 <article className="bento-vort">
                   <div>
                     <span className="bento-vort__badge"><Award size={16} aria-hidden="true" /> Most Popular Service</span>
@@ -67,6 +67,10 @@ export default function BentoServices({ services = [] }) {
                       <strong>$240.00</strong>
                       <span>AUD</span>
                     </div>
+                    <Link to="/book-test" className="button button-primary bento-lesson-book">
+                      <span>Book VORT Test</span>
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
                   </div>
                 </article>
               </TiltCard>

@@ -190,7 +190,7 @@ export default function CustomerBookings() {
 
       {/* Cancel Modal */}
       {cancelModalBooking && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '480px', width: '100%', padding: '2rem' }}>
             <h3 style={{ color: 'var(--color-error)', marginBottom: '0.5rem' }}>Cancel Driving Appointment?</h3>
             <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>

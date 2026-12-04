@@ -23,6 +23,14 @@ import {
   Car
 } from 'lucide-react';
 
+const providerUploads = [
+  ['doc_licence', 'Driving licence (front)', '.pdf,.jpg,.jpeg,.png'],
+  ['doc_licence_back', 'Driving licence (back)', '.pdf,.jpg,.jpeg,.png'],
+  ['doc_wwcc', 'Working with Children Check (WWCC)', '.pdf,.jpg,.jpeg,.png'],
+  ['doc_permit', 'Driving accreditation / permit', '.pdf,.jpg,.jpeg,.png'],
+  ['profile_photo', 'Profile photo', '.jpg,.jpeg,.png,.webp'],
+];
+
 export default function AdminInstructors({ examinerModule = false }) {
   const roleLabel = examinerModule ? 'VORT Examiner' : 'Driving Instructor';
   const [instructors, setInstructors] = useState([]);
@@ -153,6 +161,7 @@ export default function AdminInstructors({ examinerModule = false }) {
   const handleSave = async (e) => {
     e.preventDefault();
     if (savingLocation) return;
+    const form = new FormData(e.currentTarget);
     setSaving(true);
     try {
       const payload = {
@@ -162,17 +171,36 @@ export default function AdminInstructors({ examinerModule = false }) {
         booking_gallery: formData.booking_gallery.split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
         languages: formData.languages.split(',').map((language) => language.trim()).filter(Boolean),
       };
+      if (editingId && formData.profile_image === (instructors.find((instructor) => instructor.id === editingId)?.profile_image || '')) {
+        delete payload.profile_image;
+      }
+
+      const uploads = new FormData();
+      for (const [field, label] of providerUploads) {
+        const file = form.get(field);
+        if (!file?.name) continue;
+        if (file.size > 50 * 1024 * 1024) {
+          alert(`${label} must be 50 MB or smaller.`);
+          return;
+        }
+        uploads.append(field, file);
+      }
+      const data = uploads.keys().next().done ? payload : uploads;
+      if (data === uploads) uploads.append('payload', JSON.stringify(payload));
+
       if (editingId) {
-        await adminService.updateInstructor(editingId, payload);
+        await adminService.updateInstructor(editingId, data);
         setAlertMsg('Instructor details updated successfully.');
       } else {
-        await adminService.createInstructor(payload);
+        await adminService.createInstructor(data);
         setAlertMsg('New instructor created successfully.');
       }
       setModalOpen(false);
       loadData();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save instructor.');
+      alert(err.response?.status === 413
+        ? 'The server rejected the upload size. Try smaller files.'
+        : err.response?.data?.message || 'Failed to save instructor.');
     } finally {
       setSaving(false);
     }
@@ -532,7 +560,7 @@ export default function AdminInstructors({ examinerModule = false }) {
 
       {/* APPLICATION REVIEW MODAL */}
       {reviewModalOpen && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 110, padding: '1rem' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '720px', width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
               <div>
@@ -762,7 +790,7 @@ export default function AdminInstructors({ examinerModule = false }) {
 
       {/* Add / Edit Instructor Modal */}
       {modalOpen && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 100, padding: '1rem' }}>
+        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '640px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '2rem' }}>
             <h3>{editingId ? 'Edit' : 'Add'} {roleLabel}</h3>
 
@@ -821,7 +849,8 @@ export default function AdminInstructors({ examinerModule = false }) {
                     id="instructor-role"
                     className="form-select"
                     value={formData.is_examiner ? 'examiner' : 'instructor'}
-                    disabled={!editingId}
+                                        disabled={!editingId}
+                    title={!editingId ? 'Role is set automatically based on the active section (Instructors or Examiners)' : 'Change booking role'}
                     onChange={(e) => setFormData({ ...formData, is_examiner: e.target.value === 'examiner' })}
                   >
                     <option value="instructor">Driving Instructor</option>
@@ -889,6 +918,22 @@ export default function AdminInstructors({ examinerModule = false }) {
                   onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                 />
               </div>
+
+              <fieldset className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
+                <legend style={{ fontWeight: 700 }}>Documents & profile photo</legend>
+                <p className="form-hint">
+                  Documents accept PDF, JPG or PNG. Profile photos accept JPG, PNG or WebP. Maximum 50 MB per file.
+                  {editingId && ' Leave a file field blank to keep the existing upload.'}
+                </p>
+                <div className="grid grid-2">
+                  {providerUploads.map(([field, label, accept]) => (
+                    <label className="form-group" key={field}>
+                      <span className="form-label">{label}</span>
+                      <input name={field} type="file" className="form-control" accept={accept} />
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
 
               <div className="grid grid-2">
                 <label className="form-group">

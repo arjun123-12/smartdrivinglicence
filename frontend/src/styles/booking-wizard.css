@@ -489,6 +489,16 @@
   cursor: pointer;
 }
 
+.bw-hidden-date-input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
 /* 7-Day Date Strip */
 .bw-date-strip {
   display: grid;

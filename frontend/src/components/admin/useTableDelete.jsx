@@ -50,6 +50,7 @@ export default function useTableDelete(rows, resource, reload, { eligible = () =
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '0.85rem' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
           <button type="button" className="button button-sm button-danger" disabled={busy || loading || !selected.length}
+            title={!selected.length ? 'Select at least one row to delete' : 'Delete selected records'}
             onClick={() => remove(selected)}>
             <Trash2 size={14} /> {busy ? 'Deleting…' : `Delete selected (${selected.length})`}
           </button>

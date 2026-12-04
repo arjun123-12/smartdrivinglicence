@@ -159,7 +159,7 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
               onChange={(event) => { setQuery(event.target.value); setResults([]); }}
               onKeyDown={(event) => { if (event.key === 'Enter') searchAddress(); }} />
           </label>
-          <button type="button" className="button button-sm button-outline" onClick={searchAddress} disabled={searching || query.trim().length < 3}>
+          <button type="button" className="button button-sm button-outline" onClick={searchAddress} disabled={searching || query.trim().length < 3} title={query.trim().length < 3 ? 'Enter at least 3 characters to search' : 'Search Australian address'}>
             <Search size={14} /> {searching ? 'Searching…' : 'Find address'}
           </button>
           <small style={{ marginLeft: '0.5rem' }}>Address data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>

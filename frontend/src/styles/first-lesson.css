@@ -5,7 +5,7 @@
 .first-lesson-page {
   background-color: #f8fafc;
   color: #1e293b;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* 1. Hero Section */

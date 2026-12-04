@@ -1,4 +1,4 @@
-import api from './api';
+import api, { isBackendOfflineError } from './api';
 import {
   mockDashboardStats,
   mockBookings,
@@ -52,7 +52,8 @@ export const adminService = {
     try {
       const res = await api.put(`/admin/bookings/${id}/status`, payload);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Booking status updated successfully' };
     }
   },
@@ -61,7 +62,8 @@ export const adminService = {
     try {
       const res = await api.post(`/admin/bookings/${id}/reschedule`, payload);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Booking rescheduled successfully' };
     }
   },
@@ -77,13 +79,22 @@ export const adminService = {
   },
 
   async createInstructor(data) {
-    const res = await api.post('/admin/instructors', data, { skipDemoAuth: true });
+    const config = { skipDemoAuth: true };
+    if (data instanceof FormData) config.headers = { 'Content-Type': 'multipart/form-data' };
+    const res = await api.post('/admin/instructors', data, config);
     if (res.data?.status !== 'success') throw new Error('Could not create instructor.');
     return res.data;
   },
 
   async updateInstructor(id, data) {
-    const res = await api.put(`/admin/instructors/${id}`, data, { skipDemoAuth: true });
+    const url = `/admin/instructors/${id}`;
+    let res;
+    if (data instanceof FormData) {
+      data.set('_method', 'PUT');
+      res = await api.post(url, data, { skipDemoAuth: true, headers: { 'Content-Type': 'multipart/form-data' } });
+    } else {
+      res = await api.put(url, data, { skipDemoAuth: true });
+    }
     if (res.data?.status !== 'success') throw new Error('Could not update instructor.');
     return res.data;
   },
@@ -92,7 +103,8 @@ export const adminService = {
     try {
       const res = await api.patch(`/admin/instructors/${id}/toggle`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Instructor status toggled' };
     }
   },
@@ -126,7 +138,8 @@ export const adminService = {
     try {
       const res = await api.post('/admin/packages', data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Package created successfully', data: { id: Date.now(), ...data } };
     }
   },
@@ -135,7 +148,8 @@ export const adminService = {
     try {
       const res = await api.put(`/admin/packages/${id}`, data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Package updated successfully' };
     }
   },
@@ -144,7 +158,8 @@ export const adminService = {
     try {
       const res = await api.delete(`/admin/packages/${id}`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Package deleted successfully' };
     }
   },
@@ -172,7 +187,8 @@ export const adminService = {
     try {
       const res = await api.patch(`/admin/customers/${id}/toggle`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Customer status toggled' };
     }
   },
@@ -191,7 +207,8 @@ export const adminService = {
     try {
       const res = await api.post('/admin/services', data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Service created successfully' };
     }
   },
@@ -200,7 +217,8 @@ export const adminService = {
     try {
       const res = await api.put(`/admin/services/${id}`, data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Service updated successfully' };
     }
   },
@@ -295,18 +313,23 @@ export const adminService = {
       }
       return { status: 'success', data: newLoc, message: 'Location created successfully.' };
     } catch (err) {
-      console.warn('Backend API save failed, saved to local cache:', err);
+      if (!isBackendOfflineError(err)) {
+        this.saveLocalLocations(local);
+        throw err;
+      }
+      console.warn('Backend API offline, saved to local cache:', err);
       return {
         status: 'success',
         data: newLoc,
-        warning: err.response?.data?.message || 'Location saved locally. Make sure backend is updated on host.',
+        warning: 'Location saved locally in offline mode.',
       };
     }
   },
 
   async updateLocation(id, locationData) {
     // 1. Update in local storage
-    const local = this.getLocalLocations();
+    const previousLocal = this.getLocalLocations();
+    const local = [...previousLocal];
     const idx = local.findIndex((l) => l.id === id);
     if (idx !== -1) {
       local[idx] = { ...local[idx], ...locationData };
@@ -317,21 +340,30 @@ export const adminService = {
     try {
       const res = await api.put(`/admin/locations/${id}`, locationData);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) {
+        this.saveLocalLocations(previousLocal);
+        throw err;
+      }
       return { status: 'success', message: 'Location updated locally.' };
     }
   },
 
   async deleteLocation(id) {
     // 1. Delete from local storage
-    const local = this.getLocalLocations().filter((l) => l.id !== id);
+    const previousLocal = this.getLocalLocations();
+    const local = previousLocal.filter((l) => l.id !== id);
     this.saveLocalLocations(local);
 
     // 2. Sync to Backend API
     try {
       const res = await api.delete(`/admin/locations/${id}`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) {
+        this.saveLocalLocations(previousLocal);
+        throw err;
+      }
       return { status: 'success', message: 'Location deleted.' };
     }
   },
@@ -340,7 +372,8 @@ export const adminService = {
     try {
       const res = await api.post('/admin/locations/seed');
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       this.saveLocalLocations([]);
       return {
         status: 'success',
@@ -412,7 +445,8 @@ export const adminService = {
     try {
       const res = await api.post(`/admin/payments/${paymentId}/refund`, data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Mock refund processed successfully' };
     }
   },
@@ -431,7 +465,8 @@ export const adminService = {
     try {
       const res = await api.post('/admin/faqs', data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'FAQ created', data: { id: Date.now(), ...data } };
     }
   },
@@ -440,7 +475,8 @@ export const adminService = {
     try {
       const res = await api.put(`/admin/faqs/${id}`, data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'FAQ updated' };
     }
   },
@@ -449,7 +485,8 @@ export const adminService = {
     try {
       const res = await api.delete(`/admin/faqs/${id}`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'FAQ deleted' };
     }
   },
@@ -468,7 +505,8 @@ export const adminService = {
     try {
       const res = await api.post('/admin/testimonials', data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Testimonial created', data: { id: Date.now(), ...data } };
     }
   },
@@ -477,7 +515,8 @@ export const adminService = {
     try {
       const res = await api.patch(`/admin/testimonials/${id}/toggle`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Testimonial toggled' };
     }
   },
@@ -486,7 +525,8 @@ export const adminService = {
     try {
       const res = await api.delete(`/admin/testimonials/${id}`);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Testimonial deleted' };
     }
   },
@@ -505,7 +545,8 @@ export const adminService = {
     try {
       const res = await api.put(`/admin/enquiries/${id}/status`, data);
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Status updated' };
     }
   },
@@ -524,7 +565,8 @@ export const adminService = {
     try {
       const res = await api.post('/admin/settings', { settings });
       return res.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Settings saved successfully' };
     }
   },

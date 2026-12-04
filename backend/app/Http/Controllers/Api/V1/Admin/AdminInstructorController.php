@@ -8,6 +8,7 @@ use App\Models\Instructor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class AdminInstructorController extends Controller
@@ -28,6 +29,7 @@ class AdminInstructorController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $this->mergeUploadPayload($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:instructors',
@@ -51,56 +53,59 @@ class AdminInstructorController extends Controller
             'languages' => 'nullable|array',
             'location_ids' => 'nullable|array',
             'location_ids.*' => 'exists:locations,id',
-        ]);
+        ] + $this->uploadRules());
 
-        $instructor = Instructor::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'bio' => $validated['bio'] ?? null,
-            'profile_image' => $validated['profile_image'] ?? null,
-            'vehicle_photo_url' => $validated['vehicle_photo_url'] ?? null,
-            'booking_gallery' => $validated['booking_gallery'] ?? [],
-            'qualifications' => $validated['qualifications'] ?? null,
-            'is_examiner' => $validated['is_examiner'],
-            'wwcc_verified' => $validated['wwcc_verified'] ?? false,
-            'verification_status' => 'approved',
-            'examiner_accreditation_no' => $validated['examiner_accreditation_no'] ?? null,
-            'car_transmission' => $validated['car_transmission'],
-            'car_model' => $validated['car_model'] ?? 'Toyota Corolla Hybrid',
-            'car_year' => $validated['car_year'] ?? '2023',
-            'car_dual_controls' => $validated['car_dual_controls'] ?? true,
-            'base_hourly_rate' => $validated['base_hourly_rate'],
-            'vort_test_rate' => $validated['vort_test_rate'] ?? 240.00,
-            'languages' => $validated['languages'] ?? ['English'],
-            'is_active' => true,
-        ]);
+        return $this->saveWithUploads($request, function (array $uploads) use ($request, $validated): JsonResponse {
+            $instructor = Instructor::create(array_replace([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'],
+                'bio' => $validated['bio'] ?? null,
+                'profile_image' => $validated['profile_image'] ?? null,
+                'vehicle_photo_url' => $validated['vehicle_photo_url'] ?? null,
+                'booking_gallery' => $validated['booking_gallery'] ?? [],
+                'qualifications' => $validated['qualifications'] ?? null,
+                'is_examiner' => $validated['is_examiner'],
+                'wwcc_verified' => $validated['wwcc_verified'] ?? false,
+                'verification_status' => 'approved',
+                'examiner_accreditation_no' => $validated['examiner_accreditation_no'] ?? null,
+                'car_transmission' => $validated['car_transmission'],
+                'car_model' => $validated['car_model'] ?? 'Toyota Corolla Hybrid',
+                'car_year' => $validated['car_year'] ?? '2023',
+                'car_dual_controls' => $validated['car_dual_controls'] ?? true,
+                'base_hourly_rate' => $validated['base_hourly_rate'],
+                'vort_test_rate' => $validated['vort_test_rate'] ?? 240.00,
+                'languages' => $validated['languages'] ?? ['English'],
+                'is_active' => true,
+            ], $uploads));
 
-        if (!empty($validated['location_ids'])) {
-            $instructor->locations()->sync($validated['location_ids']);
-        }
+            if (!empty($validated['location_ids'])) {
+                $instructor->locations()->sync($validated['location_ids']);
+            }
 
-        AuditLog::create([
-            'user_id' => $request->user()->id,
-            'action' => 'admin_created_instructor',
-            'entity_type' => 'Instructor',
-            'entity_id' => (string) $instructor->id,
-            'new_values' => ['name' => $instructor->name],
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'admin_created_instructor',
+                'entity_type' => 'Instructor',
+                'entity_id' => (string) $instructor->id,
+                'new_values' => ['name' => $instructor->name],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
 
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Instructor added successfully.',
-            'data' => $instructor->load('locations'),
-        ], 201);
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Instructor added successfully.',
+                'data' => $instructor->load('locations'),
+            ], 201);
+        });
     }
 
     public function update(Request $request, int $id): JsonResponse
     {
         $instructor = Instructor::whereNull('admin_deleted_at')->findOrFail($id);
 
+        $this->mergeUploadPayload($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => "required|email|max:255|unique:instructors,email,{$id}",
@@ -124,19 +129,78 @@ class AdminInstructorController extends Controller
             'languages' => 'nullable|array',
             'location_ids' => 'nullable|array',
             'location_ids.*' => 'exists:locations,id',
-        ]);
+        ] + $this->uploadRules());
 
-        $instructor->update($validated);
+        return $this->saveWithUploads($request, function (array $uploads) use ($instructor, $validated): JsonResponse {
+            $instructor->update(array_replace(array_diff_key($validated, $this->uploadRules()), $uploads));
 
-        if (isset($validated['location_ids'])) {
-            $instructor->locations()->sync($validated['location_ids']);
+            if (isset($validated['location_ids'])) {
+                $instructor->locations()->sync($validated['location_ids']);
+            }
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Instructor details updated.',
+                'data' => $instructor->load('locations'),
+            ]);
+        });
+    }
+
+    private function mergeUploadPayload(Request $request): void
+    {
+        if ($request->has('payload')) {
+            $validated = $request->validate(['payload' => 'required|json']);
+            $payload = json_decode($validated['payload'], true);
+            abort_unless(is_array($payload), 422, 'Invalid profile details.');
+            $request->merge($payload);
         }
+    }
 
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Instructor details updated.',
-            'data' => $instructor->load('locations'),
-        ]);
+    private function uploadRules(): array
+    {
+        return [
+            'doc_licence' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_licence_back' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:51200',
+        ];
+    }
+
+    private function saveWithUploads(Request $request, \Closure $save): JsonResponse
+    {
+        $files = [
+            'doc_licence' => 'doc_licence_path',
+            'doc_licence_back' => 'doc_licence_back_path',
+            'doc_wwcc' => 'doc_wwcc_path',
+            'doc_permit' => 'doc_permit_path',
+            'profile_photo' => 'profile_image',
+        ];
+        $stored = [];
+        $uploads = [];
+
+        try {
+            foreach ($files as $field => $column) {
+                if (!$request->hasFile($field)) {
+                    continue;
+                }
+
+                $public = $field === 'profile_photo';
+                $disk = $public ? 'public' : 'local';
+                $path = $request->file($field)->store($public ? 'instructors' : 'instructor-documents', $disk);
+                abort_if($path === false, 500, 'The upload could not be saved.');
+
+                $stored[] = [$disk, $path];
+                $uploads[$column] = $public ? '/storage/'.$path : $path;
+            }
+
+            return DB::transaction(fn () => $save($uploads));
+        } catch (\Throwable $error) {
+            foreach ($stored as [$disk, $path]) {
+                Storage::disk($disk)->delete($path);
+            }
+            throw $error;
+        }
     }
 
     public function destroy(Request $request, int $id): JsonResponse

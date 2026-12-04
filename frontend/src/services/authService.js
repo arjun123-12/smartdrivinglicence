@@ -1,4 +1,4 @@
-import api from './api';
+import api, { isBackendOfflineError } from './api';
 import { mockAdminUser, mockCustomerUser, mockTesterUser } from './mockData';
 
 export const authService = {
@@ -106,6 +106,7 @@ export const authService = {
       }
       return response.data;
     } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       // Offline fallback: register as local learner
       const mockUser = {
         id: Date.now(),
@@ -162,7 +163,8 @@ export const authService = {
         localStorage.setItem('smartdriving_user', JSON.stringify(response.data.user));
       }
       return response.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       const current = this.getCurrentUser() || mockCustomerUser;
       const updated = { ...current, ...profileData };
       localStorage.setItem('smartdriving_user', JSON.stringify(updated));
@@ -174,7 +176,8 @@ export const authService = {
     try {
       const response = await api.put('/auth/password', data);
       return response.data;
-    } catch {
+    } catch (err) {
+      if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Password changed successfully' };
     }
   },

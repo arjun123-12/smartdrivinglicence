@@ -17,6 +17,14 @@
   white-space: nowrap;
 }
 
+@media (max-width: 640px) {
+  .button {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+}
+
 .button svg {
   flex-shrink: 0;
 }

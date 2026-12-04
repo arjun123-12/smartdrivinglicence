@@ -8,6 +8,9 @@ export default function ForgotPassword() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const subject = encodeURIComponent('Password Reset Request — A1 Smart Driving');
+    const body = encodeURIComponent(`Hello A1 Smart Driving Support,\n\nPlease help reset the password for my account: ${email}\n\nThank you.`);
+    window.location.href = `mailto:enquiries@a1smartdriving.com.au?subject=${subject}&body=${body}`;
     setSubmitted(true);
   };
 
@@ -56,9 +59,9 @@ export default function ForgotPassword() {
             <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
               <CheckCircle size={28} />
             </div>
-            <h4>Check Your Email</h4>
+            <h4>Support Email Ready</h4>
             <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', margin: '0.5rem 0 1.5rem 0' }}>
-              If an account matches <strong>{email}</strong>, a password reset link has been dispatched.
+              Your email client should open a password reset request for <strong>{email}</strong> to <strong>enquiries@a1smartdriving.com.au</strong>. For immediate help, call <a href="tel:0430580111" style={{ fontWeight: 700 }}>0430 580 111</a>.
             </p>
             <Link to="/login" className="button button-outline button-full">
               <ArrowLeft size={16} /> Return to Sign In

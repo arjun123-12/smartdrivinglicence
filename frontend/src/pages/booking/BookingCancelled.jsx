@@ -154,7 +154,7 @@ export default function BookingCancelled() {
 
           {/* Action options */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            {!isExpired && (
+            {!isExpired && Boolean(reference) && (
               <button
                 type="button"
                 onClick={handleResume}

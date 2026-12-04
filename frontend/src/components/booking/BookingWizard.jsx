@@ -999,6 +999,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     aria-label="Pick custom date"
                     min={todayStr}
                     value={selectedDate}
+                                        onClick={() => {
+                      try {
+                        datePickerRef.current?.showPicker?.();
+                      } catch {}
+                    }}
                     onChange={(e) => handleCustomDatePick(e.target.value)}
                   />
                 </div>

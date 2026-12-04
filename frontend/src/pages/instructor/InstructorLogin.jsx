@@ -221,6 +221,7 @@ export default function InstructorLogin() {
             <button
               type="submit"
               disabled={loading || !phone.trim()}
+              title={!phone.trim() ? 'Enter your mobile number first' : 'Send Login Code via SMS'}
               className="button button-primary"
               style={{ width: '100%', padding: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
             >

@@ -7,7 +7,7 @@ import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import PageHeading from '../components/typography/PageHeading';
 import SectionHeading from '../components/typography/SectionHeading';
-import { Search, CheckCircle, Car, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Search, CheckCircle, Car, ArrowRight, ShieldCheck, MapPin } from 'lucide-react';
 
 export default function Locations() {
   const [locations, setLocations] = useState([]);

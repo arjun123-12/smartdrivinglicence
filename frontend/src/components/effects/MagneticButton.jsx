@@ -11,6 +11,8 @@ export default function MagneticButton({
   strength = 20, // max pixel displacement
   variant = 'green', // 'green' | 'gold' | 'outline'
   as: Component = 'button',
+  type,
+  style,
   onClick,
   ...props
 }) {
@@ -37,12 +39,22 @@ export default function MagneticButton({
     setPosition({ x: 0, y: 0 });
   };
 
+  const variantClass = variant === 'gold' ? 'btn-gold' : variant === 'outline' ? 'btn-outline' : '';
+  const resolvedType = Component === 'button' ? (type || 'button') : type;
+
   return (
-    <div className="magnetic-btn-wrapper" onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}>
+    <div
+      className="magnetic-btn-wrapper"
+      style={style?.width ? { width: style.width } : undefined}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+    >
       <Component
         ref={btnRef}
-        className={`magnetic-btn ${variant === 'gold' ? 'btn-gold' : ''} ${className}`}
+        type={resolvedType}
+        className={`magnetic-btn ${variantClass} ${className}`}
         style={{
+          ...style,
           transform: `translate3d(${position.x}px, ${position.y}px, 0)`,
         }}
         onClick={onClick}
