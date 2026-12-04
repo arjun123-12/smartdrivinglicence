@@ -31,5 +31,8 @@ function shutdown() {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-startProcess('backend', 'php', ['backend/artisan', 'serve', '--host=127.0.0.1', '--port=8000']);
+startProcess('backend', 'php', [
+  '-d', 'upload_max_filesize=50M', '-d', 'post_max_size=260M',
+  '-S', '127.0.0.1:8000', '-t', 'backend/public',
+]);
 startProcess('frontend', 'npm', ['--prefix', 'frontend', 'run', 'dev']);

@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import adminService from '../../services/adminService';
+import api from '../../services/api';
+import useTableDelete from '../../components/admin/useTableDelete';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockDashboardStats } from '../../services/mockData';
 import {
   DollarSign,
   CalendarCheck,
@@ -18,20 +18,33 @@ import {
 export default function AdminDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  async function load() {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const { data: response } = await api.get('/admin/dashboard', { skipDemoAuth: true });
+      if (response?.status !== 'success') throw new Error('Unexpected dashboard response.');
+      setData(response);
+    } catch {
+      setData(null);
+      setLoadError('Dashboard data could not load.');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    async function load() {
-      try {
-        const res = await adminService.getDashboardStats();
-        setData(res);
-      } catch {
-        // Fallback
-      } finally {
-        setLoading(false);
-      }
-    }
     load();
   }, []);
+
+  const recentBookings = extractArray(data?.recent_bookings);
+  const deletion = useTableDelete(recentBookings, 'bookings', load, {
+    eligible: (row) => !row.latest_payment && !['paid', 'refunded', 'partially_refunded'].includes(row.payment_status)
+      && !(row.booking_status === 'pending' && Date.parse(row.expires_at) > Date.now()),
+    loading,
+  });
 
   if (loading) {
     return (
@@ -42,11 +55,11 @@ export default function AdminDashboard() {
   }
 
   const stats = data?.stats || {};
-  const recentBookings = extractArray(data?.recent_bookings, mockDashboardStats.recent_bookings);
-  const recentLogs = extractArray(data?.recent_logs, mockDashboardStats.recent_logs);
+  const recentLogs = extractArray(data?.recent_logs);
 
   return (
     <div>
+      {loadError && <p role="alert">{loadError}</p>}
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h2>Operations Dashboard</h2>
@@ -137,27 +150,31 @@ export default function AdminDashboard() {
             </Link>
           </div>
 
+          {deletion.toolbar}
           <div className="table-container">
             <table className="data-table">
               <thead>
                 <tr>
+                  {deletion.header}
                   <th>Ref</th>
                   <th>Customer</th>
                   <th>Instructor</th>
                   <th>Service</th>
                   <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {recentBookings.length === 0 ? (
                   <tr>
-                    <td colSpan="5" style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                    <td colSpan="7" style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>
                       No recent bookings.
                     </td>
                   </tr>
                 ) : (
                   safeArray(recentBookings).map((b) => (
                     <tr key={b.id}>
+                      {deletion.cell(b)}
                       <td style={{ fontWeight: 700 }}>{b.booking_reference}</td>
                       <td>{b.customer?.name}</td>
                       <td>{b.instructor?.name}</td>
@@ -167,6 +184,7 @@ export default function AdminDashboard() {
                           {b.booking_status}
                         </span>
                       </td>
+                      <td>{deletion.button(b)}</td>
                     </tr>
                   ))
                 )}

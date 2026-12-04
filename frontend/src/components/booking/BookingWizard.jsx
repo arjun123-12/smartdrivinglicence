@@ -121,7 +121,7 @@ const formatAdelaideDate = (dateString) => {
 const formatCurrencyShort = (num) => {
   const n = Number(num || 0);
   if (isNaN(n)) return '0';
-  return Math.abs(n - Math.round(n)) < 0.01 ? String(Math.round(n)) : n.toFixed(2);
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
 };
 
 export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest = null }) {
@@ -182,7 +182,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     phone: user?.phone || '',
     licence_number: user?.customer_profile?.licence_number || '',
     licence_type: user?.customer_profile?.licence_type || 'learner',
-    pickup_address: searchParams.get('pickup_address') || user?.customer_profile?.address || '',
     notes: '',
   });
 
@@ -399,8 +398,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const isTestService = [true, 1, '1', 'true'].includes(selectedService?.is_test);
   const providerLabel = isTestService ? 'Examiner' : 'Instructor';
 
-  const handleStep1MapSelect = (address, meta) => {
-    setCustomerDetails((prev) => ({ ...prev, pickup_address: address }));
+  const handleStep1MapSelect = (_, meta) => {
     setErrorMessage('');
 
     if (meta && Array.isArray(locations) && locations.length > 0) {
@@ -449,11 +447,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   // Rich list for Examiner / Instructor dropdown (merges live location providers with catalog metadata)
   const selectableProviders = useMemo(() => {
     const catalogById = new Map(safeArray(catalogInstructors).map((inst) => [String(inst.id), inst]));
-    const slotPriceById = new Map();
     const slotCarById = new Map();
     availableSlots.forEach((slot) => {
       const key = String(slot.instructor_id);
-      if (!slotPriceById.has(key) && slot.price) slotPriceById.set(key, slot.price);
       if (!slotCarById.has(key) && slot.car_model) slotCarById.set(key, slot.car_model);
     });
 
@@ -466,7 +462,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           ...cat,
           ...inst,
           id: key,
-          rate: slotPriceById.get(key) || (isTestService ? cat.vort_test_rate : cat.base_hourly_rate),
           car_model: inst.car_model || slotCarById.get(key) || cat.car_model,
         });
       });
@@ -477,7 +472,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
             ...cat,
             id: key,
             name,
-            rate: slotPriceById.get(key) || (isTestService ? cat.vort_test_rate : cat.base_hourly_rate),
             car_model: slotCarById.get(key) || cat.car_model,
           });
         }
@@ -493,7 +487,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       .map((inst) => ({
         ...inst,
         id: String(inst.id),
-        rate: isTestService ? inst.vort_test_rate : inst.base_hourly_rate,
       }));
   }, [availableSlots, bookingInstructors, availableProviders, catalogInstructors, isTestService, selectedLocationId]);
 
@@ -543,31 +536,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const durationMins = Number(
     selectedService?.default_duration_minutes || selectedService?.duration_minutes || (isTestService ? 90 : 60)
   );
-  const providerCustomPrice =
-    !selectedPackage && selectedPreferredProvider?.rate && Number(selectedPreferredProvider.rate) > 0
-      ? Number(selectedPreferredProvider.rate)
-      : null;
-  const activePrice = selectedPackage
-    ? Number(selectedPackage.current_price || 0)
-    : Number(selectedSlot?.price || providerCustomPrice || selectedService?.default_price || (isTestService ? 240 : 99));
-
-  const isFirstLessonSpecial =
-    !selectedPackage &&
-    (selectedService?.slug === 'first-lesson-assessment' || defaultServiceSlug === 'first-lesson-assessment') &&
-    activePrice < 140;
-
-  const regularPrice = selectedPackage?.original_price
-    ? Number(selectedPackage.original_price)
-    : isFirstLessonSpecial
-    ? 140
-    : activePrice;
+  const activePrice = Number((selectedPackage ? selectedPackage.current_price : selectedService?.default_price) ?? 0);
+  const regularPrice = Math.max(activePrice, Number(selectedPackage?.original_price ?? activePrice));
 
   const discountAmount = Math.max(0, regularPrice - activePrice);
   const summaryTitle = selectedPackage
     ? selectedPackage.name
     : selectedService?.name || (isTestService ? 'VORT Driving Test' : 'First Lesson & Assessment');
-
-  const instalmentAmount = (activePrice / 4).toFixed(2);
 
   const summaryChecklist = isTestService
     ? [
@@ -608,7 +583,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               service_name: svc.name,
               duration_minutes: mins,
               end_time: addMinutesToSqlDateTime(prev.start_time, mins),
-              price: svc.default_price || prev.price,
+              price: svc.default_price,
             }
           : null
       );
@@ -649,10 +624,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     }
 
     if (step === 3) {
-      if (!customerDetails.pickup_address.trim()) {
-        setErrorMessage('Please enter your pickup address or meeting location.');
-        return;
-      }
       goToStep(4);
       return;
     }
@@ -689,7 +660,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         package_id: selectedPackageId || undefined,
         start_time: selectedSlot.start_time,
         end_time: selectedSlot.end_time,
-        pickup_address: customerDetails.pickup_address,
         notes: customerDetails.notes,
         customer_name: customerDetails.name,
         customer_email: customerDetails.email,
@@ -713,7 +683,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const stepsMeta = [
     { num: 1, label: 'Time' },
     { num: 2, label: 'Package' },
-    { num: 3, label: isTestService ? 'Test day' : 'Test day' },
+    { num: 3, label: 'Notes' },
     { num: 4, label: 'Details' },
     { num: 5, label: 'Pay' },
   ];
@@ -921,12 +891,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                             : `Any available ${providerLabel.toLowerCase()}`}
                       </option>
                       {selectableProviders.map((prov) => {
-                        const rateNum = Number(prov.rate || 0);
-                        const rateText = rateNum > 0 ? ` — $${formatCurrencyShort(rateNum)} AUD` : '';
                         const carText = prov.car_model ? ` · ${prov.car_model}` : '';
                         return (
                           <option key={prov.id} value={prov.id}>
-                            {prov.name}{rateText}{carText}
+                            {prov.name}{carText}
                           </option>
                         );
                       })}
@@ -966,9 +934,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                         <Car size={13} />
                         <span>
                           {selectedPreferredProvider.car_model || 'Dual-Control Automatic Vehicle'}
-                          {selectedPreferredProvider.rate && Number(selectedPreferredProvider.rate) > 0
-                            ? ` · $${formatCurrencyShort(selectedPreferredProvider.rate)} AUD`
-                            : ''}
                         </span>
                       </div>
                     </div>
@@ -999,26 +964,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     <LocationPickerMap
                       compact={true}
                       selectedLocation={selectedLocation}
-                      pickupAddress={customerDetails.pickup_address}
                       isTestService={isTestService}
                       onSelectAddress={handleStep1MapSelect}
                     />
                   </Suspense>
-                  {customerDetails.pickup_address && (
-                    <div className="bw-step1-pinned-note">
-                      <MapPin size={13} />
-                      <span>
-                        Pickup / meetup pinned: <strong>{customerDetails.pickup_address}</strong>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setCustomerDetails((prev) => ({ ...prev, pickup_address: '' }))}
-                        aria-label="Clear pinned location"
-                      >
-                        <X size={13} />
-                      </button>
-                    </div>
-                  )}
                 </div>
               )}
 
@@ -1248,7 +1197,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   {safeArray(services).map((svc) => {
                     const isSelected = selectedServiceId === svc.id.toString() && !selectedPackageId;
                     const dur = svc.default_duration_minutes || svc.duration_minutes || 60;
-                    const isPromo = svc.slug === 'first-lesson-assessment' && Number(svc.default_price) < 140;
                     return (
                       <button
                         key={svc.id}
@@ -1259,7 +1207,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                         <div>
                           <div className="bw-option-title">
                             <span>{svc.name}</span>
-                            {isPromo && <span className="bw-option-badge">Save $41</span>}
                           </div>
                           <p className="bw-option-desc">
                             {dur} min · {svc.description}
@@ -1267,7 +1214,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                         </div>
                         <div className="bw-option-price-wrap">
                           <span className="bw-option-price">${formatCurrencyShort(svc.default_price)}</span>
-                          {isPromo && <span className="bw-option-orig">$140</span>}
                         </div>
                       </button>
                     );
@@ -1324,62 +1270,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
             </div>
           )}
 
-          {/* ===================== STEP 3: TEST DAY / PICKUP & VEHICLE ===================== */}
+          {/* ===================== STEP 3: BOOKING NOTES ===================== */}
           {step === 3 && (
             <div>
-              <h2 className="bw-main-title">
-                {isTestService ? 'Test day hub & vehicle details' : 'Pickup address & vehicle setup'}
-              </h2>
-
+              <h2 className="bw-main-title">{isTestService ? 'Test day notes' : 'Lesson notes'}</h2>
               <div className="bw-step-card-panel">
-                <div className="form-group">
-                  <label className="bw-field-label">
-                    {isTestService ? 'Pickup Address or Test Hub Meetup Location *' : 'Door-to-Door Pickup Address *'}
-                  </label>
-                  <div className="bw-input-icon-wrap">
-                    <span className="bw-input-icon">
-                      <MapPin size={16} />
-                    </span>
-                    <input
-                      type="text"
-                      className="form-control"
-                      style={{ paddingLeft: '38px' }}
-                      required
-                      value={customerDetails.pickup_address}
-                      onChange={(e) => {
-                        setCustomerDetails((prev) => ({ ...prev, pickup_address: e.target.value }));
-                        if (e.target.value.trim()) setErrorMessage('');
-                      }}
-                      placeholder="Street address, school, university, or DIT test hub"
-                    />
-                  </div>
-                  <p className="bw-field-hint">
-                    Type an address above or choose/pin your location on the map below to fill it automatically.
-                  </p>
-                </div>
-
-                {/* Interactive Map Picker for Pickup / Meetup Location */}
-                <div className="form-group">
-                  <Suspense
-                    fallback={
-                      <div
-                        className="skeleton-shimmer"
-                        style={{ height: '280px', borderRadius: '12px', border: '1px solid var(--color-border)' }}
-                      />
-                    }
-                  >
-                    <LocationPickerMap
-                      selectedLocation={selectedLocation}
-                      pickupAddress={customerDetails.pickup_address}
-                      isTestService={isTestService}
-                      onSelectAddress={(addr) => {
-                        setCustomerDetails((prev) => ({ ...prev, pickup_address: addr }));
-                        setErrorMessage('');
-                      }}
-                    />
-                  </Suspense>
-                </div>
-
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="bw-field-label">Special Notes / Focus Areas (Optional)</label>
                   <textarea
@@ -1518,10 +1413,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                       {customerDetails.name} ({customerDetails.phone})
                     </strong>
                   </div>
-                  <div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>Pickup Address</div>
-                    <strong>{customerDetails.pickup_address}</strong>
-                  </div>
                 </div>
               </div>
 
@@ -1606,7 +1497,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   <div className="bw-summary-promo">
                     <span className="bw-summary-promo-left">
                       <Tag size={13} />
-                      <span>{selectedPackage ? 'Package bundle offer' : 'First-Lesson offer'}</span>
+                      <span>Package bundle offer</span>
                     </span>
                     <span>-${formatCurrencyShort(discountAmount)}</span>
                   </div>
@@ -1617,9 +1508,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <div className="bw-total-row">
                   <div>
                     <div className="bw-total-label">Total due</div>
-                    <div className="bw-total-sub">
-                      or 4 payments of ${instalmentAmount} with Afterpay
-                    </div>
                   </div>
                   <div className="bw-total-amount">${formatCurrencyShort(activePrice)}</div>
                 </div>

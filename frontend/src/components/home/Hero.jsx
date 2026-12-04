@@ -101,7 +101,6 @@ export default function Hero({
 
   const tabQueryParams = new URLSearchParams();
   if (searchLocation) tabQueryParams.set('location_id', searchLocation);
-  if (pinnedAddress) tabQueryParams.set('pickup_address', pinnedAddress);
   const tabQueryStr = tabQueryParams.toString() ? `?${tabQueryParams.toString()}` : '';
 
   const benefits = [
@@ -361,7 +360,7 @@ export default function Hero({
               <div className="sdh-booking-split">
                 <div className="sdh-booking-controls">
                   <p className="sdh-form-subtitle">
-                    {subtitle} Or pick your pickup spot or DIT hub directly on the map.
+                    {subtitle} Or choose a suburb or DIT hub on the map.
                   </p>
 
                   {/* Location */}

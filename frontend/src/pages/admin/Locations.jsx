@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import useTableDelete from '../../components/admin/useTableDelete';
+import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { MapPin, Plus, Edit, Trash2, CheckCircle, Search, Star, Power, RefreshCw, AlertCircle } from 'lucide-react';
+import { MapPin, Plus, Edit, CheckCircle, Search, Star, Power, RefreshCw, AlertCircle } from 'lucide-react';
 
 export default function AdminLocations() {
   const [locations, setLocations] = useState([]);
@@ -32,8 +34,8 @@ export default function AdminLocations() {
   const loadLocations = async () => {
     setLoading(true);
     try {
-      const data = await adminService.getLocations();
-      setLocations(extractArray(data, []));
+      const { data } = await api.get('/admin/locations', { skipDemoAuth: true });
+      setLocations(extractArray(data));
     } catch {
       setLocations([]);
     } finally {
@@ -120,17 +122,6 @@ export default function AdminLocations() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this location? Instructors linked to this location may be affected.')) return;
-    try {
-      await adminService.deleteLocation(id);
-      setAlertMsg('Location removed.');
-      loadLocations();
-    } catch {
-      alert('Could not delete location.');
-    }
-  };
-
   const filtered = safeArray(locations).filter((loc) => {
     if (!loc) return false;
     const matchesSearch =
@@ -141,6 +132,8 @@ export default function AdminLocations() {
     if (filterType === 'suburbs') return matchesSearch && !loc.is_test_centre;
     return matchesSearch;
   });
+
+  const deletion = useTableDelete(filtered, 'locations', loadLocations, { loading });
 
   return (
     <div>
@@ -213,11 +206,13 @@ export default function AdminLocations() {
       </div>
 
       {/* Table */}
+      {deletion.toolbar}
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
+                {deletion.header}
                 <th>Location / Suburb</th>
                 <th>Postcode</th>
                 <th>State</th>
@@ -229,13 +224,13 @@ export default function AdminLocations() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '2.5rem' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '2.5rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : safeArray(filtered).length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--color-text-muted)' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--color-text-muted)' }}>
                     <MapPin size={36} style={{ margin: '0 auto 0.75rem auto', opacity: 0.4 }} />
                     <div style={{ fontWeight: 600, fontSize: '1rem', color: 'var(--color-text-main)', marginBottom: '0.25rem' }}>
                       No locations found matching your filter criteria.
@@ -257,6 +252,7 @@ export default function AdminLocations() {
               ) : (
                 safeArray(filtered).map((loc) => (
                   <tr key={loc.id}>
+                    {deletion.cell(loc)}
                     <td>
                       <div style={{ fontWeight: 700, color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                         <MapPin size={16} />
@@ -300,14 +296,7 @@ export default function AdminLocations() {
                         >
                           <Edit size={14} />
                         </button>
-                        <button
-                          onClick={() => handleDelete(loc.id)}
-                          className="button button-sm button-outline"
-                          style={{ color: 'var(--color-error)' }}
-                          title="Delete location"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {deletion.button(loc)}
                       </div>
                     </td>
                   </tr>

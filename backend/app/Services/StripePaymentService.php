@@ -131,9 +131,7 @@ class StripePaymentService
                 $itemType = 'package';
             } else {
                 $durationHours = $startTime->diffInMinutes($endTime) / 60;
-                $finalPrice = $service->is_test
-                    ? (float) ($instructor->vort_test_rate > 0 ? $instructor->vort_test_rate : $service->default_price)
-                    : (float) ($instructor->base_hourly_rate * $durationHours);
+                $finalPrice = (float) $service->default_price;
                 $itemDesc = $service->name . ' (' . round($durationHours, 1) . ' hrs)';
                 $itemType = 'lesson';
             }
@@ -157,7 +155,7 @@ class StripePaymentService
                 'currency' => 'AUD',
                 'payment_status' => 'pending',
                 'expires_at' => $initialExpiry,
-                'pickup_address' => $validated['pickup_address'] ?? 'Customer Address',
+                'pickup_address' => $validated['pickup_address'] ?? Location::findOrFail($validated['location_id'])->name,
                 'notes' => $validated['notes'] ?? null,
             ]);
 

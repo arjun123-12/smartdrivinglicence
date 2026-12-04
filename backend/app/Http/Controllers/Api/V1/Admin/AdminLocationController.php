@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Location;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminLocationController extends Controller
 {
@@ -83,8 +84,12 @@ class AdminLocationController extends Controller
 
     public function destroy(int $id): JsonResponse
     {
-        $location = Location::findOrFail($id);
-        $location->delete();
+        DB::transaction(function () use ($id) {
+            $location = Location::lockForUpdate()->findOrFail($id);
+            abort_if($location->bookings()->exists(), 409, 'This location has bookings. Disable it instead.');
+            $location->instructors()->detach();
+            $location->delete();
+        });
 
         return response()->json([
             'status' => 'success',

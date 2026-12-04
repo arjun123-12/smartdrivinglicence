@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import useTableDelete from '../../components/admin/useTableDelete';
+import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockCustomers } from '../../services/mockData';
 import { Search, UserCheck, Eye, Power, RefreshCw } from 'lucide-react';
 
 export default function AdminCustomers() {
@@ -17,11 +18,10 @@ export default function AdminCustomers() {
   const loadCustomers = async () => {
     setLoading(true);
     try {
-      const data = await adminService.getCustomers({ search });
-      setCustomers(extractArray(data, mockCustomers));
-    } catch (err) {
-      console.warn('AdminCustomers load caught error, using fallback:', err);
-      setCustomers(mockCustomers);
+      const { data } = await api.get('/admin/customers', { skipDemoAuth: true, params: { search } });
+      setCustomers(extractArray(data));
+    } catch {
+      setCustomers([]);
     } finally {
       setLoading(false);
     }
@@ -49,6 +49,8 @@ export default function AdminCustomers() {
       alert('Could not load customer details.');
     }
   };
+
+  const deletion = useTableDelete(safeArray(customers), 'customers', loadCustomers, { eligible: (row) => !row.bookings_count, loading });
 
   return (
     <div>
@@ -80,11 +82,13 @@ export default function AdminCustomers() {
         </form>
       </div>
 
+      {deletion.toolbar}
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
+                {deletion.header}
                 <th>Customer Name</th>
                 <th>Contact</th>
                 <th>Licence Stage</th>
@@ -97,19 +101,20 @@ export default function AdminCustomers() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : safeArray(customers).length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
                     No customer accounts found.
                   </td>
                 </tr>
               ) : (
                 safeArray(customers).map((c) => (
                   <tr key={c.id}>
+                    {deletion.cell(c)}
                     <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{c.name}</td>
                     <td>
                       <div>{c.email}</div>
@@ -128,6 +133,7 @@ export default function AdminCustomers() {
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
+                      {deletion.button(c)}
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
                         <button onClick={() => openCustomerView(c.id)} className="button button-sm button-outline">
                           <Eye size={14} /> View

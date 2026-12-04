@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import adminService from '../../services/adminService';
+import useTableDelete from '../../components/admin/useTableDelete';
 import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import ProviderLocationPicker from '../../components/admin/ProviderLocationPicker';
@@ -11,7 +12,6 @@ import {
   Shield,
   Award,
   Power,
-  Trash2,
   RefreshCw,
   FileText,
   Clock,
@@ -31,7 +31,6 @@ export default function AdminInstructors({ examinerModule = false }) {
   const [locationLoadError, setLocationLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [deletingId, setDeletingId] = useState(null);
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'pending_review', 'approved', 'changes_requested'
 
   // Add / Edit Modal
@@ -100,22 +99,6 @@ export default function AdminInstructors({ examinerModule = false }) {
       loadData();
     } catch {
       alert('Could not toggle instructor status.');
-    }
-  };
-
-  const handleDelete = async (instructor) => {
-    if (!window.confirm(`Permanently delete the profile for ${instructor.name}?`)) return;
-
-    setDeletingId(instructor.id);
-    setAlertMsg('');
-    try {
-      await adminService.deleteInstructor(instructor.id);
-      setInstructors((current) => current.filter((item) => item.id !== instructor.id));
-      setAlertMsg('Instructor profile deleted.');
-    } catch (err) {
-      window.alert(err.response?.data?.message || 'Could not delete instructor.');
-    } finally {
-      setDeletingId(null);
     }
   };
 
@@ -294,6 +277,8 @@ export default function AdminInstructors({ examinerModule = false }) {
     return true;
   });
 
+  const deletion = useTableDelete(filteredInstructors, 'instructors', loadData, { loading });
+
   return (
     <div>
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -392,11 +377,13 @@ export default function AdminInstructors({ examinerModule = false }) {
         </button>
       </div>
 
+      {deletion.toolbar}
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
+                {deletion.header}
                 <th>{roleLabel}</th>
                 <th>Accreditation & Role</th>
                 <th>Compliance Status</th>
@@ -409,15 +396,15 @@ export default function AdminInstructors({ examinerModule = false }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : loadError ? (
-                <tr><td colSpan="7" role="alert">{loadError}</td></tr>
+                <tr><td colSpan="8" role="alert">{loadError}</td></tr>
               ) : filteredInstructors.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
                     No {roleLabel.toLowerCase()}s found for this filter.
                   </td>
                 </tr>
@@ -429,6 +416,7 @@ export default function AdminInstructors({ examinerModule = false }) {
 
                   return (
                     <tr key={inst.id}>
+                    {deletion.cell(inst)}
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                           <img
@@ -530,16 +518,7 @@ export default function AdminInstructors({ examinerModule = false }) {
                           >
                             <Power size={14} />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(inst)}
-                            disabled={deletingId !== null}
-                            className="button button-sm button-danger"
-                            aria-label={`Delete ${inst.name}`}
-                            title="Delete instructor"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {deletion.button(inst)}
                         </div>
                       </td>
                     </tr>
@@ -609,6 +588,9 @@ export default function AdminInstructors({ examinerModule = false }) {
                   </h5>
                   <div style={{ fontSize: '13px', color: '#1e293b' }}>
                     <div><strong>Instruction Experience:</strong> {reviewData.experience_years || 'N/A'} years</div>
+                    {reviewData.is_examiner && (
+                      <div><strong>Examiner accreditation:</strong> {reviewData.examiner_accreditation_no || 'Not provided'}</div>
+                    )}
                     <div><strong>Languages Spoken:</strong> {Array.isArray(reviewData.languages) ? reviewData.languages.join(', ') : 'English'}</div>
                     <div><strong>Service areas:</strong> {safeArray(reviewData.locations).map((location) => location.name).join(', ') || 'None selected'}</div>
                     {reviewData.bio && (
@@ -637,7 +619,7 @@ export default function AdminInstructors({ examinerModule = false }) {
                   <h5 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#334155', borderBottom: '1px solid #f1f5f9', paddingBottom: '0.4rem', marginBottom: '0.6rem' }}>
                     Confidential Accreditation Documents (Private Storage)
                   </h5>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '0.75rem' }}>
                     {/* WWCC */}
                     <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.75rem', textAlign: 'center', background: '#fafafa' }}>
                       <FileText size={24} style={{ color: '#2563eb', margin: '0 auto 0.4rem auto' }} />
@@ -656,14 +638,17 @@ export default function AdminInstructors({ examinerModule = false }) {
                       )}
                     </div>
 
-                    {/* Licence */}
-                    <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.75rem', textAlign: 'center', background: '#fafafa' }}>
+                    {[
+                      ['licence', 'licence', 'Driver Licence Front'],
+                      ['licence_back', 'licence-back', 'Driver Licence Back'],
+                    ].map(([key, type, label]) => (
+                    <div key={key} style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.75rem', textAlign: 'center', background: '#fafafa' }}>
                       <FileText size={24} style={{ color: '#2563eb', margin: '0 auto 0.4rem auto' }} />
-                      <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '0.4rem' }}>Driver Licence</div>
-                      {reviewData.documents?.licence?.has_document ? (
+                      <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '0.4rem' }}>{label}</div>
+                      {reviewData.documents?.[key]?.has_document ? (
                         <button
                           type="button"
-                          onClick={() => viewPrivateDoc(reviewData.id, 'licence')}
+                          onClick={() => viewPrivateDoc(reviewData.id, type)}
                           className="button button-sm button-outline"
                           style={{ width: '100%', fontSize: '11px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
                         >
@@ -673,11 +658,12 @@ export default function AdminInstructors({ examinerModule = false }) {
                         <span style={{ fontSize: '11px', color: '#dc2626' }}>Not uploaded</span>
                       )}
                     </div>
+                    ))}
 
                     {/* Permit */}
                     <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.75rem', textAlign: 'center', background: '#fafafa' }}>
                       <FileText size={24} style={{ color: '#2563eb', margin: '0 auto 0.4rem auto' }} />
-                      <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '0.4rem' }}>Instructor Permit</div>
+                      <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '0.4rem' }}>{reviewData.is_examiner ? 'Examiner Accreditation' : 'Instructor Permit'}</div>
                       {reviewData.documents?.permit?.has_document ? (
                         <button
                           type="button"

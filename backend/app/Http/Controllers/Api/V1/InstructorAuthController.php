@@ -32,6 +32,8 @@ class InstructorAuthController extends Controller
             'email' => 'required|email|max:255|unique:users,email|unique:instructors,email',
             'phone' => 'required|string|max:30',
             'password' => 'required|string|min:8|confirmed',
+            'application_role' => 'sometimes|in:instructor,examiner',
+            'examiner_accreditation_no' => 'required_if:application_role,examiner|nullable|string|max:100',
 
             // Profile
             'experience_years' => 'required|integer|min:0|max:50',
@@ -39,7 +41,7 @@ class InstructorAuthController extends Controller
             'bio' => 'required|string|min:20|max:3000',
             'location_ids' => 'required|array|min:1',
             'location_ids.*' => ['required', 'integer', 'distinct', Rule::exists('locations', 'id')->where('is_active', true)],
-            'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'profile_photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:51200',
 
             // Vehicle
             'car_make' => 'required|string|max:100',
@@ -49,9 +51,10 @@ class InstructorAuthController extends Controller
             'car_rego' => 'required|string|max:20',
 
             // Required Accreditation Documents
-            'doc_wwcc' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
-            'doc_licence' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
-            'doc_permit' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
+            'doc_wwcc' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_licence' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_licence_back' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_permit' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
         ]);
 
         $normalizedPhone = $smsService->normalizeAustralianPhone($validated['phone']);
@@ -95,6 +98,7 @@ class InstructorAuthController extends Controller
 
             $wwccPath = $request->file('doc_wwcc')->storeAs($privateDir, 'wwcc_' . time() . '.' . $wwccExt, 'local');
             $licencePath = $request->file('doc_licence')->storeAs($privateDir, 'licence_' . time() . '.' . $licenceExt, 'local');
+            $licenceBackPath = $request->file('doc_licence_back')->store($privateDir, 'local');
             $permitPath = $request->file('doc_permit')->storeAs($privateDir, 'permit_' . time() . '.' . $permitExt, 'local');
 
             // 4. Create Instructor record
@@ -115,10 +119,14 @@ class InstructorAuthController extends Controller
                 'profile_image' => $profileImagePath ? '/storage/' . $profileImagePath : null,
                 'doc_wwcc_path' => $wwccPath,
                 'doc_licence_path' => $licencePath,
+                'doc_licence_back_path' => $licenceBackPath,
                 'doc_permit_path' => $permitPath,
                 'verification_status' => 'pending_phone_verification',
                 'is_active' => false,
-                'is_examiner' => false,
+                'is_examiner' => ($validated['application_role'] ?? 'instructor') === 'examiner',
+                'examiner_accreditation_no' => ($validated['application_role'] ?? 'instructor') === 'examiner'
+                    ? $validated['examiner_accreditation_no']
+                    : null,
                 'base_hourly_rate' => 85.00,
                 'vort_test_rate' => 240.00,
             ]);
@@ -387,6 +395,7 @@ class InstructorAuthController extends Controller
                 'profile_image' => $instructor->profile_image,
                 'has_doc_wwcc' => !empty($instructor->doc_wwcc_path),
                 'has_doc_licence' => !empty($instructor->doc_licence_path),
+                'has_doc_licence_back' => !empty($instructor->doc_licence_back_path),
                 'has_doc_permit' => !empty($instructor->doc_permit_path),
                 'created_at' => $instructor->created_at?->toIso8601String(),
             ],
@@ -413,10 +422,11 @@ class InstructorAuthController extends Controller
             'car_model' => 'nullable|string|max:100',
             'car_year' => 'nullable|integer|min:2010|max:' . (date('Y') + 1),
             'car_rego' => 'nullable|string|max:20',
-            'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
-            'doc_licence' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
-            'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
+            'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:51200',
+            'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_licence' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_licence_back' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
         ]);
 
         $privateDir = 'instructor_documents/' . $user->id;
@@ -425,6 +435,9 @@ class InstructorAuthController extends Controller
         if ($request->hasFile('doc_wwcc')) {
             $ext = $request->file('doc_wwcc')->getClientOriginalExtension();
             $instructor->doc_wwcc_path = $request->file('doc_wwcc')->storeAs($privateDir, 'wwcc_' . time() . '.' . $ext, 'local');
+        }
+        if ($request->hasFile('doc_licence_back')) {
+            $instructor->doc_licence_back_path = $request->file('doc_licence_back')->store($privateDir, 'local');
         }
         if ($request->hasFile('doc_licence')) {
             $ext = $request->file('doc_licence')->getClientOriginalExtension();
@@ -499,6 +512,7 @@ class InstructorAuthController extends Controller
         $path = match ($type) {
             'wwcc' => $instructor->doc_wwcc_path,
             'licence' => $instructor->doc_licence_path,
+            'licence-back' => $instructor->doc_licence_back_path,
             'permit' => $instructor->doc_permit_path,
             default => null,
         };

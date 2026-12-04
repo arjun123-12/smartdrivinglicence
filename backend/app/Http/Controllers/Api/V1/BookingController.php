@@ -53,10 +53,7 @@ class BookingController extends Controller
                 'total_price' => $package->current_price,
             ];
         } else {
-            $hours = ($service->default_duration_minutes ?? 60) / 60;
-            $unitPrice = $service->is_test 
-                ? (float) ($instructor->vort_test_rate > 0 ? $instructor->vort_test_rate : $service->default_price)
-                : (float) ($instructor->base_hourly_rate * $hours);
+            $unitPrice = (float) $service->default_price;
 
             $total = $unitPrice;
             $items[] = [
@@ -88,7 +85,7 @@ class BookingController extends Controller
             'package_id' => 'nullable|exists:lesson_packages,id',
             'start_time' => 'required|date|after:now',
             'end_time' => 'required|date|after:start_time',
-            'pickup_address' => 'required|string|max:255',
+            'pickup_address' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:1000',
             // Customer details (for guest or update)
             'customer_name' => 'required|string|max:255',
@@ -143,7 +140,7 @@ class BookingController extends Controller
                         'licence_number' => $validated['licence_number'] ?? null,
                         'licence_type' => $validated['licence_type'] ?? 'learner',
                         'licence_state' => 'SA',
-                        'address' => $validated['pickup_address'],
+                        'address' => $validated['pickup_address'] ?? null,
                     ]
                 );
             }
@@ -159,9 +156,7 @@ class BookingController extends Controller
                 $itemType = 'package';
             } else {
                 $durationHours = $startTime->diffInMinutes($endTime) / 60;
-                $finalPrice = $service->is_test 
-                    ? (float) ($instructor->vort_test_rate > 0 ? $instructor->vort_test_rate : $service->default_price)
-                    : (float) ($instructor->base_hourly_rate * $durationHours);
+                $finalPrice = (float) $service->default_price;
                 $itemDesc = $service->name . ' (' . round($durationHours, 1) . ' hrs)';
                 $itemType = 'lesson';
             }
@@ -183,7 +178,7 @@ class BookingController extends Controller
                 'price_snapshot' => $finalPrice,
                 'currency' => 'AUD',
                 'payment_status' => 'pending',
-                'pickup_address' => $validated['pickup_address'],
+                'pickup_address' => $validated['pickup_address'] ?? Location::findOrFail($validated['location_id'])->name,
                 'notes' => $validated['notes'] ?? null,
             ]);
 

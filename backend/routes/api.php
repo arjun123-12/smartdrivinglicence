@@ -101,6 +101,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/dashboard', [AdminDashboardController::class, 'stats']);
 
         Route::get('/bookings', [AdminBookingController::class, 'index']);
+        Route::post('/bookings/bulk-delete', [AdminBookingController::class, 'destroySelected']);
         Route::get('/bookings/{id}', [AdminBookingController::class, 'show']);
         Route::put('/bookings/{id}/status', [AdminBookingController::class, 'updateStatus']);
         Route::put('/bookings/{id}/location', [AdminBookingController::class, 'updateLocation']);
@@ -123,10 +124,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/customers', [AdminCustomerController::class, 'index']);
         Route::get('/customers/{id}', [AdminCustomerController::class, 'show']);
         Route::patch('/customers/{id}/toggle', [AdminCustomerController::class, 'toggleStatus']);
+        Route::delete('/customers/{id}', [AdminCustomerController::class, 'destroy']);
 
         Route::get('/services', [AdminServiceController::class, 'index']);
         Route::post('/services', [AdminServiceController::class, 'store']);
         Route::put('/services/{id}', [AdminServiceController::class, 'update']);
+        Route::delete('/services/{id}', [AdminServiceController::class, 'destroy']);
 
         Route::get('/locations', [AdminLocationController::class, 'index']);
         Route::post('/locations', [AdminLocationController::class, 'store']);
@@ -142,6 +145,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/availability/exceptions/{id}', [AdminAvailabilityController::class, 'destroyException']);
 
         Route::get('/payments', [AdminPaymentController::class, 'index']);
+        Route::delete('/payments/{id}', [AdminPaymentController::class, 'destroy']);
         Route::post('/payments/{id}/refund', [AdminPaymentController::class, 'refund']);
 
         Route::get('/faqs', [AdminFaqController::class, 'index']);

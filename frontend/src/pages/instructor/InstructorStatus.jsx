@@ -37,6 +37,7 @@ export default function InstructorStatus() {
     car_rego: '',
     doc_wwcc: null,
     doc_licence: null,
+    doc_licence_back: null,
     doc_permit: null,
     profile_photo: null,
   });
@@ -84,6 +85,13 @@ export default function InstructorStatus() {
 
   const handleResubmitFile = (e, field) => {
     const file = e.target.files?.[0] || null;
+    if (file && file.size > 50 * 1024 * 1024) {
+      e.target.value = '';
+      setResubmitForm((prev) => ({ ...prev, [field]: null }));
+      setErrorMessage('Each file must be 50 MB or smaller.');
+      return;
+    }
+    setErrorMessage('');
     setResubmitForm((prev) => ({ ...prev, [field]: file }));
   };
 
@@ -103,6 +111,7 @@ export default function InstructorStatus() {
 
     if (resubmitForm.doc_wwcc) payload.append('doc_wwcc', resubmitForm.doc_wwcc);
     if (resubmitForm.doc_licence) payload.append('doc_licence', resubmitForm.doc_licence);
+    if (resubmitForm.doc_licence_back) payload.append('doc_licence_back', resubmitForm.doc_licence_back);
     if (resubmitForm.doc_permit) payload.append('doc_permit', resubmitForm.doc_permit);
     if (resubmitForm.profile_photo) payload.append('profile_photo', resubmitForm.profile_photo);
 
@@ -247,7 +256,10 @@ export default function InstructorStatus() {
                   <CheckCircle size={15} /> WWCC Document: Uploaded
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: data?.has_doc_licence ? '#16a34a' : '#dc2626' }}>
-                  <CheckCircle size={15} /> Driver Licence: Uploaded
+                  <CheckCircle size={15} /> Driver Licence Front: {data?.has_doc_licence ? 'Uploaded' : 'Missing'}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: data?.has_doc_licence_back ? '#16a34a' : '#dc2626' }}>
+                  <CheckCircle size={15} /> Driver Licence Back: {data?.has_doc_licence_back ? 'Uploaded' : 'Missing'}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: data?.has_doc_permit ? '#16a34a' : '#dc2626' }}>
                   <CheckCircle size={15} /> Instructor Permit: Uploaded
@@ -355,9 +367,14 @@ export default function InstructorStatus() {
                   </div>
 
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
-                    <label className="form-label" style={{ fontSize: '12px' }}>New Driver Licence Document (PDF, JPG, PNG)</label>
+                    <label className="form-label" style={{ fontSize: '12px' }}>New Driver Licence Front (PDF, JPG, PNG)</label>
                     <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => handleResubmitFile(e, 'doc_licence')} />
                   </div>
+
+                  <label className="form-group" style={{ display: 'block', marginBottom: '0.75rem' }}>
+                    <span className="form-label" style={{ fontSize: '12px' }}>New Driver Licence Back (PDF, JPG, PNG)</span>
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => handleResubmitFile(e, 'doc_licence_back')} />
+                  </label>
 
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New Instructor Permit Document (PDF, JPG, PNG)</label>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import useTableDelete from '../../components/admin/useTableDelete';
+import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockServices } from '../../services/mockData';
 import { Plus, Edit, CheckCircle, Briefcase } from 'lucide-react';
 
 export default function AdminServices() {
@@ -28,11 +29,10 @@ export default function AdminServices() {
   const loadServices = async () => {
     setLoading(true);
     try {
-      const data = await adminService.getServices();
-      setServices(extractArray(data, mockServices));
-    } catch (err) {
-      console.warn('AdminServices load caught error, using fallback:', err);
-      setServices(mockServices);
+      const { data } = await api.get('/admin/services', { skipDemoAuth: true });
+      setServices(extractArray(data));
+    } catch {
+      setServices([]);
     } finally {
       setLoading(false);
     }
@@ -84,6 +84,8 @@ export default function AdminServices() {
     }
   };
 
+  const deletion = useTableDelete(safeArray(services), 'services', loadServices, { loading });
+
   return (
     <div>
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -105,11 +107,13 @@ export default function AdminServices() {
         </div>
       )}
 
+      {deletion.toolbar}
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
+                {deletion.header}
                 <th>Service Name</th>
                 <th>Category</th>
                 <th>Standard Duration</th>
@@ -121,13 +125,14 @@ export default function AdminServices() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : (
                 safeArray(services).map((srv) => (
                   <tr key={srv.id}>
+                    {deletion.cell(srv)}
                     <td>
                       <div style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{srv.name}</div>
                       <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{srv.description}</div>
@@ -147,6 +152,7 @@ export default function AdminServices() {
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
+                      {deletion.button(srv)}
                       <button onClick={() => openEdit(srv)} className="button button-sm button-outline">
                         <Edit size={14} /> Edit
                       </button>

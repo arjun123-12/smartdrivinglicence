@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import useTableDelete from '../../components/admin/useTableDelete';
+import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import { CreditCard, RotateCcw, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
 
@@ -21,8 +23,8 @@ export default function AdminPayments() {
   const loadPayments = async () => {
     setLoading(true);
     try {
-      const data = await adminService.getPayments();
-      setPayments(extractArray(data, []));
+      const { data } = await api.get('/admin/payments', { skipDemoAuth: true });
+      setPayments(extractArray(data));
     } catch {
       setPayments([]);
     } finally {
@@ -55,6 +57,8 @@ export default function AdminPayments() {
     }
   };
 
+  const deletion = useTableDelete(safeArray(payments), 'payments', loadPayments, { eligible: (row) => row.payment_status === 'failed' && !row.paid_at && !row.transaction_id && !row.stripe_session_id && !row.refunds?.length, loading });
+
   return (
     <div>
       <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
@@ -76,11 +80,13 @@ export default function AdminPayments() {
         </div>
       )}
 
+      {deletion.toolbar}
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
+                {deletion.header}
                 <th>Payment Reference</th>
                 <th>Booking Reference</th>
                 <th>Customer</th>
@@ -94,19 +100,20 @@ export default function AdminPayments() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan="9" style={{ textAlign: 'center', padding: '2rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : payments.length === 0 ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
+                  <td colSpan="9" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
                     No payment transactions recorded yet.
                   </td>
                 </tr>
               ) : (
                 safeArray(payments).map((p) => (
                   <tr key={p.id}>
+                    {deletion.cell(p)}
                     <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{p.payment_reference}</td>
                     <td>{p.booking?.booking_reference}</td>
                     <td>{p.booking?.customer?.name || 'Guest / Direct'}</td>
@@ -124,6 +131,7 @@ export default function AdminPayments() {
                       {p.paid_at ? new Date(p.paid_at).toLocaleString() : 'Pending'}
                     </td>
                     <td style={{ textAlign: 'right' }}>
+                      {deletion.button(p)}
                       {p.payment_status === 'succeeded' && (
                         <button onClick={() => openRefund(p)} className="button button-sm button-outline">
                           <RotateCcw size={14} /> Refund

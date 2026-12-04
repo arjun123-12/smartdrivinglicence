@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Refund;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AdminPaymentController extends Controller
@@ -26,6 +27,32 @@ class AdminPaymentController extends Controller
             'status' => 'success',
             'data' => $payments,
         ]);
+    }
+
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        DB::transaction(function () use ($request, $id) {
+            $payment = Payment::lockForUpdate()->findOrFail($id);
+            abort_unless(
+                $payment->payment_status === 'failed' && !$payment->paid_at && !$payment->transaction_id
+                    && !$payment->stripe_session_id && !$payment->refunds()->exists(),
+                409,
+                'Only failed attempts without a gateway transaction, checkout session or refund can be deleted.'
+            );
+
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'admin_deleted_failed_payment',
+                'entity_type' => 'Payment',
+                'entity_id' => (string) $payment->id,
+                'old_values' => $payment->only(['payment_reference', 'booking_id']),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+            $payment->delete();
+        });
+
+        return response()->json(['status' => 'success']);
     }
 
     public function refund(Request $request, int $id): JsonResponse

@@ -160,9 +160,7 @@ class AvailabilityController extends Controller
 
                     if (!$hasBookingOverlap && !$hasExceptionOverlap && !$calendar->overlaps($busyPeriods, $slotStart, $slotEnd)) {
                         // Calculate price for this instructor & service
-                        $price = $service->is_test 
-                            ? (float) ($instructor->vort_test_rate > 0 ? $instructor->vort_test_rate : $service->default_price)
-                            : (float) ($instructor->base_hourly_rate * ($durationMinutes / 60));
+                        $price = (float) $service->default_price;
 
                         $availableSlots[] = [
                             'instructor_id' => $instructor->id,

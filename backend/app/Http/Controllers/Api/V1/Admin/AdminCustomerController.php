@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminCustomerController extends Controller
 {
@@ -42,6 +43,20 @@ class AdminCustomerController extends Controller
             'status' => 'success',
             'data' => $customer,
         ]);
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        DB::transaction(function () use ($id) {
+            $customer = User::where('role', 'customer')->lockForUpdate()->findOrFail($id);
+            abort_if($customer->bookings()->exists(), 409, 'This customer has bookings. Disable the account instead.');
+            $customer->tokens()->delete();
+            $customer->notifications()->delete();
+            $customer->customerProfile()->delete();
+            $customer->delete();
+        });
+
+        return response()->json(['status' => 'success']);
     }
 
     public function toggleStatus(int $id): JsonResponse

@@ -157,9 +157,8 @@ export default function CustomerBookings() {
                   </div>
 
                   <div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)' }}>MEETING / PICKUP ADDRESS</div>
-                    <div style={{ fontWeight: 600, marginTop: '0.2rem' }}>{booking.pickup_address}</div>
-                    <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
+                    <div style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-xs)' }}>BOOKING AREA</div>
+                    <div style={{ fontWeight: 600, marginTop: '0.2rem' }}>
                       {booking.location?.name}
                     </div>
                   </div>

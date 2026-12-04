@@ -7,7 +7,7 @@ import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import PageHeading from '../components/typography/PageHeading';
 import SectionHeading from '../components/typography/SectionHeading';
-import { MapPin, Search, CheckCircle, Car, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Search, CheckCircle, Car, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export default function Locations() {
   const [locations, setLocations] = useState([]);
@@ -49,7 +49,7 @@ export default function Locations() {
         liveDot={true}
         title="Service Locations & Official VORT Test Hubs"
         highlightWord="VORT Test Hubs"
-        subtitle="We cover all designated South Australian Government test centres and provide door-to-door lesson pickups across metropolitan Adelaide."
+        subtitle="We cover designated South Australian Government test centres and offer driving lessons across metropolitan Adelaide."
       />
 
       <div className="container section">
@@ -120,7 +120,7 @@ export default function Locations() {
         {/* Section 2: Lesson Coverage Suburbs */}
         <div>
           <SectionHeading
-            eyebrow="Door-to-Door Pickup"
+            eyebrow="Adelaide Lesson Coverage"
             title="Lesson Service Areas & Suburbs"
             highlightWord="Service Areas"
             align="left"
@@ -136,9 +136,6 @@ export default function Locations() {
                     <div className="flex-between" style={{ marginBottom: '0.5rem' }}>
                       <span style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{sub.name}</span>
                       <span style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>{sub.postcode}</span>
-                    </div>
-                    <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginBottom: '1rem', flex: 1 }}>
-                      Free instructor home/school pickup
                     </div>
                     <Link to={`/book-lesson?location_id=${sub.id}`} className="button button-outline button-sm button-full" style={{ marginTop: 'auto' }}>
                       Book in {sub.name}

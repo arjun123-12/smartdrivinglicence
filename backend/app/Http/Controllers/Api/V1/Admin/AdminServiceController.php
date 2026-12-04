@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ServiceType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AdminServiceController extends Controller
@@ -46,6 +47,17 @@ class AdminServiceController extends Controller
             'message' => 'Service created successfully.',
             'data' => $service,
         ], 201);
+    }
+
+    public function destroy(int $id): JsonResponse
+    {
+        DB::transaction(function () use ($id) {
+            $service = ServiceType::lockForUpdate()->findOrFail($id);
+            abort_if($service->bookings()->exists(), 409, 'This service has bookings. Disable the service instead.');
+            $service->delete();
+        });
+
+        return response()->json(['status' => 'success']);
     }
 
     public function update(Request $request, int $id): JsonResponse

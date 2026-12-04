@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Location;
+use App\Models\Refund;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -66,6 +67,47 @@ class AdminBookingController extends Controller
             'status' => 'success',
             'data' => $booking,
         ]);
+    }
+
+    public function destroySelected(Request $request): JsonResponse
+    {
+        $ids = $request->validate([
+            'booking_ids' => 'required|array|min:1|max:15',
+            'booking_ids.*' => 'required|integer|distinct',
+        ])['booking_ids'];
+
+        $deleted = DB::transaction(function () use ($request, $ids) {
+            $bookings = Booking::whereKey($ids)->orderBy('id')->lockForUpdate()->get();
+            abort_if($bookings->count() !== count($ids), 409, 'The selected bookings changed. Refresh the list and select them again.');
+
+            foreach ($bookings as $booking) {
+                $hasPayment = $booking->payments()->exists()
+                    || Refund::where('booking_id', $booking->id)->exists()
+                    || in_array($booking->payment_status, ['paid', 'refunded', 'partially_refunded'], true);
+                $hasActiveHold = $booking->booking_status === 'pending' && $booking->expires_at?->isFuture();
+                $hasReschedule = Booking::where('rescheduled_from_id', $booking->id)->exists();
+                abort_if($hasPayment || $hasActiveHold || $hasReschedule, 409,
+                    "Booking {$booking->booking_reference} has a payment record, active checkout hold or linked reschedule.");
+            }
+
+            foreach ($bookings as $booking) {
+                AuditLog::create([
+                    'user_id' => $request->user()->id,
+                    'action' => 'admin_deleted_booking',
+                    'entity_type' => 'Booking',
+                    'entity_id' => (string) $booking->id,
+                    'old_values' => $booking->only(['booking_reference', 'booking_status', 'payment_status']),
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+                $booking->items()->delete();
+                $booking->delete();
+            }
+
+            return $bookings->count();
+        });
+
+        return response()->json(['status' => 'success', 'deleted_count' => $deleted]);
     }
 
     public function updateLocation(Request $request, int $id): JsonResponse

@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   ChevronDown,
   Sparkles,
-  MapPin,
   Clock,
   DollarSign,
   Award,
@@ -73,10 +72,6 @@ export default function LessonPackages() {
       a: 'All lesson packages are valid for 12 months from the date of purchase. You can book and space out your lessons whenever fits your work, study, and life schedule.',
     },
     {
-      q: 'What is included in the free home pickup?',
-      a: 'Your instructor will pick you up and drop you off directly from your home, high school, university campus, or workplace anywhere in metropolitan Adelaide and designated test suburbs.',
-    },
-    {
       q: 'How does the Pass Guarantee work?',
       a: 'Our higher tier packages (including the 10-Hour and 20-Hour packages) include mock VORT tests and intensive maneuver clinics. If you follow your instructor’s roadmap and happen to not pass on your first attempt, we cover your pre-test refresher lesson for free!',
     },
@@ -98,17 +93,13 @@ export default function LessonPackages() {
           </h1>
 
           <p className="pkg-hero-desc">
-            Structured driving paths from complete beginner to official VORT test readiness. Every package includes free Adelaide door-to-door pickup, dual-control modern vehicles, and accredited 1-on-1 coaching.
+            Structured driving paths from complete beginner to official VORT test readiness. Every package includes modern dual-control vehicles and accredited one-to-one coaching.
           </p>
 
           <div className="pkg-value-ribbon">
             <div className="pkg-value-item">
               <DollarSign size={17} />
               <span>Discounted $126/hr Package Rate</span>
-            </div>
-            <div className="pkg-value-item">
-              <MapPin size={17} />
-              <span>Free Door-to-Door Pickup</span>
             </div>
             <div className="pkg-value-item">
               <Compass size={17} />
@@ -345,7 +336,7 @@ export default function LessonPackages() {
                   ${totalSavings}
                 </div>
                 <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.8)', margin: '0 0 16px' }}>
-                  Plus free door-to-door pickup & logbook verification included!
+                  Logbook verification included.
                 </p>
                 <Link
                   to="/book-lesson"
@@ -390,13 +381,6 @@ export default function LessonPackages() {
                   <td>~$80/hr</td>
                   <td>~$76/hr</td>
                   <td>~$74/hr</td>
-                </tr>
-                <tr>
-                  <td><strong>Free Door-to-Door Pickup</strong></td>
-                  <td><CheckCircle size={17} color="#1B6C31" /></td>
-                  <td><CheckCircle size={17} color="#1B6C31" /></td>
-                  <td><CheckCircle size={17} color="#1B6C31" /></td>
-                  <td><CheckCircle size={17} color="#1B6C31" /></td>
                 </tr>
                 <tr>
                   <td><strong>SA Logbook Hours Sign-Off</strong></td>

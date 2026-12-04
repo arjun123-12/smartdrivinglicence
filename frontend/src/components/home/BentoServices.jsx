@@ -116,9 +116,6 @@ export default function BentoServices({ services = [] }) {
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
-                      <CheckCircle2 size={15} color="#1B6C31" /> Free home, school, or work pickup
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>
                       <CheckCircle2 size={15} color="#1B6C31" /> Dual-control automatic transmission
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#334155' }}>

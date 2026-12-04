@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import instructorService from '../services/instructorService';
 import bookingService from '../services/bookingService';
@@ -16,8 +16,7 @@ export default function Instructors() {
   const [filterExaminerOnly, setFilterExaminerOnly] = useState(false);
   const [filterLocationId, setFilterLocationId] = useState('');
   const [loading, setLoading] = useState(true);
-  const [serviceAreas, setServiceAreas] = useState(null);
-  const areasDialog = useRef(null);
+  const [expandedAreasId, setExpandedAreasId] = useState(null);
 
   useEffect(() => {
     async function load() {
@@ -127,7 +126,7 @@ export default function Instructors() {
               const areas = [...new Set(safeArray(inst.locations).map((location) => location?.name).filter(Boolean))];
               return (
               <ScrollReveal key={inst.id} direction="up" distance={30} delay={idx * 0.08} style={{ height: '100%', minWidth: 0 }}>
-                <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
+                <TiltCard maxTilt={8} scale={1.02} stableActionTarget="a, button" style={{ height: '100%' }}>
                   <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', height: '100%', margin: 0 }}>
                     <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
                       <img
@@ -192,24 +191,29 @@ export default function Instructors() {
                         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {areas[0] || '—'}
                         </span>
-                        {areas.length > 0 && (
-                          <button type="button" className="badge badge-success" aria-haspopup="dialog"
-                            aria-label={`View all service areas for ${inst.name}`}
+                        {areas.length > 1 && (
+                          <button type="button" className="badge badge-success"
+                            aria-label={`${expandedAreasId === inst.id ? 'Hide' : 'Show'} service areas for ${inst.name}`}
+                            aria-expanded={expandedAreasId === inst.id}
+                            aria-controls={`instructor-areas-${inst.id}`}
                             style={{ marginLeft: 'auto', flexShrink: 0, cursor: 'pointer' }}
-                            onClick={() => {
-                              setServiceAreas({ name: inst.name, areas });
-                              areasDialog.current.showModal();
-                            }}>
-                            {areas.length > 1 ? `+${areas.length - 1}` : 'View'}
+                            onClick={() => setExpandedAreasId((id) => id === inst.id ? null : inst.id)}>
+                            {expandedAreasId === inst.id ? 'Hide' : `+${areas.length - 1}`}
                           </button>
                         )}
                       </div>
+                      {areas.length > 1 && (
+                        <ul id={`instructor-areas-${inst.id}`} hidden={expandedAreasId !== inst.id}
+                          style={{ maxHeight: '8rem', overflowY: 'auto', paddingLeft: '1.2rem', margin: '0.35rem 0 0.5rem' }}>
+                          {expandedAreasId === inst.id && areas.map((area) => <li key={area}>{area}</li>)}
+                        </ul>
+                      )}
                       <div><strong>Hourly Rate:</strong> ${inst.base_hourly_rate || '85'} AUD {inst.vort_test_rate > 0 && `| VORT: $${inst.vort_test_rate} AUD`}</div>
                     </div>
 
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
                       <Link
-                        to={`/book-lesson?instructor_id=${inst.id}`}
+                        to={inst.is_examiner ? '/book-lesson' : `/book-lesson?instructor_id=${inst.id}`}
                         className="button button-primary button-sm"
                         style={{ flex: 1, textAlign: 'center' }}
                       >
@@ -233,16 +237,6 @@ export default function Instructors() {
           </div>
         )}
       </div>
-      <dialog ref={areasDialog} className="card" aria-labelledby="service-areas-title"
-        style={{ margin: 'auto', width: 'min(90vw, 440px)', maxHeight: '75vh', overflowY: 'auto', padding: '1.5rem' }}>
-        <h3 id="service-areas-title">Service areas for {serviceAreas?.name}</h3>
-        <ul style={{ paddingLeft: '1.25rem', margin: '1rem 0' }}>
-          {serviceAreas?.areas.map((area) => <li key={area}>{area}</li>)}
-        </ul>
-        <form method="dialog">
-          <button className="button button-sm button-outline">Close</button>
-        </form>
-      </dialog>
     </div>
   );
 }

@@ -6,7 +6,6 @@ import ScrollReveal from '../components/effects/ScrollReveal';
 import MagneticButton from '../components/effects/MagneticButton';
 import {
   Car,
-  MapPin,
   CheckCircle,
   Calendar,
   Clock,
@@ -64,10 +63,6 @@ export default function BookLesson() {
       a: 'When you complete your $99 first lesson, you can test out our instructor with zero pressure. If you decide to continue your journey by purchasing any lesson package of 6 or more hours, your entire $99 is subtracted from the package price—making your first lesson completely free!',
     },
     {
-      q: 'Can you pick me up from my school, university, or workplace?',
-      a: 'Yes! Free door-to-door pickup and drop-off are included anywhere across metropolitan Adelaide and outer test suburbs. Just enter your pickup address when confirming your booking.',
-    },
-    {
       q: 'What if I have never driven a car before?',
       a: 'That is completely fine! Our government-accredited driving instructors are exceptionally patient, kind, and experienced with first-time drivers. All vehicles feature dual-control pedals so your instructor can assist at any time.',
     },
@@ -101,10 +96,6 @@ export default function BookLesson() {
           </p>
 
           <div className="fl-value-ribbon">
-            <div className="fl-value-item">
-              <MapPin size={17} />
-              <span>Free Door-to-Door Pickup</span>
-            </div>
             <div className="fl-value-item">
               <Award size={17} />
               <span>Full Skills Assessment</span>

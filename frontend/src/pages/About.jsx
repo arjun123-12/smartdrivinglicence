@@ -182,7 +182,7 @@ export default function About() {
                 Covering Greater Adelaide &amp; Official DIT Hubs
               </h2>
               <p style={{ color: 'var(--color-text)', lineHeight: 1.7, marginBottom: '1rem' }}>
-                We provide pickup and drop-off driving lessons across Central, North, South, East, and Western Adelaide suburbs.
+                We provide driving lessons across Central, North, South, East and Western Adelaide suburbs.
               </p>
               <p style={{ color: 'var(--color-text-muted)', lineHeight: 1.7, marginBottom: '1.5rem' }}>
                 We prepare learners for all official Service SA &amp; Department for Infrastructure and Transport (DIT) testing hubs, including:

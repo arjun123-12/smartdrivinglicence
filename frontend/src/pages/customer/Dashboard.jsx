@@ -149,7 +149,7 @@ export default function CustomerDashboard() {
                       <strong>Time:</strong> {new Date(b.start_time).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })} @ {new Date(b.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </div>
                     <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                      <strong>Pickup Address:</strong> {b.pickup_address}
+                      <strong>Booking area:</strong> {b.location?.name || 'To be confirmed'}
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>

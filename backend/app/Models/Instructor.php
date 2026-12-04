@@ -31,6 +31,7 @@ class Instructor extends Model
         'car_dual_controls',
         'doc_wwcc_path',
         'doc_licence_path',
+        'doc_licence_back_path',
         'doc_permit_path',
         'base_hourly_rate',
         'vort_test_rate',
@@ -46,6 +47,7 @@ class Instructor extends Model
         'google_calendar_refresh_token',
         'doc_wwcc_path',
         'doc_licence_path',
+        'doc_licence_back_path',
         'doc_permit_path',
         'car_rego',
     ];

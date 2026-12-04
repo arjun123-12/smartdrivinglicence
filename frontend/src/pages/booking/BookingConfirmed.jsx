@@ -335,10 +335,10 @@ export default function BookingConfirmed() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <MapPin size={16} /> Pickup Address:
+                    <MapPin size={16} /> Booking area
                   </span>
                   <span style={{ fontWeight: 600, textAlign: 'right', maxWidth: '250px' }}>
-                    {booking.pickup_address || 'To be confirmed'}
+                    {booking.location_name || booking.location?.name || 'To be confirmed'}
                   </span>
                 </div>
 

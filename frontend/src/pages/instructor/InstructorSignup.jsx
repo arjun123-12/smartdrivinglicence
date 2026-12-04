@@ -29,7 +29,8 @@ const COMMON_LANGUAGES = [
   'Urdu',
 ];
 
-export default function InstructorSignup() {
+export default function InstructorSignup({ examiner = false }) {
+  const role = examiner ? 'VORT Examiner' : 'Driving Instructor';
   const navigate = useNavigate();
 
   const [step, setStep] = useState(1);
@@ -70,7 +71,9 @@ export default function InstructorSignup() {
     // Documents
     doc_wwcc: null,
     doc_licence: null,
+    doc_licence_back: null,
     doc_permit: null,
+    examiner_accreditation_no: '',
 
     // Vehicle
     car_make: '',
@@ -94,8 +97,11 @@ export default function InstructorSignup() {
 
   const handleFileChange = (e, field) => {
     const file = e.target.files?.[0] || null;
-    if (file && file.size > 10 * 1024 * 1024) {
-      setErrorMessage(`Selected file for ${field} exceeds the maximum 10MB limit.`);
+    const maxSize = 50;
+    if (file && file.size > maxSize * 1024 * 1024) {
+      e.target.value = '';
+      setFormData((prev) => ({ ...prev, [field]: null }));
+      setErrorMessage(`Selected file exceeds the maximum ${maxSize}MB limit.`);
       return;
     }
     setFormData((prev) => ({ ...prev, [field]: file }));
@@ -123,8 +129,10 @@ export default function InstructorSignup() {
     }
     if (currentStep === 2) {
       if (!formData.doc_wwcc) return 'Please upload your Working With Children Check (WWCC).';
-      if (!formData.doc_licence) return 'Please upload your Driving Licence.';
-      if (!formData.doc_permit) return 'Please upload your Driving Instructor Permit.';
+      if (!formData.doc_licence) return 'Please upload the front of your driving licence.';
+      if (!formData.doc_licence_back) return 'Please upload the back of your driving licence.';
+      if (!formData.doc_permit) return examiner ? 'Please upload your VORT examiner accreditation.' : 'Please upload your Driving Instructor Permit.';
+      if (examiner && !formData.examiner_accreditation_no.trim()) return 'Please enter your examiner accreditation number.';
     }
     if (currentStep === 3) {
       if (!formData.car_make.trim()) return 'Please enter your vehicle make (e.g. Toyota).';
@@ -133,6 +141,7 @@ export default function InstructorSignup() {
       if (!formData.car_rego.trim()) return 'Please enter your vehicle registration number.';
     }
     if (currentStep === 4) {
+      if (!formData.profile_photo) return 'Please upload your profile photo.';
       if (formData.experience_years < 0) return 'Experience years cannot be negative.';
       if (formData.location_ids.length === 0) return 'Select at least one service area.';
       if (!formData.bio.trim() || formData.bio.trim().length < 20) return 'Please provide an instructor bio of at least 20 characters.';
@@ -171,9 +180,12 @@ export default function InstructorSignup() {
     payload.append('phone', formData.phone.trim());
     payload.append('password', formData.password);
     payload.append('password_confirmation', formData.password_confirmation);
+    payload.append('application_role', examiner ? 'examiner' : 'instructor');
+    if (examiner) payload.append('examiner_accreditation_no', formData.examiner_accreditation_no.trim());
 
     payload.append('doc_wwcc', formData.doc_wwcc);
     payload.append('doc_licence', formData.doc_licence);
+    payload.append('doc_licence_back', formData.doc_licence_back);
     payload.append('doc_permit', formData.doc_permit);
 
     payload.append('car_make', formData.car_make.trim());
@@ -186,9 +198,7 @@ export default function InstructorSignup() {
     payload.append('languages', JSON.stringify(formData.languages));
     formData.location_ids.forEach((id) => payload.append('location_ids[]', id));
     payload.append('bio', formData.bio.trim());
-    if (formData.profile_photo) {
-      payload.append('profile_photo', formData.profile_photo);
-    }
+    payload.append('profile_photo', formData.profile_photo);
 
     try {
       const response = await instructorService.signup(payload);
@@ -222,7 +232,7 @@ export default function InstructorSignup() {
             <Award size={28} />
           </div>
           <h1 style={{ fontSize: '2rem', fontWeight: 800, marginBottom: '0.5rem', color: '#1e293b' }}>
-            Join A1 Smart Driving as an Instructor
+            Join A1 Smart Driving as a {role}
           </h1>
           <p style={{ color: '#64748b', fontSize: '1rem', maxWidth: '580px', margin: '0 auto' }}>
             Teach learner drivers across Adelaide with flexible scheduling, guaranteed weekly bookings, and competitive payouts.
@@ -273,7 +283,7 @@ export default function InstructorSignup() {
               <div>
                 <h3 style={{ fontSize: '1.25rem', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <UserCheck size={20} color="var(--color-primary, #1B6C31)" />
-                  Instructor Account Information
+                  {role} Account Information
                 </h3>
                 <p style={{ color: '#64748b', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
                   Enter your contact details. An SMS verification code will be sent to your mobile.
@@ -369,7 +379,7 @@ export default function InstructorSignup() {
                   Required Identity & Accreditation Documents
                 </h3>
                 <p style={{ color: '#64748b', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
-                  All 3 documents are strictly mandated by South Australian Transport & Child Safety regulations. Documents are stored in secure private storage. Accepted formats: PDF, JPG, PNG (Max 10MB each).
+                  Upload your WWCC, both sides of your driving licence and your accreditation document. Accepted formats are PDF, JPG and PNG. Maximum 50 MB per file.
                 </p>
 
                 {/* Document 1: WWCC */}
@@ -406,7 +416,7 @@ export default function InstructorSignup() {
                     <div>
                       <strong style={{ fontSize: '0.95rem', color: '#0f172a' }}>2. Full Australian Driving Licence *</strong>
                       <div style={{ fontSize: '12px', color: '#64748b' }}>
-                        Front and back, or clear front scan of your unrestricted driver licence.
+                        Upload each side of your unrestricted driver licence as a separate file.
                       </div>
                     </div>
                     {formData.doc_licence && (
@@ -417,6 +427,7 @@ export default function InstructorSignup() {
                   </div>
                   <input
                     type="file"
+                    aria-label="Driving licence front"
                     accept=".pdf,.jpg,.jpeg,.png"
                     onChange={(e) => handleFileChange(e, 'doc_licence')}
                     style={{ marginTop: '0.5rem' }}
@@ -426,15 +437,21 @@ export default function InstructorSignup() {
                       File: {formData.doc_licence.name} ({(formData.doc_licence.size / 1024 / 1024).toFixed(2)} MB)
                     </div>
                   )}
+                  <label className="form-group" style={{ display: 'block', marginTop: '0.75rem' }}>
+                    <span className="form-label">Driving Licence Back *</span>
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png"
+                      onChange={(e) => handleFileChange(e, 'doc_licence_back')} />
+                    {formData.doc_licence_back && <small>{formData.doc_licence_back.name}</small>}
+                  </label>
                 </div>
 
                 {/* Document 3: Driving Instructor Permit */}
                 <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '1rem', marginBottom: '1rem', background: '#fafafa' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
                     <div>
-                      <strong style={{ fontSize: '0.95rem', color: '#0f172a' }}>3. Driving Instructor Permit (MDI / Certificate IV) *</strong>
+                      <strong style={{ fontSize: '0.95rem', color: '#0f172a' }}>3. {examiner ? 'VORT Examiner Accreditation' : 'Driving Instructor Permit (MDI / Certificate IV)'} *</strong>
                       <div style={{ fontSize: '12px', color: '#64748b' }}>
-                        Accredited Motor Driving Instructor Authority or VORT Examiner licence card.
+                        {examiner ? 'Upload your VORT examiner authorisation or licence card.' : 'Upload your Motor Driving Instructor authority.'}
                       </div>
                     </div>
                     {formData.doc_permit && (
@@ -453,6 +470,13 @@ export default function InstructorSignup() {
                     <div style={{ fontSize: '12px', color: '#059669', marginTop: '4px' }}>
                       File: {formData.doc_permit.name} ({(formData.doc_permit.size / 1024 / 1024).toFixed(2)} MB)
                     </div>
+                  )}
+                  {examiner && (
+                    <label className="form-group" style={{ marginTop: '0.75rem' }}>
+                      <span className="form-label">Examiner Accreditation Number *</span>
+                      <input className="form-control" name="examiner_accreditation_no"
+                        value={formData.examiner_accreditation_no} maxLength={100} required onChange={handleTextChange} />
+                    </label>
                   )}
                 </div>
 
@@ -564,7 +588,7 @@ export default function InstructorSignup() {
               <div>
                 <h3 style={{ fontSize: '1.25rem', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <Award size={20} color="var(--color-primary, #1B6C31)" />
-                  Instructor Experience & Bio
+                  {role} Experience & Bio
                 </h3>
                 <p style={{ color: '#64748b', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
                   Present yourself to future students. This profile will be published once reviewed and approved by admin.
@@ -586,14 +610,15 @@ export default function InstructorSignup() {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Profile Photo (Optional)</label>
+                    <label className="form-label" htmlFor="applicant-profile-photo">Profile Photo *</label>
                     <input
                       type="file"
+                      id="applicant-profile-photo"
                       accept=".jpg,.jpeg,.png,.webp"
                       onChange={(e) => handleFileChange(e, 'profile_photo')}
                     />
                     <small style={{ color: '#64748b', fontSize: '11px' }}>
-                      Professional headshot or selfie (Max 5MB)
+                      Professional headshot or selfie (max 50 MB)
                     </small>
                   </div>
                 </div>
@@ -667,7 +692,7 @@ export default function InstructorSignup() {
                 </fieldset>
 
                 <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                  <label className="form-label">Instructor Bio / Description *</label>
+                  <label className="form-label">Professional Bio *</label>
                   <textarea
                     name="bio"
                     className="form-control"
@@ -695,7 +720,7 @@ export default function InstructorSignup() {
 
         {/* Existing Member Footer */}
         <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: '#64748b' }}>
-          Already an instructor?{' '}
+          Already registered?{' '}
           <Link to="/instructor/login" style={{ color: 'var(--color-primary, #1B6C31)', fontWeight: 700 }}>
             Sign in with SMS OTP
           </Link>

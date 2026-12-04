@@ -200,7 +200,7 @@ export default function CustomerProfile() {
           <hr style={{ borderColor: 'var(--color-border)', margin: '1.5rem 0' }} />
 
           <h4 style={{ fontSize: '1.05rem', marginBottom: '1rem', color: 'var(--color-primary)' }}>
-            Default Pickup Address & Emergency Contact
+            Residential Address & Emergency Contact
           </h4>
 
           <div className="form-group">
@@ -210,7 +210,7 @@ export default function CustomerProfile() {
               className="form-control"
               value={profileForm.address}
               onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
-              placeholder="Street address for home lesson pickups"
+              placeholder="Street address"
             />
           </div>
 

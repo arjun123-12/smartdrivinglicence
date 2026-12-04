@@ -117,7 +117,6 @@ export default function Home() {
     const params = new URLSearchParams();
     if (searchLocation) params.set('location_id', searchLocation);
     if (searchService) params.set('service_id', searchService);
-    if (pinnedAddress) params.set('pickup_address', pinnedAddress);
     navigate(`${targetRoute}?${params.toString()}`);
   };
 

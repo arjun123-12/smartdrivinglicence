@@ -39,7 +39,7 @@ class PaymentController extends Controller
             'package_id' => 'nullable|exists:lesson_packages,id',
             'start_time' => 'required|date|after:now',
             'end_time' => 'required|date|after:start_time',
-            'pickup_address' => 'required|string|max:255',
+            'pickup_address' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:1000',
             // Customer details
             'customer_name' => 'required|string|max:255',
@@ -244,6 +244,7 @@ class PaymentController extends Controller
             'instructor_name' => $instructorName,
             'instructor' => $instructorData,
             'pickup_address' => $booking->pickup_address,
+            'location_name' => $booking->location?->name,
             'amount' => $amountFormatted ?? $priceSnapshotFormatted,
             'paid_amount' => $amountFormatted,
             'price_snapshot' => $priceSnapshotFormatted,

@@ -190,6 +190,8 @@ class AdminInstructorController extends Controller
                 'verification_status' => $instructor->verification_status,
                 'is_active' => $instructor->is_active,
                 'admin_feedback' => $instructor->admin_feedback,
+                'is_examiner' => $instructor->is_examiner,
+                'examiner_accreditation_no' => $instructor->examiner_accreditation_no,
                 'profile_image' => $instructor->profile_image,
                 'bio' => $instructor->bio,
                 'experience_years' => $instructor->experience_years,
@@ -210,6 +212,10 @@ class AdminInstructorController extends Controller
                         'has_document' => !empty($instructor->doc_licence_path),
                         'preview_url' => !empty($instructor->doc_licence_path) ? "/api/v1/instructors/{$instructor->id}/documents/licence" : null,
                     ],
+                    'licence_back' => [
+                        'has_document' => !empty($instructor->doc_licence_back_path),
+                        'preview_url' => !empty($instructor->doc_licence_back_path) ? "/api/v1/instructors/{$instructor->id}/documents/licence-back" : null,
+                    ],
                     'permit' => [
                         'has_document' => !empty($instructor->doc_permit_path),
                         'preview_url' => !empty($instructor->doc_permit_path) ? "/api/v1/instructors/{$instructor->id}/documents/permit" : null,
@@ -227,6 +233,10 @@ class AdminInstructorController extends Controller
     public function approveApplication(Request $request, int $id): JsonResponse
     {
         $instructor = Instructor::findOrFail($id);
+        if ($instructor->is_examiner && $instructor->user_id) {
+            abort_unless($instructor->phone_verified_at && $instructor->examiner_accreditation_no && $instructor->doc_permit_path,
+                422, 'Verify the applicant’s phone and examiner accreditation before approval.');
+        }
         $instructor->verification_status = 'approved';
         $instructor->is_active = true;
         $instructor->admin_feedback = null;

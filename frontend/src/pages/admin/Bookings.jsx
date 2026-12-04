@@ -2,7 +2,13 @@ import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
 import api from '../../services/api';
 import { Link } from 'react-router-dom';
-import { Search, CheckCircle, RefreshCw } from 'lucide-react';
+import { Search, CheckCircle, RefreshCw, Trash2 } from 'lucide-react';
+
+function canDeleteBooking(booking) {
+  return !booking.latest_payment
+    && !['paid', 'refunded', 'partially_refunded'].includes(booking.payment_status)
+    && !(booking.booking_status === 'pending' && Date.parse(booking.expires_at) > Date.now());
+}
 
 export default function AdminBookings({ type = '' }) {
   const [bookings, setBookings] = useState([]);
@@ -20,6 +26,9 @@ export default function AdminBookings({ type = '' }) {
   const [editLocationId, setEditLocationId] = useState('');
   const [savingLocation, setSavingLocation] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   // Status update modal
   const [editingBooking, setEditingBooking] = useState(null);
@@ -62,6 +71,7 @@ export default function AdminBookings({ type = '' }) {
         return;
       }
       setBookings(data.data.data);
+      setSelectedIds([]);
       setLastPage(data.data.last_page);
     }).catch((err) => {
       if (!controller.signal.aborted) setError(err.response?.data?.message || 'Bookings could not load.');
@@ -72,6 +82,29 @@ export default function AdminBookings({ type = '' }) {
   }, [type, statusFilter, submittedSearch, locationFilter, page, refresh]);
 
   const loadBookings = () => setRefresh((value) => value + 1);
+  const deletableIds = bookings.filter(canDeleteBooking).map((booking) => booking.id);
+  const allSelected = deletableIds.length > 0 && deletableIds.every((id) => selectedIds.includes(id));
+
+  const deleteBookings = async (ids) => {
+    const count = ids.length;
+    if (!count || deleting || !window.confirm(`Permanently delete ${count === 1 ? 'this booking' : `these ${count} bookings`}?`)) return;
+
+    setDeleting(true);
+    setDeleteError('');
+    setAlertMsg('');
+    try {
+      const { data } = await api.post('/admin/bookings/bulk-delete', { booking_ids: ids }, { skipDemoAuth: true });
+      if (data?.status !== 'success' || data.deleted_count !== count) throw new Error('Unexpected booking deletion response.');
+      setBookings((current) => current.filter((booking) => !ids.includes(booking.id)));
+      setSelectedIds([]);
+      setAlertMsg(count === 1 ? 'Booking deleted.' : `${count} bookings deleted.`);
+      loadBookings();
+    } catch (err) {
+      setDeleteError(err.response?.data?.message || 'Bookings could not be deleted.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -98,7 +131,6 @@ export default function AdminBookings({ type = '' }) {
     try {
       const { data } = await api.put(`/admin/bookings/${locationBooking.id}/location`, {
         ...locationFields,
-        pickup_address: form.get('pickup_address').trim(),
       }, { skipDemoAuth: true });
       if (data?.status !== 'success') throw new Error('Unexpected response from the booking API.');
       setAlertMsg(`Location saved for ${locationBooking.booking_reference}.`);
@@ -168,7 +200,7 @@ export default function AdminBookings({ type = '' }) {
             Manage appointments, locations and booking status.
           </p>
         </div>
-        <button onClick={loadBookings} className="button button-sm button-outline">
+        <button onClick={loadBookings} disabled={deleting} className="button button-sm button-outline">
           <RefreshCw size={14} /> Refresh Records
         </button>
       </div>
@@ -191,6 +223,7 @@ export default function AdminBookings({ type = '' }) {
           <span>{alertMsg}</span>
         </div>
       )}
+      {deleteError && <p role="alert" className="alert alert-error">{deleteError}</p>}
 
       {/* Filter and Search Bar */}
       <div className="card" style={{ padding: '1rem', marginBottom: '1.5rem', backgroundColor: 'var(--color-surface-subtle)' }}>
@@ -236,17 +269,29 @@ export default function AdminBookings({ type = '' }) {
       </div>
 
       {/* Table */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
+        <button type="button" className="button button-danger button-sm"
+          disabled={loading || deleting || Boolean(error) || selectedIds.length === 0}
+          onClick={() => deleteBookings(selectedIds)}>
+          <Trash2 size={14} /> Delete selected{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
+        </button>
+      </div>
       <div className="card" style={{ overflow: 'hidden' }}>
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
+                <th>
+                  <input type="checkbox" aria-label="Select all deletable bookings on this page"
+                    checked={allSelected} disabled={loading || deleting || Boolean(error) || !deletableIds.length}
+                    onChange={() => setSelectedIds(allSelected ? [] : deletableIds)} />
+                </th>
                 <th>Reference</th>
                 <th>Learner</th>
                 <th>Service Type</th>
                 <th>{type === 'vort' ? 'Examiner' : type === 'lesson' ? 'Instructor' : 'Instructor / Examiner'}</th>
                 <th>Date & Time</th>
-                <th>Pickup Location</th>
+                <th>Booking Area</th>
                 <th>Price & Status</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
@@ -254,21 +299,29 @@ export default function AdminBookings({ type = '' }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan="9" style={{ textAlign: 'center', padding: '2rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : error ? (
-                <tr><td colSpan="8" role="alert">{error}</td></tr>
+                <tr><td colSpan="9" role="alert">{error}</td></tr>
               ) : bookings.length === 0 ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
+                  <td colSpan="9" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
                     No bookings found matching current filters.
                   </td>
                 </tr>
               ) : (
                 bookings.map((b) => (
                   <tr key={b.id}>
+                    <td>
+                      <input type="checkbox" aria-label={`Select booking ${b.booking_reference}`}
+                        checked={selectedIds.includes(b.id)} disabled={deleting || !canDeleteBooking(b)}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setSelectedIds((current) => checked ? [...current, b.id] : current.filter((id) => id !== b.id));
+                        }} />
+                    </td>
                     <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
                       {b.booking_reference}
                     </td>
@@ -290,7 +343,6 @@ export default function AdminBookings({ type = '' }) {
                     <td style={{ fontSize: 'var(--font-size-xs)', maxWidth: '200px' }}>
                       <strong>{b.location?.test_centre_name || b.location?.name || '—'}</strong>
                       {b.location?.postcode && <div>{b.location.postcode} {b.location.state}</div>}
-                      {b.pickup_address && <div>{b.pickup_address}</div>}
                     </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>${b.price_snapshot} AUD</div>
@@ -300,6 +352,12 @@ export default function AdminBookings({ type = '' }) {
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                        <button type="button" className="button button-danger button-sm"
+                          aria-label={`Delete booking ${b.booking_reference}`}
+                          title={canDeleteBooking(b) ? 'Delete booking' : 'Booking has payment history or an active checkout'}
+                          disabled={deleting || !canDeleteBooking(b)} onClick={() => deleteBookings([b.id])}>
+                          <Trash2 size={14} />
+                        </button>
                         <button type="button" className="button button-sm button-outline" onClick={() => {
                           setEditLocationId(String(b.location_id ?? ''));
                           setLocationBooking(b);
@@ -339,10 +397,10 @@ export default function AdminBookings({ type = '' }) {
       </div>
       {!error && lastPage > 1 && (
         <nav aria-label="Booking pages" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '1rem' }}>
-          <button type="button" className="button button-sm button-outline" disabled={loading || page <= 1}
+          <button type="button" className="button button-sm button-outline" disabled={loading || deleting || page <= 1}
             onClick={() => setPage(page - 1)}>Previous</button>
           <span>Page {page} of {lastPage}</span>
-          <button type="button" className="button button-sm button-outline" disabled={loading || page >= lastPage}
+          <button type="button" className="button button-sm button-outline" disabled={loading || deleting || page >= lastPage}
             onClick={() => setPage(page + 1)}>Next</button>
         </nav>
       )}
@@ -386,10 +444,6 @@ export default function AdminBookings({ type = '' }) {
                   </label>
                 </>
               )}
-              <label className="form-group">
-                <span className="form-label">Pickup address</span>
-                <input name="pickup_address" className="form-control" defaultValue={locationBooking.pickup_address || ''} maxLength={500} />
-              </label>
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
                 <button type="button" disabled={savingLocation} onClick={() => setLocationBooking(null)} className="button button-outline">Cancel</button>
                 <button type="submit" disabled={savingLocation} className="button button-primary">

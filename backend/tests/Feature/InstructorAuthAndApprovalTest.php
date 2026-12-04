@@ -47,7 +47,9 @@ class InstructorAuthAndApprovalTest extends TestCase
                 'car_rego',
                 'doc_wwcc',
                 'doc_licence',
+                'doc_licence_back',
                 'doc_permit',
+                'profile_photo',
             ]);
     }
 
@@ -79,7 +81,9 @@ class InstructorAuthAndApprovalTest extends TestCase
             'car_rego' => 'S123TST',
             'doc_wwcc' => $wwcc,
             'doc_licence' => $licence,
+            'doc_licence_back' => UploadedFile::fake()->create('licence-back.pdf', 500, 'application/pdf'),
             'doc_permit' => $permit,
+            'profile_photo' => UploadedFile::fake()->create('profile.png', 100, 'image/png'),
         ]);
 
         $response->assertStatus(201)
