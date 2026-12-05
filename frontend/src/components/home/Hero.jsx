@@ -35,10 +35,6 @@ export default function Hero({
     'false',
   ].includes(heroConfig?.hero_search_enabled);
 
-  const title =
-    heroConfig?.hero_search_title ||
-    'Find Your Driving Service';
-
   const selectedLocationObj = (Array.isArray(locations) ? locations : []).find(
     (loc) => loc.id?.toString() === searchLocation?.toString()
   );
@@ -267,12 +263,6 @@ export default function Hero({
             {/* Booking Navigation Tabs */}
 
             <div className="sdh-booking-tabs">
-
-              <div className="sdh-tab sdh-tab-active">
-                <CarFront size={22} />
-
-                <span>{title}</span>
-              </div>
 
               <Link
                 to={`/book-lesson${tabQueryStr}`}

@@ -134,7 +134,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   // Wizard Steps: 1 (Time), 2 (Package), 3 (Test day), 4 (Details), 5 (Pay), 6 (Confirmed)
   const [step, setStep] = useState(1);
   const mapFirstBooking = forcedIsTest !== null;
-  const scheduleStep = 2;
+  const providerStep = 2;
+  const scheduleStep = 3;
   const packageStep = mapFirstBooking ? scheduleStep + 1 : 2;
   const detailsStep = mapFirstBooking ? packageStep + 1 : 4;
   const payStep = detailsStep + 1;
@@ -602,7 +603,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const displayedInstructor = mapFirstBooking && !preferredInstructorId ? null : showDemoProvider ? demoBookingProvider : realInstructor;
   const providerLanguages = safeArray(displayedInstructor?.languages);
   const providerCar = displayedInstructor?.car_model || selectedSlot?.car_model;
-  const scheduleHeadingRef = useRef(null);
   const completedBookings = isTestService ? displayedInstructor?.completed_tests_count : displayedInstructor?.completed_lessons_count;
   const providerTransmission = displayedInstructor?.car_transmission || selectedSlot?.car_transmission;
 
@@ -690,11 +690,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       return;
     }
 
-    if (mapFirstBooking && step === 2) {
+    if (mapFirstBooking && step === providerStep) {
       if (!preferredInstructorId || !locationProviders.some((instructor) => instructor.id === preferredInstructorId)) {
         setErrorMessage(isTestService ? 'Please choose an examiner to continue.' : 'Please choose an instructor to continue.');
         return;
       }
+      goToStep(scheduleStep);
+      return;
     }
 
     if (mapFirstBooking && step === scheduleStep) {
@@ -781,8 +783,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   const stepLabels = mapFirstBooking
     ? forcedIsTest
-      ? ['Location', 'Examiner & Time', 'Test Option', 'Details', 'Pay']
-      : ['Location', 'Instructor & Time', 'Package', 'Details', 'Pay']
+      ? ['Location', 'Examiner', 'Date & Time', 'Test Option', 'Details', 'Pay']
+      : ['Location', 'Instructor', 'Date & Time', 'Package', 'Details', 'Pay']
     : ['Time', 'Package', 'Notes', 'Details', 'Pay'];
   const stepsMeta = stepLabels.map((label, index) => ({ num: index + 1, label }));
 
@@ -850,11 +852,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         </details>
       )}
       {inline && (
-          <button type="button" className="button button-primary bw-profile-availability" onClick={() => {
-            scheduleHeadingRef.current?.focus({ preventScroll: true });
-            scheduleHeadingRef.current?.scrollIntoView({ block: 'start' });
-          }}>
-            <Calendar size={16} aria-hidden="true" /> View Availability
+          <button type="button" className="button button-primary bw-profile-availability" onClick={handleContinue}>
+            Continue to Date &amp; Time <ArrowRight size={16} aria-hidden="true" />
           </button>
         )}
         {showDemoProvider && <small>Sample details for local preview.</small>}
@@ -1407,7 +1406,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
             </div>
           )}
 
-          {mapFirstBooking && step === scheduleStep && (
+          {mapFirstBooking && step === providerStep && (
             <div>
               <h2 className="bw-main-title">{isTestService ? 'Choose your VORT examiner' : 'Choose your driving instructor'}</h2>
               {loadingSlots ? (
@@ -1438,12 +1437,25 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 </div>
               )}
               {preferredInstructorId && displayedInstructor && renderProviderProfile(true)}
-              <section className="bw-schedule-panel" aria-labelledby="bw-schedule-title">
-                <h3 id="bw-schedule-title" ref={scheduleHeadingRef} tabIndex={-1}>Choose Date and Timing</h3>
-                {renderSchedule()}
-              </section>
               <button type="button" className="bw-back-link" onClick={() => goToStep(1)}>
                 <ArrowLeft size={15} /> Back to Location
+              </button>
+              {!preferredInstructorId && (
+                <div className="bw-mobile-continue">
+                  <button type="button" onClick={handleContinue} className="bw-continue-btn">
+                    Continue <ArrowRight size={17} />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {mapFirstBooking && step === scheduleStep && (
+            <div>
+              <h2 className="bw-main-title">Choose Date and Timing</h2>
+              <div className="bw-schedule-panel">{renderSchedule()}</div>
+              <button type="button" className="bw-back-link" onClick={() => goToStep(providerStep)}>
+                <ArrowLeft size={15} /> Back to {providerLabel}
               </button>
               <div className="bw-mobile-continue">
                 <button type="button" onClick={handleContinue} className="bw-continue-btn">
