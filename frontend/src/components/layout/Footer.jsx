@@ -111,6 +111,13 @@ export default function Footer() {
                 >
                   Instructor Lesson Terms and Conditions
                 </a>
+                <a
+                  href="https://www.erryimprints.com.au/storage/web-projects/3/Zko7gbtoUqA8TGthL8ogNPDibi2D2uwbUHmEZ8nN.docx"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  A1 Smart Driving Website Handoff
+                </a>
                 <span className="footer-imprint">Erry Imprints</span>
               </div>
             </div>
