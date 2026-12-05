@@ -13,9 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
   ChevronDown,
-  Award,
   FileText,
-  DollarSign,
   Compass,
 } from 'lucide-react';
 import '../styles/first-lesson.css';
@@ -59,10 +57,6 @@ export default function BookLesson() {
 
   const faqs = [
     {
-      q: 'How does the $99 package credit work?',
-      a: 'When you complete your $99 first lesson, you can test out our instructor with zero pressure. If you decide to continue your journey by purchasing any lesson package of 6 or more hours, your entire $99 is subtracted from the package price—making your first lesson completely free!',
-    },
-    {
       q: 'What if I have never driven a car before?',
       a: 'That is completely fine! Our government-accredited driving instructors are exceptionally patient, kind, and experienced with first-time drivers. All vehicles feature dual-control pedals so your instructor can assist at any time.',
     },
@@ -82,47 +76,24 @@ export default function BookLesson() {
       <section className="fl-hero premium-page-hero">
         <div className="fl-hero-bg" aria-hidden="true" />
         <div className="fl-hero-container">
-          <div className="fl-pill-badge">
-            <span className="fl-pill-dot" />
-            Special Introductory Offer — Save Over 25%
-          </div>
-
-          <h1 className="fl-hero-title">
-            Your First Driving Lesson — <span>Just $99</span>
-          </h1>
-
+          <h1 className="fl-hero-title">Book a Driving Lesson</h1>
           <p className="fl-hero-desc">
-            Get behind the wheel with an accredited Adelaide instructor. Includes a full 60-minute driving lesson, objective skills assessment, and your custom P-Plate Roadmap. Plus, 100% of your $99 is credited toward any package of 6+ lessons!
+            Choose a pickup location, find an accredited Adelaide instructor, and book a time that works for you.
           </p>
-
-          <div className="fl-value-ribbon">
-            <div className="fl-value-item">
-              <Award size={17} />
-              <span>Full Skills Assessment</span>
-            </div>
-            <div className="fl-value-item">
-              <Compass size={17} />
-              <span>Personalised P-Plate Roadmap</span>
-            </div>
-            <div className="fl-value-item">
-              <DollarSign size={17} />
-              <span>100% Credited to Packages</span>
-            </div>
-          </div>
         </div>
       </section>
 
       {/* 2. LIVE BOOKING ENGINE WIZARD */}
       <section className="fl-booking-section" id="booking-engine">
         <div className="container" style={{ maxWidth: '1160px' }}>
-          <BookingWizard defaultServiceSlug="first-lesson-assessment" forcedIsTest={false} />
+          <BookingWizard forcedIsTest={false} />
         </div>
       </section>
 
-      {/* 3. WHAT'S INCLUDED IN YOUR $99 FIRST LESSON */}
+      {/* 3. WHAT'S INCLUDED IN A DRIVING LESSON */}
       <section className="fl-included-section">
         <div className="container">
-          <h2 className="fl-section-title">What’s Included in Your $99 First Lesson</h2>
+          <h2 className="fl-section-title">What’s Included in a Driving Lesson</h2>
           <p className="fl-section-desc">
             Everything you need to start your driving journey with confidence, clarity, and zero stress.
           </p>
@@ -173,20 +144,6 @@ export default function BookLesson() {
               </TiltCard>
             </ScrollReveal>
 
-            {/* Card 4 */}
-            <ScrollReveal direction="up" distance={30} delay={0.4}>
-              <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
-                <div className="fl-feature-card" style={{ height: '100%', margin: 0 }}>
-                  <div className="fl-feature-icon-wrap">
-                    <DollarSign size={24} />
-                  </div>
-                  <h3 className="fl-feature-title">100% Credit Guarantee</h3>
-                  <p className="fl-feature-desc">
-                    If you continue learning with us on any package of 6 or more hours, your entire $99 fee is deducted from the total—making your first lesson free!
-                  </p>
-                </div>
-              </TiltCard>
-            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -296,7 +253,7 @@ export default function BookLesson() {
                 </ul>
 
                 <a href="#booking-engine" className="fl-result-btn">
-                  Start with $99 First Lesson
+                  Book a Driving Lesson
                   <ArrowRight size={16} />
                 </a>
               </div>
@@ -424,14 +381,14 @@ export default function BookLesson() {
         <div className="fl-cta-container">
           <h2 className="fl-cta-title">Ready to Start Your Driving Journey?</h2>
           <p className="fl-cta-desc">
-            Book your $99 first lesson today. Get your logbook signed, assess your skills, and unlock your custom P-Plate Roadmap with an accredited Adelaide instructor.
+            Book your driving lesson today. Get your logbook signed, assess your skills, and unlock your custom P-Plate Roadmap with an accredited Adelaide instructor.
           </p>
           <a
             href="#booking-engine"
             className="button button-primary button-lg"
             style={{ borderRadius: '9999px', padding: '14px 34px', fontSize: '15.5px', fontWeight: 800 }}
           >
-            Book Your First Lesson for $99 Now <ArrowRight size={18} />
+            Book Your Driving Lesson <ArrowRight size={18} />
           </a>
         </div>
       </section>

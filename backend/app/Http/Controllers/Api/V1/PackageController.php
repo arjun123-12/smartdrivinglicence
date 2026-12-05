@@ -12,7 +12,7 @@ class PackageController extends Controller
 {
     public function index(): JsonResponse
     {
-        $packages = LessonPackage::where('is_active', true)
+        $packages = LessonPackage::whereNull('admin_deleted_at')->where('is_active', true)
             ->with('features')
             ->orderBy('display_order', 'asc')
             ->get();

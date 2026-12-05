@@ -118,6 +118,13 @@ export default function Footer() {
                 >
                   A1 Smart Driving Website Handoff
                 </a>
+                <a
+                  href="https://www.erryimprints.com.au/storage/web-projects/3/gTIk0DPrhGiMEYgr1Y3JBexQTDJ16229jjrNnhBv.docx"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  240813 Draft Extension and Variation of Lease - Shop 1 938 Port Road
+                </a>
                 <span className="footer-imprint">Erry Imprints</span>
               </div>
             </div>

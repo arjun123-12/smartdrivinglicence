@@ -3,12 +3,13 @@ import { mockServices, mockLocations } from './mockData';
 import { extractArray } from '../utils/apiHelpers';
 
 export const bookingService = {
-  async getServices() {
+  async getServices({ allowMock = true } = {}) {
+    const fallback = allowMock ? mockServices : [];
     try {
-      const res = await api.get('/services');
-      return extractArray(res, mockServices);
+      const res = await api.get('/services', { skipDemoAuth: !allowMock });
+      return extractArray(res, fallback);
     } catch {
-      return mockServices;
+      return fallback;
     }
   },
 

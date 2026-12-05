@@ -5,10 +5,10 @@ import { extractArray } from '../utils/apiHelpers';
 export const packageService = {
   async getPackages() {
     try {
-      const res = await api.get('/packages');
-      return extractArray(res, mockPackages);
+      const res = await api.get('/packages', { skipDemoAuth: true });
+      return extractArray(res);
     } catch {
-      return mockPackages;
+      return [];
     }
   },
 

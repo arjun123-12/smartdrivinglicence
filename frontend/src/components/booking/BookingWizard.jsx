@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import { resolveAddressSuggestion, searchAustralianAddresses } from '../../utils/addressSearch';
 import { matchBookingLocation } from '../../utils/matchBookingLocation';
-import { mockServices, mockPackages, mockInstructors } from '../../services/mockData';
+import { mockInstructors } from '../../services/mockData';
 import {
   Calendar,
   Clock,
@@ -237,15 +237,15 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     async function init() {
       try {
         const results = await Promise.allSettled([
-          bookingService.getServices(),
+          bookingService.getServices({ allowMock: false }),
           bookingService.getLocations({}, { allowMock: false }),
           packageService.getPackages(),
           instructorService.getInstructors(),
         ]);
 
-        const servicesRes = results[0].status === 'fulfilled' ? extractArray(results[0].value, mockServices) : mockServices;
+        const servicesRes = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
         const locationsRes = results[1].status === 'fulfilled' ? extractArray(results[1].value) : [];
-        const packagesRes = results[2].status === 'fulfilled' ? extractArray(results[2].value, mockPackages) : mockPackages;
+        const packagesRes = results[2].status === 'fulfilled' ? extractArray(results[2].value) : [];
         const instructorsRes = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
 
         let filteredServices = servicesRes;
@@ -254,7 +254,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
             const isTest = s.is_test === true || s.is_test === 1 || s.is_test === '1' || s.is_test === 'true';
             return isTest === Boolean(forcedIsTest);
           });
-          if (matched.length > 0) filteredServices = matched;
+          filteredServices = matched;
         }
 
         setServices(filteredServices);
@@ -290,21 +290,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setLocationQuery(initialLoc?.name?.toUpperCase() || '');
       } catch (err) {
         console.warn('Booking wizard init caught error, using fallbacks:', err);
-        let fallbackServices = mockServices;
-        if (forcedIsTest !== null && forcedIsTest !== undefined) {
-          const matched = safeArray(mockServices).filter((s) => {
-            const isTest = s.is_test === true || s.is_test === 1 || s.is_test === '1' || s.is_test === 'true';
-            return isTest === Boolean(forcedIsTest);
-          });
-          if (matched.length > 0) fallbackServices = matched;
-        }
-        setServices(fallbackServices);
+        setServices([]);
+        setSelectedServiceId('');
         setLocations([]);
         setSelectedLocationId('');
         setLocationQuery('');
-        setPackages(mockPackages);
+        setPackages([]);
         setCatalogInstructors(mockInstructors);
-        if (fallbackServices.length > 0) setSelectedServiceId(fallbackServices[0].id.toString());
       } finally {
         setLoadingInitial(false);
       }
@@ -632,7 +624,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         { text: `${durationMins}-Minute One-on-One Driving Lesson`, bold: false },
         { text: 'Personalised Lesson Plan', bold: false },
         { text: 'Driving Skills Progress Assessment, every lesson', bold: false },
-        { text: '100% Rollover Credit', bold: false },
         { text: 'Love-Your-Instructor Guarantee', bold: true },
       ];
 
@@ -680,6 +671,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const handleContinue = () => {
     setErrorMessage('');
     if (step === 1) {
+      if (!selectedServiceId) {
+        setErrorMessage('Booking services could not be loaded. Please refresh and try again.');
+        return;
+      }
       if (!selectedLocationId) {
         setErrorMessage(mapFirstBooking ? 'Please select your booking location on the map.' : 'Please select your suburb or test centre first.');
         return;
@@ -1509,7 +1504,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               {!forcedIsTest && safeArray(packages).length > 0 && (
                 <div className="bw-step-card-panel">
                   <div className="bw-field-label" style={{ marginBottom: '0.75rem' }}>
-                    Or Upgrade to a Lesson Bundle (Save up to $220)
+                    Available Lesson Packages
                   </div>
                   <div className="bw-option-list bw-package-grid">
                     {safeArray(packages).map((pkg) => {
