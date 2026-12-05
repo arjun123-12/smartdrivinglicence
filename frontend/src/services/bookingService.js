@@ -12,12 +12,13 @@ export const bookingService = {
     }
   },
 
-  async getLocations(params = {}) {
+  async getLocations(params = {}, { allowMock = true } = {}) {
+    const fallback = allowMock ? mockLocations : [];
     try {
-      const res = await api.get('/locations', { params });
-      return extractArray(res, mockLocations);
+      const res = await api.get('/locations', { params, skipDemoAuth: !allowMock });
+      return extractArray(res, fallback);
     } catch {
-      return mockLocations;
+      return fallback;
     }
   },
 

@@ -1,5 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
+import { matchBookingLocation } from '../../utils/matchBookingLocation';
 
 import {
   ShieldCheck,
@@ -43,26 +44,9 @@ export default function Hero({
   );
 
   const handleHeroMapSelect = (address, meta) => {
-    setPinnedAddress(address);
-    if (meta && Array.isArray(locations) && locations.length > 0) {
-      const sub = (meta.suburb || '').toLowerCase().trim();
-      const pc = String(meta.postcode || '').trim();
-      let matched = null;
-      if (sub) {
-        matched = locations.find(
-          (l) =>
-            l.name?.toLowerCase().trim() === sub ||
-            l.name?.toLowerCase().includes(sub) ||
-            sub.includes(l.name?.toLowerCase().trim())
-        );
-      }
-      if (!matched && pc) {
-        matched = locations.find((l) => String(l.postcode || '').trim() === pc);
-      }
-      if (matched?.id) {
-        setSearchLocation(matched.id.toString());
-      }
-    }
+    const location = matchBookingLocation(locations, meta);
+    setPinnedAddress(location ? address : '');
+    setSearchLocation(location ? String(location.id) : '');
   };
 
   const tabQueryParams = new URLSearchParams();
@@ -329,6 +313,7 @@ export default function Hero({
                   <LocationPickerMap
                     compact={true}
                     selectedLocation={selectedLocationObj}
+                    bookingLocations={locations}
                     pickupAddress={pinnedAddress}
                     onSelectAddress={handleHeroMapSelect}
                   />

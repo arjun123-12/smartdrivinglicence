@@ -6,7 +6,6 @@ import instructorService from '../services/instructorService';
 import api from '../services/api';
 import { extractArray, safeArray } from '../utils/apiHelpers';
 import {
-  mockLocations,
   mockServices,
   mockPackages,
   mockInstructors,
@@ -62,7 +61,7 @@ export default function Home() {
     async function loadData() {
       try {
         const results = await Promise.allSettled([
-          bookingService.getLocations(),
+          bookingService.getLocations({}, { allowMock: false }),
           bookingService.getServices(),
           packageService.getPackages(),
           instructorService.getInstructors(),
@@ -71,7 +70,7 @@ export default function Home() {
           bookingService.getPublicSettings(),
         ]);
 
-        const locs = results[0].status === 'fulfilled' ? extractArray(results[0].value, mockLocations) : mockLocations;
+        const locs = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
         const servs = results[1].status === 'fulfilled' ? extractArray(results[1].value, mockServices) : mockServices;
         const pkgs = results[2].status === 'fulfilled' ? extractArray(results[2].value, mockPackages) : mockPackages;
         const instrs = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
@@ -87,21 +86,15 @@ export default function Home() {
         setFaqs(fqs.slice(0, 4));
         setHeroConfig(pubSettings);
 
-        if (locs.length > 0 && locs[0]?.id) {
-          setSearchLocation(locs[0].id.toString());
-        }
       } catch (err) {
         console.warn('Home page loadData caught error, using fallbacks:', err);
-        setLocations(mockLocations);
+        setLocations([]);
         setServices(mockServices);
         setPackages(mockPackages);
         setInstructors(mockInstructors.slice(0, 4));
         setTestimonials(mockTestimonials.slice(0, 3));
         setFaqs(mockFaqs.slice(0, 4));
         setHeroConfig({});
-        if (mockLocations.length > 0) {
-          setSearchLocation(mockLocations[0].id.toString());
-        }
       }
     }
     loadData();

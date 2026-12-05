@@ -10,7 +10,8 @@ import paymentService from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import { resolveAddressSuggestion, searchAustralianAddresses } from '../../utils/addressSearch';
-import { mockServices, mockLocations, mockPackages, mockInstructors } from '../../services/mockData';
+import { matchBookingLocation } from '../../utils/matchBookingLocation';
+import { mockServices, mockPackages, mockInstructors } from '../../services/mockData';
 import {
   Calendar,
   Clock,
@@ -235,13 +236,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       try {
         const results = await Promise.allSettled([
           bookingService.getServices(),
-          bookingService.getLocations(),
+          bookingService.getLocations({}, { allowMock: false }),
           packageService.getPackages(),
           instructorService.getInstructors(),
         ]);
 
         const servicesRes = results[0].status === 'fulfilled' ? extractArray(results[0].value, mockServices) : mockServices;
-        const locationsRes = results[1].status === 'fulfilled' ? extractArray(results[1].value, mockLocations) : mockLocations;
+        const locationsRes = results[1].status === 'fulfilled' ? extractArray(results[1].value) : [];
         const packagesRes = results[2].status === 'fulfilled' ? extractArray(results[2].value, mockPackages) : mockPackages;
         const instructorsRes = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
 
@@ -282,10 +283,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           ? safeArray(locationsRes).find((l) => l.id?.toString() === locParam)
           : (linkedProvider || mapFirstBooking) ? undefined : locationsRes[0];
 
-        if (initialLoc) {
-          setSelectedLocationId(initialLoc.id.toString());
-          setLocationQuery(initialLoc.name.toUpperCase());
-        }
+        setSelectedLocationId(initialLoc ? String(initialLoc.id) : '');
+        setLocationQuery(initialLoc?.name?.toUpperCase() || '');
       } catch (err) {
         console.warn('Booking wizard init caught error, using fallbacks:', err);
         let fallbackServices = mockServices;
@@ -297,14 +296,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           if (matched.length > 0) fallbackServices = matched;
         }
         setServices(fallbackServices);
-        setLocations(mockLocations);
+        setLocations([]);
+        setSelectedLocationId('');
+        setLocationQuery('');
         setPackages(mockPackages);
         setCatalogInstructors(mockInstructors);
         if (fallbackServices.length > 0) setSelectedServiceId(fallbackServices[0].id.toString());
-        if (!mapFirstBooking && mockLocations.length > 0) {
-          setSelectedLocationId(mockLocations[0].id.toString());
-          setLocationQuery(mockLocations[0].name.toUpperCase());
-        }
       } finally {
         setLoadingInitial(false);
       }
@@ -416,48 +413,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const providerLabel = isTestService ? 'Examiner' : 'Instructor';
 
   const handleStep1MapSelect = (_, meta) => {
-    setErrorMessage('');
-
-    if (meta && Array.isArray(locations) && locations.length > 0) {
-      const sub = (meta.suburb || '').toLowerCase().trim();
-      const city = (meta.city || '').toLowerCase().trim();
-      const pc = String(meta.postcode || '').trim();
-      let matched = null;
-      if (sub) {
-        matched = locations.find(
-          (l) =>
-            l.name?.toLowerCase().trim() === sub ||
-            l.name?.toLowerCase().includes(sub) ||
-            sub.includes(l.name?.toLowerCase().trim())
-        );
-      }
-      if (!matched && pc) {
-        matched = locations.find((l) => String(l.postcode || '').trim() === pc);
-      }
-      if (!matched && city) {
-        matched = locations.find(
-          (l) =>
-            l.name?.toLowerCase().trim() === city ||
-            l.name?.toLowerCase().includes(city) ||
-            city.includes(l.name?.toLowerCase().trim())
-        );
-      }
-      if (!matched && /^\d{4}$/.test(pc)) {
-        const targetPc = Number(pc);
-        matched = [...locations].sort(
-          (a, b) =>
-            Math.abs(Number(a.postcode || 5000) - targetPc) -
-            Math.abs(Number(b.postcode || 5000) - targetPc)
-        )[0];
-      }
-      if (matched?.id) {
-        if (matched.id.toString() !== selectedLocationId) {
-          setSelectedLocationId(matched.id.toString());
-          setSelectedSlot(null);
-        }
-        setLocationQuery(matched.name.toUpperCase());
-      }
+    const location = matchBookingLocation(locations, meta, isTestService);
+    const nextId = location ? String(location.id) : '';
+    if (nextId !== selectedLocationId) {
+      setSelectedSlot(null);
+      setSelectedLocationId(nextId);
     }
+    setLocationQuery(location?.name?.toUpperCase() || '');
+    setErrorMessage(location ? '' : 'This suburb is not on our booking list. Please choose a supported location.');
   };
 
   // Fetch street / address prefix suggestions for Step 1 location combobox
@@ -767,6 +730,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setErrorMessage('Please enter your full name, email address, and mobile number.');
         return;
       }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerDetails.email.trim())) {
+        setErrorMessage('Please enter a valid email address.');
+        return;
+      }
       goToStep(payStep);
       return;
     }
@@ -793,9 +760,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         start_time: selectedSlot.start_time,
         end_time: selectedSlot.end_time,
         notes: customerDetails.notes,
-        customer_name: customerDetails.name,
-        customer_email: customerDetails.email,
-        customer_phone: customerDetails.phone,
+        customer_name: customerDetails.name.trim(),
+        customer_email: customerDetails.email.trim(),
+        customer_phone: customerDetails.phone.trim(),
         licence_number: customerDetails.licence_number,
         licence_type: customerDetails.licence_type,
       };
@@ -1422,6 +1389,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     <LocationPickerMap
                       compact={true}
                       selectedLocation={selectedLocation}
+                      bookingLocations={locations}
                       isTestService={isTestService}
                       onSelectAddress={handleStep1MapSelect}
                     />

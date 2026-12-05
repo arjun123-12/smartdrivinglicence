@@ -21,7 +21,6 @@ class StripePaymentTest extends TestCase
                 'location_id',
                 'start_time',
                 'end_time',
-                'pickup_address',
                 'customer_name',
                 'customer_email',
                 'customer_phone',

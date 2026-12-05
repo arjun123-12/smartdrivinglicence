@@ -14,9 +14,11 @@ const locations = [
   { id: 992, name: 'Elizabeth', postcode: '5112', is_test_centre: true },
 ];
 
-const providers = [false, true].map((examiner, index) => ({
+const providers = ['Alex Patel', 'Taylor Morgan', 'Jordan Lee'].map((name, index) => {
+  const examiner = index > 0;
+  return {
   id: 981 + index,
-  name: examiner ? 'Taylor Morgan (Demo Examiner)' : 'Alex Patel (Demo Instructor)',
+  name: `${name} (Demo ${examiner ? 'Examiner' : 'Instructor'})`,
   is_examiner: examiner,
   is_active: true,
   verification_status: 'approved',
@@ -28,8 +30,9 @@ const providers = [false, true].map((examiner, index) => ({
   vort_test_rate: 240,
   wwcc_verified: true,
   [examiner ? 'completed_tests_count' : 'completed_lessons_count']: examiner ? 28 : 76,
-  locations: [locations[index]],
-}));
+  locations: [locations[examiner ? 1 : 0]],
+  };
+});
 
 const services = [
   { id: 995, slug: 'first-lesson-assessment', name: 'First Lesson & Skill Assessment', is_test: false, default_price: 99, default_duration_minutes: 60 },
@@ -38,10 +41,10 @@ const services = [
 
 function previewAvailability({ service_type_id, location_id, date } = {}) {
   const service = services.find((item) => item.id === Number(service_type_id));
-  const provider = providers.find((item) => item.is_examiner === service?.is_test && item.locations[0].id === Number(location_id));
-  if (!provider || !date) return { slots: [], instructors: [] };
+  const instructors = providers.filter((item) => item.is_examiner === service?.is_test && item.locations[0].id === Number(location_id));
+  if (!date) return { slots: [], instructors: [] };
 
-  const slots = [[9, '00'], [10, '30'], [13, '00'], [14, '30'], [17, '00']].map(([hour, minute]) => ({
+  const slots = instructors.flatMap((provider) => [[9, '00'], [10, '30'], [13, '00'], [14, '30'], [17, '00']].map(([hour, minute]) => ({
     instructor_id: provider.id,
     instructor_name: provider.name,
     is_examiner: provider.is_examiner,
@@ -50,12 +53,23 @@ function previewAvailability({ service_type_id, location_id, date } = {}) {
     duration_minutes: 60,
     start_time: `${date} ${String(hour).padStart(2, '0')}:${minute}:00`,
     end_time: `${date} ${String(hour + 1).padStart(2, '0')}:${minute}:00`,
-  }));
-  return { slots, instructors: [provider] };
+  })));
+  return { slots, instructors };
 }
 
 if (import.meta.env.DEV) {
   api.defaults.adapter = async (config) => {
+    if (config.method === 'post' && config.url === '/payments/stripe/checkout-session') {
+      const payload = JSON.parse(config.data);
+      const { slots } = previewAvailability({ ...payload, date: payload.start_time?.slice(0, 10) });
+      const slot = slots.find((item) => item.instructor_id === Number(payload.instructor_id)
+        && item.start_time === payload.start_time && item.end_time === payload.end_time);
+      if (!slot || !payload.customer_name || !payload.customer_email || !payload.customer_phone) {
+        throw new Error('Demo checkout received invalid booking details.');
+      }
+      const params = new URLSearchParams({ checkout: String(slot.instructor_id) });
+      return { data: { checkout_url: `${window.location.pathname}?${params}` }, config, status: 201, statusText: 'Created', headers: {} };
+    }
     if (config.method !== 'get') throw new Error('Demo preview. Booking and payment are disabled.');
     const fixtures = {
       '/site/status': { development_mode: false },
@@ -69,7 +83,9 @@ if (import.meta.env.DEV) {
     return { data, config, status: 200, statusText: 'OK', headers: {} };
   };
 
-  const isTest = new URLSearchParams(window.location.search).get('flow') === 'examiner';
+  const params = new URLSearchParams(window.location.search);
+  const isTest = params.get('flow') === 'examiner';
+  const checkoutProvider = providers.find((provider) => String(provider.id) === params.get('checkout'));
   createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <AuthProvider>
@@ -80,7 +96,14 @@ if (import.meta.env.DEV) {
             <a className="button button-outline" href="?flow=instructor&location_id=991">Instructor preview</a>
             <a className="button button-outline" href="?flow=examiner&location_id=992">Examiner preview</a>
           </nav>
-          <BookingWizard defaultServiceSlug={isTest ? 'vort-test' : 'first-lesson-assessment'} forcedIsTest={isTest} />
+          {checkoutProvider ? (
+            <section className="card">
+              <h2>Demo checkout received</h2>
+              <p>{checkoutProvider.name}</p>
+            </section>
+          ) : (
+            <BookingWizard defaultServiceSlug={isTest ? 'vort-test' : 'first-lesson-assessment'} forcedIsTest={isTest} />
+          )}
         </main>
       </AuthProvider>
     </BrowserRouter>

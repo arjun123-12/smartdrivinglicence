@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/booking-wizard.css';
+import { matchBookingLocation } from '../../utils/matchBookingLocation';
 import { MapPin, Navigation, Search, Loader2, Building2 } from 'lucide-react';
 import {
   resolveAddressSuggestion,
@@ -110,6 +111,7 @@ const createBrandPinIcon = () =>
 
 export default function LocationPickerMap({
   selectedLocation,
+  bookingLocations,
   pickupAddress,
   onSelectAddress,
   isTestService = false,
@@ -307,7 +309,14 @@ export default function LocationPickerMap({
       return;
     }
 
-    const localQuick = searchLocalSuburbs(q, 3).map((loc) => {
+    const locationSuggestions = bookingLocations
+      ? bookingLocations
+        .filter((location) => location.name?.toLowerCase().includes(q.toLowerCase()) || String(location.postcode || '').includes(q))
+        .sort((a, b) => Number(b.id) - Number(a.id))
+        .slice(0, 3)
+        .map((location) => ({ ...location, suburb: location.name }))
+      : searchLocalSuburbs(q, 3);
+    const localQuick = locationSuggestions.map((loc) => {
       const preset = ADELAIDE_COORDS[loc.suburb.toLowerCase()];
       return preset
         ? {
@@ -326,9 +335,7 @@ export default function LocationPickerMap({
         : null;
     }).filter(Boolean);
 
-    if (localQuick.length > 0) {
-      setSearchResults(localQuick);
-    }
+    setSearchResults(localQuick);
 
     searchDebounceRef.current = setTimeout(async () => {
       const controller = new AbortController();
@@ -343,7 +350,9 @@ export default function LocationPickerMap({
         });
         if (controller.signal.aborted) return;
 
-        const merged = [...remote];
+        const merged = bookingLocations
+          ? remote.filter((item) => matchBookingLocation(bookingLocations, item, isTestService))
+          : [...remote];
         const seen = new Set(merged.map((m) => (m.formatted || m.display_name || '').toLowerCase()));
         for (const loc of localQuick) {
           const key = (loc.formatted || loc.display_name || '').toLowerCase();
@@ -368,7 +377,7 @@ export default function LocationPickerMap({
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
       if (searchAbortRef.current) searchAbortRef.current.abort();
     };
-  }, [searchTerm]);
+  }, [searchTerm, bookingLocations, isTestService]);
 
   const handleSelectSearchResult = async (item) => {
     suppressAutoSearchRef.current = true;
@@ -411,9 +420,14 @@ export default function LocationPickerMap({
     setMapNotice('');
     setSearchResults([]);
     try {
-      const results = await searchAustralianAddresses(q, { limit: 6, biasSouthAustralia: true });
+      const matches = await searchAustralianAddresses(q, { limit: 6, biasSouthAustralia: true });
+      const results = bookingLocations
+        ? matches.filter((item) => matchBookingLocation(bookingLocations, item, isTestService))
+        : matches;
       if (!Array.isArray(results) || results.length === 0) {
-        setMapNotice('No matching street or place found in South Australia. Try clicking directly on the map.');
+        setMapNotice(bookingLocations
+          ? 'No matching address in the saved booking suburbs.'
+          : 'No matching street or place found in South Australia. Try clicking directly on the map.');
       } else if (results.length === 1) {
         await handleSelectSearchResult(results[0]);
       } else {
@@ -545,6 +559,10 @@ export default function LocationPickerMap({
           {isTestService &&
             QUICK_TEST_HUBS.map((hub) => {
               const info = ADELAIDE_COORDS[hub.key];
+              const suburb = hub.label.replace(' Hub', '');
+              if (bookingLocations && !bookingLocations.some((location) =>
+                [suburb.toLowerCase(), hub.key].includes(location.name?.trim().toLowerCase())
+              )) return null;
               if (!info) return null;
               return (
                 <button
@@ -553,7 +571,7 @@ export default function LocationPickerMap({
                   className="bw-map-hub-chip"
                   onClick={() =>
                     placePinAt(info.lat, info.lng, 15, false, info.address, {
-                      suburb: hub.label.replace(' Hub', ''),
+                      suburb: bookingLocations?.find((location) => location.name?.trim().toLowerCase() === hub.key)?.name || suburb,
                       postcode: '',
                       lat: info.lat,
                       lng: info.lng,
