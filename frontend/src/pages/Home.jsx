@@ -6,15 +6,16 @@ import instructorService from '../services/instructorService';
 import api from '../services/api';
 import { extractArray, safeArray } from '../utils/apiHelpers';
 import {
-  mockServices,
-  mockPackages,
   mockInstructors,
   mockTestimonials,
   mockFaqs,
 } from '../services/mockData';
 import Hero from '../components/home/Hero';
 import StatCounter from '../components/home/StatCounter';
+import AreasWeServeGrid from '../components/home/AreasWeServeGrid';
+import TrustedAboutSection from '../components/home/TrustedAboutSection';
 import BentoServices from '../components/home/BentoServices';
+import WhyChooseAlternating from '../components/home/WhyChooseAlternating';
 import RoadJourney from '../components/home/RoadJourney';
 import InfiniteMarquee from '../components/home/InfiniteMarquee';
 import OldWayVsNewWay from '../components/home/OldWayVsNewWay';
@@ -62,7 +63,7 @@ export default function Home() {
       try {
         const results = await Promise.allSettled([
           bookingService.getLocations({}, { allowMock: false }),
-          bookingService.getServices(),
+          bookingService.getServices({ allowMock: false }),
           packageService.getPackages(),
           instructorService.getInstructors(),
           api.get('/testimonials'),
@@ -71,8 +72,8 @@ export default function Home() {
         ]);
 
         const locs = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
-        const servs = results[1].status === 'fulfilled' ? extractArray(results[1].value, mockServices) : mockServices;
-        const pkgs = results[2].status === 'fulfilled' ? extractArray(results[2].value, mockPackages) : mockPackages;
+        const servs = results[1].status === 'fulfilled' ? extractArray(results[1].value) : [];
+        const pkgs = results[2].status === 'fulfilled' ? extractArray(results[2].value) : [];
         const instrs = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
         const tests = results[4].status === 'fulfilled' ? extractArray(results[4].value, mockTestimonials) : mockTestimonials;
         const fqs = results[5].status === 'fulfilled' ? extractArray(results[5].value, mockFaqs) : mockFaqs;
@@ -89,8 +90,8 @@ export default function Home() {
       } catch (err) {
         console.warn('Home page loadData caught error, using fallbacks:', err);
         setLocations([]);
-        setServices(mockServices);
-        setPackages(mockPackages);
+        setServices([]);
+        setPackages([]);
         setInstructors(mockInstructors.slice(0, 4));
         setTestimonials(mockTestimonials.slice(0, 3));
         setFaqs(mockFaqs.slice(0, 4));
@@ -115,10 +116,19 @@ export default function Home() {
       {/* 2. ANIMATED STATISTICS & TRUST INDICATORS */}
       <StatCounter />
 
-      {/* 3. MODERN BENTO GRID DRIVING SERVICES */}
+      {/* 3. AREAS WE SERVE ACROSS ADELAIDE & DIT TEST HUBS */}
+      <AreasWeServeGrid locations={locations} />
+
+      {/* 4. TRUSTED ABOUT INTRO WITH FLOATING EXPERIENCE BADGE */}
+      <TrustedAboutSection />
+
+      {/* 5. MODERN BENTO GRID DRIVING SERVICES */}
       <BentoServices services={services} />
 
-      {/* 4. OLD WAY VS A1 SMART DRIVING WAY COMPARISON */}
+      {/* 6. WHY CHOOSE A1 SMART DRIVING (ALTERNATING 01-06 PILLARS) */}
+      <WhyChooseAlternating />
+
+      {/* 7. OLD WAY VS A1 SMART DRIVING WAY COMPARISON */}
       <OldWayVsNewWay />
 
       {/* 5. SCROLL-DRIVEN 4-STEP ADELAIDE ROAD JOURNEY */}

@@ -1,0 +1,528 @@
+/* ============================================================
+   TEAM-REMOVALS INSPIRED SHOWCASE SECTIONS (A1 SMART DRIVING)
+   Uses brand palette: #1B6C31 (primary green), #0D2645 (navy)
+   ============================================================ */
+
+.sd-tr-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.sd-tr-eyebrow-line {
+  width: 34px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-primary, #1B6C31);
+  display: inline-block;
+}
+
+.sd-tr-eyebrow-text {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-primary, #1B6C31);
+}
+
+/* ============================================================
+   1. TRUSTED ABOUT INTRO SECTION (Left visual frame + Exp badge)
+   ============================================================ */
+
+.sd-tr-about {
+  position: relative;
+  padding: clamp(3.5rem, 6vw, 5.5rem) 0;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.sd-tr-about-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(2rem, 5vw, 4.5rem);
+  align-items: center;
+}
+
+.sd-tr-about-visual {
+  position: relative;
+  padding: 18px 0 26px 18px;
+}
+
+.sd-tr-about-accent-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 58%;
+  height: 62%;
+  border-top: 6px solid var(--color-primary, #1B6C31);
+  border-left: 6px solid var(--color-primary, #1B6C31);
+  border-radius: 22px 0 0 0;
+  pointer-events: none;
+}
+
+.sd-tr-about-img-wrap {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 22px 45px rgba(13, 38, 69, 0.16);
+  border: 1px solid rgba(13, 38, 69, 0.08);
+  aspect-ratio: 4 / 3;
+  background: #0D2645;
+}
+
+.sd-tr-about-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sd-tr-about-badge-exp {
+  position: absolute;
+  bottom: 0;
+  right: clamp(12px, 3vw, 24px);
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  box-shadow: 0 18px 40px rgba(13, 38, 69, 0.16);
+  border: 1px solid #e2e8f0;
+  z-index: 2;
+}
+
+.sd-tr-about-exp-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #1B6C31, #145326);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.sd-tr-about-exp-num {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #0D2645;
+}
+
+.sd-tr-about-exp-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+  margin-top: 0.25rem;
+}
+
+.sd-tr-about-exp-bar {
+  width: 44px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-primary, #1B6C31);
+  margin-top: 0.4rem;
+}
+
+.sd-tr-about-dots {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  pointer-events: none;
+  opacity: 0.65;
+}
+
+.sd-tr-about-title {
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: #0D2645;
+  margin: 0 0 1rem;
+}
+
+.sd-tr-about-title span {
+  color: var(--color-primary, #1B6C31);
+}
+
+.sd-tr-about-desc {
+  font-size: 1rem;
+  line-height: 1.72;
+  color: #475569;
+  margin: 0 0 1.4rem;
+}
+
+.sd-tr-about-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-tr-about-checks li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #0D2645;
+}
+
+.sd-tr-about-checks svg {
+  color: var(--color-primary, #1B6C31);
+  flex-shrink: 0;
+}
+
+.sd-tr-about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+/* ============================================================
+   2. WHY CHOOSE SECTION (3-Column Skewed Number Badges 01..06)
+   ============================================================ */
+
+.sd-tr-why {
+  position: relative;
+  padding: clamp(3.75rem, 6.5vw, 5.75rem) 0;
+  background: linear-gradient(180deg, #f6f9f7 0%, #ffffff 100%);
+  overflow: hidden;
+}
+
+.sd-tr-why-curves {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+}
+
+.sd-tr-why-curves svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sd-tr-why-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.sd-tr-why-header {
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto clamp(2.25rem, 4vw, 3.25rem);
+}
+
+.sd-tr-why-title {
+  font-size: clamp(1.8rem, 3.4vw, 2.55rem);
+  font-weight: 800;
+  line-height: 1.18;
+  color: #0D2645;
+  margin: 0 0 0.75rem;
+}
+
+.sd-tr-why-title span {
+  color: var(--color-primary, #1B6C31);
+}
+
+.sd-tr-why-subtitle {
+  font-size: 1.02rem;
+  color: #475569;
+  line-height: 1.65;
+  margin: 0;
+}
+
+.sd-tr-why-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px) minmax(0, 1fr);
+  gap: clamp(1.25rem, 2.5vw, 2.25rem);
+  align-items: center;
+}
+
+.sd-tr-why-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sd-tr-why-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem;
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid #e2ebe5;
+  box-shadow: 0 10px 26px rgba(13, 38, 69, 0.06);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.sd-tr-why-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px rgba(13, 38, 69, 0.11);
+  border-color: rgba(27, 108, 49, 0.35);
+}
+
+.sd-tr-why-badge {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  transform: skewX(-10deg);
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  box-shadow: 0 8px 16px rgba(13, 38, 69, 0.16);
+}
+
+.sd-tr-why-badge > span {
+  transform: skewX(10deg);
+  display: inline-block;
+}
+
+.sd-tr-why-card--green .sd-tr-why-badge {
+  background: linear-gradient(135deg, #1B6C31, #145326);
+}
+
+.sd-tr-why-card--navy .sd-tr-why-badge {
+  background: linear-gradient(135deg, #0D2645, #1b3d6b);
+}
+
+.sd-tr-why-card-body h3 {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #0D2645;
+  margin: 0 0 0.3rem;
+}
+
+.sd-tr-why-card-body p {
+  font-size: 0.87rem;
+  line-height: 1.55;
+  color: #475569;
+  margin: 0;
+}
+
+.sd-tr-why-center {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.sd-tr-why-center-frame {
+  position: relative;
+  width: 100%;
+  border-radius: 26px;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border: 6px solid #ffffff;
+  box-shadow: 0 24px 55px rgba(13, 38, 69, 0.2);
+  background: #0D2645;
+}
+
+.sd-tr-why-center-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sd-tr-why-center-pill {
+  margin-top: -22px;
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: 999px;
+  background: #0D2645;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 2px solid #ffffff;
+  box-shadow: 0 12px 26px rgba(13, 38, 69, 0.24);
+}
+
+.sd-tr-why-center-pill svg {
+  color: #79dc82;
+}
+
+/* ============================================================
+   3. AREAS WE SERVE DIRECTORY GRID
+   ============================================================ */
+
+.sd-tr-areas {
+  position: relative;
+  padding: clamp(3.5rem, 6vw, 5rem) 0;
+  background: #f8fafc;
+  border-top: 1px solid #e6eee8;
+  border-bottom: 1px solid #e6eee8;
+  overflow: hidden;
+}
+
+.sd-tr-areas-dots {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+.sd-tr-areas-header {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 2.25rem;
+}
+
+.sd-tr-areas-title {
+  font-size: clamp(1.65rem, 3vw, 2.3rem);
+  font-weight: 800;
+  color: #0D2645;
+  margin: 0 0 0.6rem;
+}
+
+.sd-tr-areas-title span {
+  color: var(--color-primary, #1B6C31);
+}
+
+.sd-tr-areas-sub {
+  font-size: 0.96rem;
+  color: #475569;
+  margin: 0;
+}
+
+.sd-tr-areas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 0.9rem;
+}
+
+.sd-tr-area-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.95rem 1.1rem;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #dce6df;
+  text-decoration: none;
+  color: #0D2645;
+  box-shadow: 0 4px 12px rgba(13, 38, 69, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.sd-tr-area-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary, #1B6C31);
+  box-shadow: 0 12px 24px rgba(27, 108, 49, 0.12);
+}
+
+.sd-tr-area-left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.sd-tr-area-pin {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #ebf5ee;
+  color: var(--color-primary, #1B6C31);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.sd-tr-area-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0D2645;
+  display: block;
+}
+
+.sd-tr-area-meta {
+  font-size: 0.76rem;
+  color: #64748b;
+  display: block;
+}
+
+.sd-tr-area-hub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  flex-shrink: 0;
+}
+
+.sd-tr-area-arrow {
+  color: #64748b;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.sd-tr-area-card:hover .sd-tr-area-arrow {
+  color: var(--color-primary, #1B6C31);
+  transform: translateX(3px);
+}
+
+.sd-tr-areas-cta {
+  text-align: center;
+  margin-top: 2rem;
+}
+
+/* ============================================================
+   RESPONSIVE BREAKPOINTS
+   ============================================================ */
+
+@media (max-width: 1024px) {
+  .sd-tr-why-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+
+  .sd-tr-why-center {
+    order: -1;
+    max-width: 380px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .sd-tr-why-center-frame {
+    aspect-ratio: 16 / 10;
+  }
+}
+
+@media (max-width: 900px) {
+  .sd-tr-about-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sd-tr-about-checks {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .sd-tr-about-badge-exp {
+    position: static;
+    margin-top: 1rem;
+  }
+}

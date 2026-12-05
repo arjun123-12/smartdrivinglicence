@@ -14,6 +14,7 @@ import {
   UsersRound,
   Headphones,
   Rocket,
+  Star,
 } from 'lucide-react';
 
 import '../../styles/hero.css';
@@ -198,6 +199,27 @@ export default function Hero({
                 <span>Explore Driving Lessons</span>
               </Link>
 
+            </div>
+
+            {/* Social Proof Trust Row */}
+            <div className="sdh-proof-row" aria-label="Verified student rating 4.9 out of 5">
+              <div className="sdh-avatar-stack" aria-hidden="true">
+                <span className="sdh-avatar-circle">AK</span>
+                <span className="sdh-avatar-circle">JL</span>
+                <span className="sdh-avatar-circle">SM</span>
+                <span className="sdh-avatar-circle">RB</span>
+                <span className="sdh-avatar-circle">KT</span>
+                <span className="sdh-avatar-plus">+</span>
+              </div>
+              <div className="sdh-proof-copy">
+                <div className="sdh-proof-stars" aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((idx) => (
+                    <Star key={idx} size={14} fill="#f59e0b" color="#f59e0b" />
+                  ))}
+                  <span className="sdh-proof-score">4.9 / 5</span>
+                </div>
+                <div className="sdh-proof-label">Your Trust Means Everything · 1,200+ Adelaide Passes</div>
+              </div>
             </div>
 
           </div>
