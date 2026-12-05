@@ -231,7 +231,7 @@ export default function BookingConfirmed() {
               We received your payment attempt from Stripe. We are awaiting the cryptographically signed webhook to securely lock your appointment into the schedule.
             </p>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-primary, #1e3a8a)', fontSize: '0.875rem' }}>
-              <RefreshCw size={16} className="animate-spin" /> Verifying with Stripe Sandbox...
+              <RefreshCw size={16} className="animate-spin" /> Verifying payment with Stripe...
             </div>
             <style>{`
               @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }

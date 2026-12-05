@@ -453,6 +453,81 @@ class StripePaymentService
         }
     }
 
+    protected function resolveClient(): ?StripeClient
+    {
+        if ($this->stripe) {
+            return $this->stripe;
+        }
+
+        $secret = config('services.stripe.secret') ?: env('STRIPE_SECRET');
+        if (!empty($secret)) {
+            $this->secretKey = $secret;
+            $this->stripe = new StripeClient($secret);
+        }
+
+        return $this->stripe;
+    }
+
+    /**
+     * Retrieve a Stripe Checkout Session directly from Stripe's API.
+     */
+    protected function retrieveCheckoutSession(StripeClient $client, string $sessionId): object
+    {
+        return $client->checkout->sessions->retrieve($sessionId);
+    }
+
+    /**
+     * Fallback check against Stripe's Checkout Session API when returning from checkout
+     * before a webhook has updated the local database.
+     */
+    public function syncCheckoutSessionStatus(Booking $booking, ?string $sessionId = null): bool
+    {
+        if ($booking->payment_status === 'paid' && $booking->booking_status === 'confirmed') {
+            return false;
+        }
+
+        $client = $this->resolveClient();
+        if (!$client) {
+            return false;
+        }
+
+        $paymentQuery = Payment::where('booking_id', $booking->id)
+            ->whereNotNull('stripe_session_id');
+
+        if (!empty($sessionId)) {
+            $paymentQuery->where(function ($q) use ($sessionId) {
+                $q->where('stripe_session_id', $sessionId)
+                  ->orWhere('transaction_id', $sessionId);
+            });
+        }
+
+        $payment = $paymentQuery->latest('id')->first();
+        if (!$payment || empty($payment->stripe_session_id)) {
+            return false;
+        }
+
+        try {
+            $session = $this->retrieveCheckoutSession($client, $payment->stripe_session_id);
+        } catch (Exception $e) {
+            Log::warning("Stripe direct session sync failed for booking {$booking->booking_reference}: " . $e->getMessage());
+            return false;
+        }
+
+        $validationError = $this->validatePaidSession($session, $payment);
+        if ($validationError !== null) {
+            return false;
+        }
+
+        $result = $this->confirmCheckoutSessionPayment(
+            $payment,
+            $session,
+            $session->id ?? $payment->stripe_session_id,
+            'stripe_session_verified'
+        );
+
+        return in_array($result['status'] ?? '', ['confirmed', 'already_confirmed'], true);
+    }
+
     /**
      * Confirm booking on verified checkout.session.completed event.
      */
@@ -473,29 +548,61 @@ class StripePaymentService
             return response()->json(['error' => 'Payment attempt not found'], 404);
         }
 
-        // Verify currency, payment_status=paid, and amount match
+        $validationError = $this->validatePaidSession($session, $payment, true);
+        if ($validationError !== null) {
+            return $validationError;
+        }
+
+        $result = $this->confirmCheckoutSessionPayment($payment, $session, $sessionId);
+
+        return response()->json($result);
+    }
+
+    /**
+     * Validate currency, payment status, and amount on a Stripe Checkout Session.
+     */
+    protected function validatePaidSession(object $session, Payment $payment, bool $logFailures = false): ?JsonResponse
+    {
+        $sessionId = $session->id ?? $payment->stripe_session_id ?? 'unknown';
         $stripeCurrency = strtolower($session->currency ?? '');
         $stripePaymentStatus = $session->payment_status ?? '';
         $stripeAmountTotal = (int) ($session->amount_total ?? 0);
         $expectedAmountInCents = (int) round($payment->amount * 100);
 
         if ($stripeCurrency !== 'aud') {
-            Log::error("Stripe webhook mismatch: Currency {$stripeCurrency} does not match expected AUD for session {$sessionId}");
+            if ($logFailures) {
+                Log::error("Stripe payment mismatch: Currency {$stripeCurrency} does not match expected AUD for session {$sessionId}");
+            }
             return response()->json(['error' => 'Currency mismatch'], 422);
         }
 
         if ($stripePaymentStatus !== 'paid') {
-            Log::info("Stripe webhook: Session {$sessionId} payment_status is '{$stripePaymentStatus}', not paid yet.");
+            if ($logFailures) {
+                Log::info("Stripe payment: Session {$sessionId} payment_status is '{$stripePaymentStatus}', not paid yet.");
+            }
             return response()->json(['status' => 'pending_payment']);
         }
 
         if ($stripeAmountTotal !== $expectedAmountInCents) {
-            Log::error("Stripe webhook mismatch: Amount {$stripeAmountTotal} cents does not match expected {$expectedAmountInCents} cents for session {$sessionId}");
+            if ($logFailures) {
+                Log::error("Stripe payment mismatch: Amount {$stripeAmountTotal} cents does not match expected {$expectedAmountInCents} cents for session {$sessionId}");
+            }
             return response()->json(['error' => 'Amount mismatch'], 422);
         }
 
-        // Execute payment and booking update in ONE database transaction
-        $result = DB::transaction(function () use ($payment, $session, $sessionId) {
+        return null;
+    }
+
+    /**
+     * Execute atomic payment & booking confirmation in a single transaction.
+     */
+    protected function confirmCheckoutSessionPayment(
+        Payment $payment,
+        object $session,
+        string $sessionId,
+        string $auditAction = 'stripe_payment_confirmed'
+    ): array {
+        return DB::transaction(function () use ($payment, $session, $sessionId, $auditAction) {
             $booking = Booking::where('id', $payment->booking_id)->lockForUpdate()->first();
             if (!$booking) {
                 return ['status' => 'error', 'message' => 'Associated booking not found'];
@@ -539,7 +646,7 @@ class StripePaymentService
             // Audit log
             AuditLog::create([
                 'user_id' => $booking->customer_id,
-                'action' => 'stripe_payment_confirmed',
+                'action' => $auditAction,
                 'entity_type' => 'Booking',
                 'entity_id' => (string) $booking->id,
                 'new_values' => [
@@ -553,8 +660,6 @@ class StripePaymentService
 
             return ['status' => 'confirmed'];
         });
-
-        return response()->json($result);
     }
 
     /**

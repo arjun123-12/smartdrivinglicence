@@ -140,13 +140,13 @@ class PaymentController extends Controller
     /**
      * Fetch status for the React return page with customer access rules.
      */
-    public function getBookingPaymentStatus(Request $request, string $reference): JsonResponse
+    public function getBookingPaymentStatus(Request $request, StripePaymentService $stripeService, string $reference): JsonResponse
     {
         $booking = Booking::where('booking_reference', $reference)
             ->with(['customer', 'instructor.user', 'serviceType', 'package', 'location', 'latestPayment', 'payments'])
             ->firstOrFail();
 
-        $user = $request->user();
+        $user = $request->user('sanctum') ?? $request->user();
         $sessionId = $request->query('session_id');
 
         // Customer access authorization:
@@ -166,6 +166,13 @@ class PaymentController extends Controller
 
             if (!$matchingPayment) {
                 return response()->json(['status' => 'error', 'message' => 'Invalid session identifier for this booking.'], 403);
+            }
+        }
+
+        // If webhook hasn't updated the booking yet, verify the Checkout Session directly with Stripe
+        if ($booking->payment_status !== 'paid' && $booking->booking_status !== 'cancelled') {
+            if ($stripeService->syncCheckoutSessionStatus($booking, $sessionId)) {
+                $booking->refresh()->load(['customer', 'instructor.user', 'serviceType', 'package', 'location', 'latestPayment', 'payments']);
             }
         }
 
