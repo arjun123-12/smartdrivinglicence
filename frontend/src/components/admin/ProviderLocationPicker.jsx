@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, MapPin, Plus, Search, X } from 'lucide-react';
 import api from '../../services/api';
+import { searchAustralianAddresses } from '../../utils/addressSearch';
 
 const states = { NSW: 'New South Wales', VIC: 'Victoria', QLD: 'Queensland', WA: 'Western Australia',
   SA: 'South Australia', TAS: 'Tasmania', ACT: 'Australian Capital Territory', NT: 'Northern Territory' };
@@ -16,6 +17,9 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const suppressAutoRef = useRef(false);
+  const abortRef = useRef(null);
+  const debounceRef = useRef(null);
   const selected = new Set(selectedIds.map(String));
   const visible = locations.filter((location) =>
     [location.name, location.city, location.postcode, location.state, location.street_address, location.test_centre_name]
@@ -28,20 +32,64 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
       : [...selectedIds, id]);
   };
 
+  useEffect(() => {
+    if (!adding) return;
+    if (suppressAutoRef.current) {
+      suppressAutoRef.current = false;
+      return;
+    }
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (abortRef.current) abortRef.current.abort();
+
+    const clean = query.trim();
+    if (clean.length < 2) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
+
+    debounceRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setSearching(true);
+      setMessage('');
+      try {
+        const parsed = await searchAustralianAddresses(clean, {
+          limit: 5,
+          biasSouthAustralia: false,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setResults(parsed.map((item) => item.raw).filter(Boolean));
+        }
+      } catch (err) {
+        if (err?.name !== 'AbortError') {
+          setMessage('Address search is unavailable. You can enter the location manually below.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearching(false);
+        }
+      }
+    }, 260);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, [query, adding]);
+
   const searchAddress = async () => {
-    if (query.trim().length < 3 || searching) return;
+    if (query.trim().length < 2 || searching) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (abortRef.current) abortRef.current.abort();
     setSearching(true);
     setResults([]);
     setMessage('');
     try {
-      const params = new URLSearchParams({
-        q: query.trim(), format: 'jsonv2', addressdetails: '1', countrycodes: 'au', limit: '5',
-      });
-      const response = await fetch('https://nominatim.openstreetmap.org/search?' + params, {
-        signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) throw new Error('Address lookup failed.');
-      const addresses = await response.json();
+      const parsed = await searchAustralianAddresses(query.trim(), { limit: 5, biasSouthAustralia: false });
+      const addresses = parsed.map((item) => item.raw).filter(Boolean);
       setResults(addresses);
       if (!addresses.length) setMessage('No matching Australian address. Try adding a postcode or enter the details below.');
     } catch {
@@ -52,6 +100,7 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
   };
 
   const useAddress = (result) => {
+    suppressAutoRef.current = true;
     const address = result.address || {};
     const regionCode = (address['ISO3166-2-lvl4'] || address.state_code || '').replace(/^AU-/, '').toUpperCase();
     setDraft({
@@ -159,7 +208,7 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
               onChange={(event) => { setQuery(event.target.value); setResults([]); }}
               onKeyDown={(event) => { if (event.key === 'Enter') searchAddress(); }} />
           </label>
-          <button type="button" className="button button-sm button-outline" onClick={searchAddress} disabled={searching || query.trim().length < 3} title={query.trim().length < 3 ? 'Enter at least 3 characters to search' : 'Search Australian address'}>
+          <button type="button" className="button button-sm button-outline" onClick={searchAddress} disabled={searching || query.trim().length < 2} title={query.trim().length < 2 ? 'Enter at least 2 characters to search' : 'Search Australian address'}>
             <Search size={14} /> {searching ? 'Searching…' : 'Find address'}
           </button>
           <small style={{ marginLeft: '0.5rem' }}>Address data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>

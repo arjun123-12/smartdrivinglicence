@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import AddressAutocomplete from '../../components/common/AddressAutocomplete';
 import useTableDelete from '../../components/admin/useTableDelete';
 import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
@@ -327,13 +328,21 @@ export default function AdminLocations() {
               <div className="grid grid-2">
                 <div className="form-group">
                   <label className="form-label">Suburb / Location Name *</label>
-                  <input
-                    type="text"
+                  <AddressAutocomplete
+                    mode="suburb"
+                    biasSouthAustralia={false}
                     required
-                    className="form-control"
-                    placeholder="e.g. Marion"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    onChange={(val) => setFormData((prev) => ({ ...prev, name: val }))}
+                    onSelect={(item) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        name: item.suburb || item.formatted,
+                        postcode: item.postcode || prev.postcode,
+                        state: item.state || prev.state,
+                      }))
+                    }
+                    placeholder="Start typing suburb or address (e.g. Marion)..."
                   />
                 </div>
 

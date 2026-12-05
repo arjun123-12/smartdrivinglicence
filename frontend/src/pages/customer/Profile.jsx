@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import authService from '../../services/authService';
+import AddressAutocomplete from '../../components/common/AddressAutocomplete';
 import { User, Shield, CheckCircle, AlertCircle, Save, KeyRound } from 'lucide-react';
 
 export default function CustomerProfile() {
@@ -205,24 +206,37 @@ export default function CustomerProfile() {
 
           <div className="form-group">
             <label className="form-label">Residential Address</label>
-            <input
-              type="text"
-              className="form-control"
+            <AddressAutocomplete
+              mode="address"
               value={profileForm.address}
-              onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
-              placeholder="Street address"
+              onChange={(val) => setProfileForm((prev) => ({ ...prev, address: val }))}
+              onSelect={(item) =>
+                setProfileForm((prev) => ({
+                  ...prev,
+                  address: item.street_address || item.formatted,
+                  suburb: item.suburb || prev.suburb,
+                  postcode: item.postcode || prev.postcode,
+                }))
+              }
+              placeholder="Start typing street address (e.g. 24 King William St)..."
             />
           </div>
 
           <div className="grid grid-2">
             <div className="form-group">
               <label className="form-label">Suburb</label>
-              <input
-                type="text"
-                className="form-control"
+              <AddressAutocomplete
+                mode="suburb"
                 value={profileForm.suburb}
-                onChange={(e) => setProfileForm({ ...profileForm, suburb: e.target.value })}
-                placeholder="e.g. Campbelltown"
+                onChange={(val) => setProfileForm((prev) => ({ ...prev, suburb: val }))}
+                onSelect={(item) =>
+                  setProfileForm((prev) => ({
+                    ...prev,
+                    suburb: item.suburb || item.formatted,
+                    postcode: item.postcode || prev.postcode,
+                  }))
+                }
+                placeholder="Start typing suburb (e.g. Campbelltown)..."
               />
             </div>
 

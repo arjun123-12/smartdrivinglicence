@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AddressAutocomplete from '../components/common/AddressAutocomplete';
 import { UserPlus, AlertCircle } from 'lucide-react';
 
 export default function Register() {
@@ -136,12 +137,18 @@ export default function Register() {
           <div className="grid grid-2">
             <div className="form-group">
               <label className="form-label">Adelaide Suburb</label>
-              <input
-                type="text"
-                className="form-control"
+              <AddressAutocomplete
+                mode="suburb"
                 value={formData.suburb}
-                onChange={(e) => setFormData({ ...formData, suburb: e.target.value })}
-                placeholder="e.g. Campbelltown"
+                onChange={(val) => setFormData((prev) => ({ ...prev, suburb: val }))}
+                onSelect={(item) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    suburb: item.suburb || item.formatted,
+                    postcode: item.postcode || prev.postcode,
+                  }))
+                }
+                placeholder="Start typing suburb (e.g. Campbelltown)..."
               />
             </div>
 

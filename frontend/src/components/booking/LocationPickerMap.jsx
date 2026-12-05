@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/booking-wizard.css';
 import { MapPin, Navigation, Search, Loader2, Building2 } from 'lucide-react';
+import { searchAustralianAddresses, searchLocalSuburbs } from '../../utils/addressSearch';
 
 // Coordinates for official SA DIT Test Hubs & key Adelaide suburbs
 const ADELAIDE_COORDS = {
@@ -123,6 +124,9 @@ export default function LocationPickerMap({
   const [resolvingPin, setResolvingPin] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
   const [mapNotice, setMapNotice] = useState('');
+  const suppressAutoSearchRef = useRef(false);
+  const searchAbortRef = useRef(null);
+  const searchDebounceRef = useRef(null);
 
   useEffect(() => {
     onSelectAddressRef.current = onSelectAddress;
@@ -282,35 +286,130 @@ export default function LocationPickerMap({
     };
   }, []);
 
-  // Search street / place via Nominatim
+  // Live debounced address autocomplete when user types 2+ characters
+  useEffect(() => {
+    const q = searchTerm.trim();
+    if (suppressAutoSearchRef.current) {
+      suppressAutoSearchRef.current = false;
+      return;
+    }
+
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+
+    if (q.length < 2) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+
+    const localQuick = searchLocalSuburbs(q, 3).map((loc) => {
+      const preset = ADELAIDE_COORDS[loc.suburb.toLowerCase()];
+      return preset
+        ? {
+            place_id: loc.id,
+            display_name: preset.address,
+            lat: String(preset.lat),
+            lon: String(preset.lng),
+            address: { suburb: loc.suburb, postcode: loc.postcode, state_code: 'SA' },
+          }
+        : null;
+    }).filter(Boolean);
+
+    if (localQuick.length > 0) {
+      setSearchResults(localQuick);
+    }
+
+    searchDebounceRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      searchAbortRef.current = controller;
+      setSearching(true);
+      setMapNotice('');
+      try {
+        const remote = await searchAustralianAddresses(q, {
+          limit: 6,
+          biasSouthAustralia: true,
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+
+        const mapped = remote.map((r) => ({
+          place_id: r.id,
+          display_name: r.display_name,
+          lat: String(r.lat),
+          lon: String(r.lng),
+          address: r.address,
+          formatted: r.formatted,
+          suburb: r.suburb,
+          postcode: r.postcode,
+        }));
+
+        const merged = [...mapped];
+        const seen = new Set(merged.map((m) => m.display_name.toLowerCase()));
+        for (const loc of localQuick) {
+          if (!seen.has(loc.display_name.toLowerCase())) {
+            seen.add(loc.display_name.toLowerCase());
+            merged.push(loc);
+          }
+        }
+        setSearchResults(merged.slice(0, 6));
+      } catch (err) {
+        if (err?.name !== 'AbortError' && localQuick.length === 0) {
+          setSearchResults([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearching(false);
+        }
+      }
+    }, 260);
+
+    return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+    };
+  }, [searchTerm]);
+
+  // Search street / place via Nominatim (manual Enter / Find button)
   const handleMapSearch = async (e) => {
     if (e) e.preventDefault();
     const q = searchTerm.trim();
     if (!q) return;
 
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (searchAbortRef.current) searchAbortRef.current.abort();
+
     setSearching(true);
     setMapNotice('');
     setSearchResults([]);
     try {
-      const queryWithContext = q.toLowerCase().includes('australia') || q.toLowerCase().includes('sa')
-        ? q
-        : `${q}, South Australia, Australia`;
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=au&limit=5&q=${encodeURIComponent(
-          queryWithContext
-        )}`
-      );
-      if (!res.ok) throw new Error('Search failed');
-      const results = await res.json();
+      const results = await searchAustralianAddresses(q, { limit: 6, biasSouthAustralia: true });
       if (!Array.isArray(results) || results.length === 0) {
         setMapNotice('No matching street or place found in South Australia. Try clicking directly on the map.');
-      } else if (results.length === 1) {
+      } else if (results.length === 1 && results[0].lat != null && results[0].lng != null) {
         const item = results[0];
-        const { formatted, meta } = formatNominatimAddress(item, parseFloat(item.lat), parseFloat(item.lon));
-        placePinAt(parseFloat(item.lat), parseFloat(item.lon), 16, false, formatted, meta);
+        suppressAutoSearchRef.current = true;
+        placePinAt(item.lat, item.lng, 16, false, item.formatted, {
+          suburb: item.suburb,
+          postcode: item.postcode,
+          lat: item.lat,
+          lng: item.lng,
+        });
+        setSearchTerm(item.formatted);
         setSearchResults([]);
       } else {
-        setSearchResults(results);
+        setSearchResults(
+          results.map((r) => ({
+            place_id: r.id,
+            display_name: r.display_name,
+            lat: String(r.lat),
+            lon: String(r.lng),
+            address: r.address,
+            formatted: r.formatted,
+            suburb: r.suburb,
+            postcode: r.postcode,
+          }))
+        );
       }
     } catch {
       setMapNotice('Address search is temporarily busy. Click anywhere on the map to pin your location.');
@@ -393,6 +492,7 @@ export default function LocationPickerMap({
                 type="button"
                 className="bw-map-result-item"
                 onClick={() => {
+                  suppressAutoSearchRef.current = true;
                   placePinAt(parseFloat(item.lat), parseFloat(item.lon), 16, false, formatted, meta);
                   setSearchResults([]);
                   setSearchTerm(formatted);

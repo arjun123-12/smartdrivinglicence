@@ -97,7 +97,20 @@ export default function Footer() {
               <div className="footer-bottom-legal-links">
                 <Link to="/privacy">Privacy Policy</Link>
                 <Link to="/terms">Terms &amp; Conditions</Link>
-                <Link to="/terms">Cancellation &amp; Lesson Credit Policy</Link>
+                <a
+                  href="https://www.erryimprints.com.au/storage/web-projects/3/NCuVhZLRTG9jhbLxx3BviGjkpi1hQQeJBnUe1Rjy.docx"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Cancellation &amp; Lesson Credit Policy
+                </a>
+                <a
+                  href="https://www.erryimprints.com.au/storage/web-projects/3/actCyNcaLMmgyvd2H16rkZ2c62rJ6sd6MBNtYf0f.txt"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Instructor Lesson Terms and Conditions
+                </a>
                 <span className="footer-imprint">Erry Imprints</span>
               </div>
             </div>

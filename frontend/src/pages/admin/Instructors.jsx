@@ -834,6 +834,7 @@ export default function AdminInstructors({ examinerModule = false }) {
                   <input
                     type="number"
                     step="0.5"
+                    min="1"
                     className="form-control"
                     required
                     value={formData.base_hourly_rate}
