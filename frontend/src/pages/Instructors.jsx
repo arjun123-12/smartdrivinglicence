@@ -4,16 +4,15 @@ import instructorService from '../services/instructorService';
 import bookingService from '../services/bookingService';
 import { extractArray, safeArray } from '../utils/apiHelpers';
 import { mockInstructors, mockLocations } from '../services/mockData';
-import ScrollReveal from '../components/effects/ScrollReveal';
 import PageHeading from '../components/typography/PageHeading';
-import { ShieldCheck, Award, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Award, ArrowRight, Calendar, UserRound } from 'lucide-react';
+import '../styles/provider-directory.css';
 
 export default function Instructors() {
   const [instructors, setInstructors] = useState([]);
   const [locations, setLocations] = useState([]);
   const [filterLocationId, setFilterLocationId] = useState('');
   const [loading, setLoading] = useState(true);
-  const [expandedAreasId, setExpandedAreasId] = useState(null);
 
   useEffect(() => {
     async function load() {
@@ -106,127 +105,18 @@ export default function Instructors() {
         {sections.map(({ id, title, examiner }) => {
           const providers = filtered.filter((inst) => Boolean(inst.is_examiner) === examiner);
           return (
-          <section key={id} aria-labelledby={id} style={{ marginBottom: '3rem' }}>
-            <h2 id={id} style={{ marginBottom: '1.25rem' }}>{title}</h2>
-        {providers.length === 0 ? (
-          <div className="card" style={{ padding: '3rem', textAlign: 'center' }}>
-            <p style={{ color: 'var(--color-text-muted)', margin: 0 }}>No {title.toLowerCase()} found for this area.</p>
-          </div>
-        ) : (
-          <div className="grid grid-3">
-            {providers.map((inst, idx) => {
-              const areas = [...new Set(safeArray(inst.locations).map((location) => location?.name).filter(Boolean))];
-              const bookingParams = new URLSearchParams({ instructor_id: String(inst.id) });
-              const locationId = filterLocationId || safeArray(inst.locations).find((location) =>
-                location?.id && Boolean(location.is_test_centre) === examiner
-              )?.id || inst.locations?.[0]?.id;
-              if (locationId) bookingParams.set('location_id', String(locationId));
-              return (
-              <ScrollReveal key={inst.id} direction="up" distance={30} delay={Math.min(idx, 5) * 0.08} style={{ height: '100%', minWidth: 0 }}>
-                  <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', height: '100%', margin: 0 }}>
-                    <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
-                      <img
-                        src={inst.profile_image}
-                        alt={inst.name}
-                        style={{ width: '80px', height: '80px', borderRadius: '50%', objectFit: 'cover', border: '3px solid var(--color-surface-subtle)', flexShrink: 0 }}
-                      />
-                      <div>
-                        <h3 style={{ fontSize: '1.25rem', marginBottom: '0.25rem' }}>{inst.name}</h3>
-                        {inst.is_examiner ? (
-                          <span className="badge badge-success" style={{ fontSize: '11px' }}>
-                            <Award size={12} /> Authorised VORT Examiner
-                          </span>
-                        ) : (
-                          <span className="badge badge-info" style={{ fontSize: '11px' }}>
-                            <ShieldCheck size={12} /> Accredited Instructor
-                          </span>
-                        )}
-                        {inst.examiner_accreditation_no && (
-                          <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                            Accreditation #{inst.examiner_accreditation_no}
-                          </div>
-                        )}
-                        {inst.experience_years && (
-                          <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-primary, #1B6C31)', marginTop: '0.25rem' }}>
-                            {inst.experience_years}+ Years Experience
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', lineHeight: 1.6, marginBottom: '0.75rem', flex: 1 }}>
-                      {inst.bio}
-                    </p>
-
-                    {/* Spoken Languages */}
-                    {inst.languages && (Array.isArray(inst.languages) ? inst.languages : [inst.languages]).length > 0 && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.75rem' }}>
-                        {(Array.isArray(inst.languages) ? inst.languages : [inst.languages]).map((lang) => (
-                          <span
-                            key={lang}
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: '12px',
-                              fontSize: '11px',
-                              fontWeight: 600,
-                              background: 'rgba(27, 108, 49, 0.08)',
-                              color: 'var(--color-primary, #1B6C31)',
-                            }}
-                          >
-                            {lang}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <div style={{ padding: '0.75rem', backgroundColor: 'var(--color-surface-subtle)', borderRadius: 'var(--radius-md)', fontSize: 'var(--font-size-xs)', marginBottom: '1.25rem' }}>
-                      <div><strong>Vehicle:</strong> {inst.car_year ? `${inst.car_year} ` : ''}{inst.car_make || ''} {inst.car_model || 'Dual Control Car'} ({inst.car_transmission ? (inst.car_transmission.charAt(0).toUpperCase() + inst.car_transmission.slice(1)) : 'Automatic'})</div>
-                      <div><strong>Qualifications:</strong> {inst.qualifications || 'Cert IV Transport & Logistics'}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minHeight: '1.75rem' }}>
-                        <strong style={{ flexShrink: 0 }}>Service areas</strong>
-                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {areas[0] || '—'}
-                        </span>
-                        {areas.length > 1 && (
-                          <button type="button" className="badge badge-success"
-                            aria-label={`${expandedAreasId === inst.id ? 'Hide' : 'Show'} service areas for ${inst.name}`}
-                            aria-expanded={expandedAreasId === inst.id}
-                            aria-controls={`instructor-areas-${inst.id}`}
-                            style={{ marginLeft: 'auto', flexShrink: 0, cursor: 'pointer' }}
-                            onClick={() => setExpandedAreasId((id) => id === inst.id ? null : inst.id)}>
-                            {expandedAreasId === inst.id ? 'Hide' : `+${areas.length - 1}`}
-                          </button>
-                        )}
-                      </div>
-                      {areas.length > 1 && (
-                        <ul id={`instructor-areas-${inst.id}`} hidden={expandedAreasId !== inst.id}
-                          style={{ maxHeight: '8rem', overflowY: 'auto', paddingLeft: '1.2rem', margin: '0.35rem 0 0.5rem' }}>
-                          {expandedAreasId === inst.id && areas.map((area) => <li key={area}>{area}</li>)}
-                        </ul>
-                      )}
-                      {examiner ? (
-                        inst.vort_test_rate > 0 && <div><strong>VORT Rate:</strong> ${inst.vort_test_rate} AUD</div>
-                      ) : (
-                        <div><strong>Hourly Rate:</strong> ${inst.base_hourly_rate || '85'} AUD</div>
-                      )}
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
-                      <Link
-                        to={`${examiner ? '/book-test' : '/book-lesson'}?${bookingParams}`}
-                        className={`button button-sm ${examiner ? 'button-accent' : 'button-primary'}`}
-                        style={{ flex: 1, textAlign: 'center' }}
-                      >
-                        {examiner ? 'Book VORT Test' : 'Book Lesson'} <ArrowRight size={14} />
-                      </Link>
-                    </div>
-                  </div>
-              </ScrollReveal>
-              );
-            })}
-          </div>
-        )}
-          </section>
+            <section key={id} aria-labelledby={id} className="provider-directory-section">
+              <h2 id={id}>{title}</h2>
+              {providers.length === 0 ? (
+                <p className="card">No {title.toLowerCase()} found for this area.</p>
+              ) : (
+                <div className="provider-directory-grid">
+                  {providers.map((provider) => (
+                    <ProviderCard key={provider.id} provider={provider} examiner={examiner} filterLocationId={filterLocationId} />
+                  ))}
+                </div>
+              )}
+            </section>
           );
         })}
       </div>
@@ -234,3 +124,112 @@ export default function Instructors() {
   );
 }
 
+
+function ProviderCard({ provider, examiner, filterLocationId }) {
+  const [panel, setPanel] = useState('');
+  const [date, setDate] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Australia/Adelaide' }).format(new Date()));
+  const [result, setResult] = useState(null);
+  const locations = safeArray(provider.locations);
+  const location = locations.find((item) => String(item.id) === filterLocationId)
+    || locations.find((item) => Boolean(item.is_test_centre) === examiner)
+    || locations[0];
+  const params = new URLSearchParams({ instructor_id: String(provider.id) });
+  if (location) params.set('location_id', String(location.id));
+  const bookingUrl = `${examiner ? '/book-test' : '/book-lesson'}?${params}`;
+  const rate = Number(examiner ? provider.vort_test_rate : provider.base_hourly_rate);
+  const completed = Number(examiner ? provider.completed_tests_count : provider.completed_lessons_count);
+  const languages = Array.isArray(provider.languages) ? provider.languages.join(', ') : provider.languages;
+  const availability = result?.date === date && result?.locationId === location?.id ? result : null;
+
+  async function checkTimes() {
+    if (!location || !date) return;
+    const query = { date, locationId: location.id };
+    setResult({ ...query, loading: true });
+    try {
+      const services = safeArray(await bookingService.getServices()).filter((service) =>
+        [true, 1, '1', 'true'].includes(service.is_test) === examiner
+      );
+      const service = services.find((item) => item.slug === (examiner ? 'vort-test' : 'first-lesson-assessment')) || services[0];
+      if (!service) throw new Error('Missing service');
+      const response = await bookingService.searchAvailability({
+        service_type_id: service.id, location_id: location.id, transmission: 'auto', date,
+      }, { allowMock: false });
+      const slots = safeArray(response.slots).filter((slot) => String(slot.instructor_id) === String(provider.id));
+      setResult((current) => current?.date === date && current.locationId === location.id ? { ...query, slots } : current);
+    } catch {
+      setResult((current) => current?.date === date && current.locationId === location.id ? { ...query, error: true } : current);
+    }
+  }
+
+  return (
+    <article className="provider-directory-card">
+      <div className="provider-directory-header">
+        {provider.profile_image
+          ? <img className="provider-directory-photo" src={provider.profile_image} alt="" loading="lazy" />
+          : <span className="provider-directory-photo" aria-hidden="true"><UserRound size={30} /></span>}
+        <div>
+          <div className="provider-directory-role">
+            {examiner ? <Award size={15} /> : <ShieldCheck size={15} />}
+            {examiner ? 'Authorised VORT Examiner' : 'Accredited Driving Instructor'}
+          </div>
+          <h3>{provider.name}</h3>
+          {completed > 0 && <p>{completed} completed {examiner ? 'tests' : 'lessons'}</p>}
+          {provider.experience_years > 0 && <p>{provider.experience_years}+ years of experience</p>}
+          {rate > 0 && <p className="provider-directory-rate">${rate.toFixed(2)} <span>{examiner ? 'per test' : 'per hour'}</span></p>}
+        </div>
+      </div>
+      <Link to={bookingUrl} className="button button-primary provider-directory-book">
+        {examiner ? 'Book VORT Test' : 'Book Driving Lesson'} <ArrowRight size={17} />
+      </Link>
+      <div className="provider-directory-actions">
+        <button type="button" className="button button-outline" aria-expanded={panel === 'profile'}
+          onClick={() => setPanel(panel === 'profile' ? '' : 'profile')}>View Profile</button>
+        <button type="button" className="button button-outline" aria-expanded={panel === 'availability'}
+          onClick={() => setPanel(panel === 'availability' ? '' : 'availability')}>
+          <Calendar size={16} /> Availability
+        </button>
+      </div>
+      {panel === 'profile' && (
+        <div className="provider-directory-details">
+          {provider.bio && <p>{provider.bio}</p>}
+          {provider.car_model && <p><strong>Vehicle</strong> {provider.car_model}</p>}
+          {provider.qualifications && <p><strong>Qualifications</strong> {provider.qualifications}</p>}
+          {provider.examiner_accreditation_no && <p><strong>Accreditation</strong> {provider.examiner_accreditation_no}</p>}
+          {languages && <p><strong>Languages</strong> {languages}</p>}
+          {provider.wwcc_verified && <p>WWCC verified</p>}
+          {locations.length > 0 && <p><strong>Service areas</strong> {[...new Set(locations.map((item) => item.name))].join(', ')}</p>}
+        </div>
+      )}
+      {panel === 'availability' && (
+        <div className="provider-directory-details">
+          {location ? (
+            <>
+              <p>{location.name}</p>
+              <label>Choose a date
+                <input type="date" className="form-control" value={date} onChange={(event) => {
+                  setDate(event.target.value);
+                  setResult(null);
+                }} />
+              </label>
+              <button type="button" className="button button-primary button-sm" onClick={checkTimes}
+                disabled={!date || availability?.loading}>
+                {availability?.loading ? 'Checking…' : 'Check times'}
+              </button>
+              <div role="status">
+                {availability?.error && <p>Availability could not be loaded. Please try again.</p>}
+                {availability?.slots?.length === 0 && <p>No times available on this date.</p>}
+                {availability?.slots?.length > 0 && (
+                  <ul className="provider-directory-times">
+                    {availability.slots.map((slot) => (
+                      <li key={slot.start_time}>{slot.display_time || slot.start_time.slice(11, 16)}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          ) : <p>This provider has no booking location listed.</p>}
+        </div>
+      )}
+    </article>
+  );
+}

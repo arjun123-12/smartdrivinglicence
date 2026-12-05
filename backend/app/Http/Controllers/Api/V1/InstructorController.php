@@ -13,7 +13,15 @@ class InstructorController extends Controller
     {
         $query = Instructor::where('is_active', true)
             ->whereIn('verification_status', ['approved', 'verified'])
-            ->with(['locations', 'examinerCredentials']);
+            ->with(['locations', 'examinerCredentials'])
+            ->withCount([
+                'bookings as completed_lessons_count' => fn ($bookings) => $bookings
+                    ->where('booking_status', 'completed')
+                    ->whereHas('serviceType', fn ($services) => $services->where('is_test', false)),
+                'bookings as completed_tests_count' => fn ($bookings) => $bookings
+                    ->where('booking_status', 'completed')
+                    ->whereHas('serviceType', fn ($services) => $services->where('is_test', true)),
+            ]);
 
         if ($request->filled('transmission')) {
             $trans = $request->input('transmission');
