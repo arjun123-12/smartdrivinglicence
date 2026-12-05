@@ -89,6 +89,7 @@ class PublicDataController extends Controller
 
         $settings = Setting::whereIn('key', $keys)->pluck('value', 'key');
         $settings['development_mode'] = (bool) config('services.site.development_mode', false);
+        $settings['vort_add_ons'] = config('booking.vort_add_ons', []);
 
         return response()->json([
             'status' => 'success',

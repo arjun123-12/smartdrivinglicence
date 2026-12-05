@@ -51,6 +51,38 @@ class StripePaymentService
         return $this->stripe;
     }
 
+    private function checkoutLineItems(Booking $booking, string $serviceName, string $instructorName): array
+    {
+        $addOns = $booking->vort_add_ons ?? [];
+        $totalCents = (int) round($booking->price_snapshot * 100);
+        $baseCents = $totalCents - array_sum(array_column($addOns, 'price_cents'));
+
+        $items = [[
+            'price_data' => [
+                'currency' => 'aud',
+                'product_data' => [
+                    'name' => "A1 Smart Driving: {$serviceName}",
+                    'description' => "Booking Ref: {$booking->booking_reference} | Instructor: {$instructorName}",
+                ],
+                'unit_amount' => $baseCents,
+            ],
+            'quantity' => 1,
+        ]];
+
+        foreach ($addOns as $addOn) {
+            $items[] = [
+                'price_data' => [
+                    'currency' => 'aud',
+                    'product_data' => ['name' => $addOn['name']],
+                    'unit_amount' => $addOn['price_cents'],
+                ],
+                'quantity' => 1,
+            ];
+        }
+
+        return $items;
+    }
+
     /**
      * Atomically hold slot, create/reuse pending booking, and create/reuse Stripe Checkout Session.
      */
@@ -122,6 +154,18 @@ class StripePaymentService
 
             // Calculate price strictly from server-side database models
             $service = ServiceType::findOrFail($validated['service_type_id']);
+            $addOnKeys = $validated['vort_add_ons'] ?? [];
+            abort_if($service->is_test && $addOnKeys !== [], 422, 'These add-ons are available with a driving lesson booking.');
+            $catalog = config('booking.vort_add_ons', []);
+            $addOns = [];
+            foreach ($addOnKeys as $key) {
+                abort_unless(isset($catalog[$key]), 422, 'An add-on is no longer available.');
+                $addOns[] = [
+                    'key' => $key,
+                    'name' => $catalog[$key]['name'],
+                    'price_cents' => $catalog[$key]['price_cents'],
+                ];
+            }
 
             $package = !empty($validated['package_id']) ? LessonPackage::find($validated['package_id']) : null;
 
@@ -151,7 +195,8 @@ class StripePaymentService
                 'end_time' => $endTime,
                 'timezone' => 'Australia/Adelaide',
                 'booking_status' => 'pending',
-                'price_snapshot' => $finalPrice,
+                'price_snapshot' => ((int) round($finalPrice * 100) + array_sum(array_column($addOns, 'price_cents'))) / 100,
+                ...($addOns !== [] ? ['vort_add_ons' => $addOns] : []),
                 'currency' => 'AUD',
                 'payment_status' => 'pending',
                 'expires_at' => $initialExpiry,
@@ -189,19 +234,7 @@ class StripePaymentService
                 'mode' => 'payment',
                 'client_reference_id' => $booking->booking_reference,
                 'customer_email' => $booking->customer?->email,
-                'line_items' => [
-                    [
-                        'price_data' => [
-                            'currency' => 'aud',
-                            'product_data' => [
-                                'name' => "A1 Smart Driving: {$serviceName}",
-                                'description' => "Booking Ref: {$booking->booking_reference} | Instructor: {$instructorName} | Date: " . $booking->start_time->format('d/m/Y g:i A'),
-                            ],
-                            'unit_amount' => $amountInCents,
-                        ],
-                        'quantity' => 1,
-                    ],
-                ],
+                'line_items' => $this->checkoutLineItems($booking, $serviceName, $instructorName),
                 'metadata' => [
                     'booking_id' => (string) $booking->id,
                     'booking_reference' => $booking->booking_reference,
@@ -349,19 +382,7 @@ class StripePaymentService
             'mode' => 'payment',
             'client_reference_id' => $booking->booking_reference,
             'customer_email' => $booking->customer?->email,
-            'line_items' => [
-                [
-                    'price_data' => [
-                        'currency' => 'aud',
-                        'product_data' => [
-                            'name' => "A1 Smart Driving: {$serviceName}",
-                            'description' => "Booking Ref: {$booking->booking_reference} | Instructor: {$instructorName}",
-                        ],
-                        'unit_amount' => $amountInCents,
-                    ],
-                    'quantity' => 1,
-                ],
-            ],
+            'line_items' => $this->checkoutLineItems($booking, $serviceName, $instructorName),
             'metadata' => [
                 'booking_id' => (string) $booking->id,
                 'booking_reference' => $booking->booking_reference,

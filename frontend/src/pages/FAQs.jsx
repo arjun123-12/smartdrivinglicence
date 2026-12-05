@@ -4,7 +4,6 @@ import api from '../services/api';
 import { extractArray, safeArray } from '../utils/apiHelpers';
 import { mockFaqs } from '../services/mockData';
 import ScrollReveal from '../components/effects/ScrollReveal';
-import TiltCard from '../components/effects/TiltCard';
 import MagneticButton from '../components/effects/MagneticButton';
 import PageHeading from '../components/typography/PageHeading';
 import { HelpCircle, ChevronDown, ChevronUp, ArrowRight, Sparkles } from 'lucide-react';
@@ -112,18 +111,16 @@ export default function FAQs() {
 
         {/* Still have questions banner */}
         <ScrollReveal direction="scale" distance={25} delay={0.2}>
-          <TiltCard maxTilt={6} scale={1.01}>
-            <div className="card glass-panel-3d" style={{ maxWidth: '850px', margin: '3rem auto 0 auto', padding: '2.5rem', textAlign: 'center', background: 'linear-gradient(135deg, rgba(27, 108, 49, 0.9) 0%, rgba(13, 38, 69, 0.9) 100%)', color: '#ffffff' }}>
-              <h3 style={{ color: '#ffffff', fontSize: '1.75rem', marginBottom: '0.5rem', fontWeight: 800 }}>Still Have Questions?</h3>
-              <p style={{ color: '#e2e8f0', marginBottom: '1.75rem', fontSize: '1.05rem', maxWidth: '550px', margin: '0 auto 1.75rem' }}>
-                Can't find the answer you're looking for? Chat with our accredited Adelaide booking coordinators.
-              </p>
-              <MagneticButton as={Link} to="/contact" variant="gold">
-                <span>Contact Support Team</span>
-                <ArrowRight size={16} />
-              </MagneticButton>
-            </div>
-          </TiltCard>
+          <div className="card" style={{ maxWidth: '850px', margin: '3rem auto 0', padding: '2.5rem', textAlign: 'center', background: 'linear-gradient(135deg, #1b6c31, #0d2645)', color: '#ffffff' }}>
+            <h3 style={{ color: '#ffffff', fontSize: '1.75rem', marginBottom: '0.5rem', fontWeight: 800 }}>Still Have Questions?</h3>
+            <p style={{ color: '#e2e8f0', fontSize: '1.05rem', maxWidth: '550px', margin: '0 auto 1.75rem' }}>
+              Can't find the answer you're looking for? Chat with our accredited Adelaide booking coordinators.
+            </p>
+            <MagneticButton as={Link} to="/contact" variant="gold">
+              <span>Contact Support Team</span>
+              <ArrowRight size={16} />
+            </MagneticButton>
+          </div>
         </ScrollReveal>
       </div>
     </div>

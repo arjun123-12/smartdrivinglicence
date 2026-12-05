@@ -18,6 +18,7 @@ class Booking extends Model
         'timezone',
         'booking_status',
         'price_snapshot',
+        'vort_add_ons',
         'currency',
         'payment_status',
         'expires_at',
@@ -34,6 +35,7 @@ class Booking extends Model
         'cancelled_at' => 'datetime',
         'expires_at' => 'datetime',
         'price_snapshot' => 'decimal:2',
+        'vort_add_ons' => 'array',
     ];
 
     public function customer()

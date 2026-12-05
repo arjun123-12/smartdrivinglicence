@@ -341,6 +341,14 @@ export default function AdminBookings({ type = '' }) {
                     </td>
                     <td>
                       <div style={{ fontWeight: 700 }}>${b.price_snapshot} AUD</div>
+                      {Array.isArray(b.vort_add_ons) && b.vort_add_ons.length > 0 && (
+                        <div className="form-hint">
+                          <strong>VORT add-ons</strong>
+                          <ul style={{ paddingInlineStart: '1rem', marginBottom: '0.25rem' }}>
+                            {b.vort_add_ons.map((item) => <li key={item.key}>{item.name}</li>)}
+                          </ul>
+                        </div>
+                      )}
                       <span className={`badge ${b.booking_status === 'confirmed' ? 'badge-success' : b.booking_status === 'cancelled' ? 'badge-danger' : 'badge-warning'}`}>
                         {b.booking_status}
                       </span>

@@ -146,7 +146,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const hasPreselectedPackage = forcedIsTest === false && packages.some((pkg) => String(pkg.id) === requestedPackageId);
   const packageStep = mapFirstBooking ? (hasPreselectedPackage ? null : scheduleStep + 1) : 2;
   const detailsStep = mapFirstBooking ? (packageStep ?? scheduleStep) + 1 : 4;
-  const payStep = detailsStep + 1;
+  const [addOnCatalog, setAddOnCatalog] = useState({});
+  const [selectedAddOnKeys, setSelectedAddOnKeys] = useState([]);
+  const hasAddOnStep = forcedIsTest === false && Object.keys(addOnCatalog).length > 0;
+  const addOnStep = hasAddOnStep ? detailsStep + 1 : null;
+  const payStep = (addOnStep ?? detailsStep) + 1;
   const confirmedStep = payStep + 1;
 
   // Selections
@@ -241,6 +245,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           bookingService.getLocations({}, { allowMock: false }),
           packageService.getPackages(),
           instructorService.getInstructors(),
+          bookingService.getPublicSettings(),
         ]);
 
         const servicesRes = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
@@ -262,6 +267,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setPackages(packagesRes);
         setSelectedPackageId(!forcedIsTest && safeArray(packagesRes).some((pkg) => String(pkg.id) === requestedPackageId) ? requestedPackageId : '');
         setCatalogInstructors(instructorsRes);
+        const catalog = results[4].status === 'fulfilled' ? results[4].value?.vort_add_ons : null;
+        setAddOnCatalog(catalog && typeof catalog === 'object' ? catalog : {});
 
         let serviceToSelect = null;
         if (searchParams.get('service_id')) {
@@ -605,6 +612,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     selectedService?.default_duration_minutes || selectedService?.duration_minutes || (isTestService ? 90 : 60)
   );
   const activePrice = Number((selectedPackage ? selectedPackage.current_price : selectedService?.default_price) ?? 0);
+  const selectedAddOns = hasAddOnStep
+    ? selectedAddOnKeys.filter((key) => addOnCatalog[key]).map((key) => ({ key, ...addOnCatalog[key] }))
+    : [];
+  const totalPrice = (Math.round(activePrice * 100) + selectedAddOns.reduce((sum, item) => sum + item.price_cents, 0)) / 100;
   const regularPrice = Math.max(activePrice, Number(selectedPackage?.original_price ?? activePrice));
 
   const discountAmount = Math.max(0, regularPrice - activePrice);
@@ -733,6 +744,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setErrorMessage('Please enter a valid email address.');
         return;
       }
+      goToStep(addOnStep ?? payStep);
+      return;
+    }
+
+    if (step === addOnStep) {
       goToStep(payStep);
       return;
     }
@@ -756,6 +772,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         instructor_id: selectedSlot.instructor_id,
         location_id: selectedLocationId || selectedSlot.location_id,
         package_id: selectedPackage?.id,
+        vort_add_ons: selectedAddOns.map((item) => item.key),
         start_time: selectedSlot.start_time,
         end_time: selectedSlot.end_time,
         notes: customerDetails.notes,
@@ -781,7 +798,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const stepLabels = mapFirstBooking
     ? forcedIsTest
       ? ['Location', 'Examiner', 'Date & Time', 'Test Option', 'Details', 'Pay']
-      : ['Location', 'Instructor', 'Date & Time', ...(hasPreselectedPackage ? [] : ['Package']), 'Details', 'Pay']
+      : ['Location', 'Instructor', 'Date & Time', ...(hasPreselectedPackage ? [] : ['Package']), 'Details', ...(hasAddOnStep ? ['Add-ons'] : []), 'Pay']
     : ['Time', 'Package', 'Notes', 'Details', 'Pay'];
   const stepsMeta = stepLabels.map((label, index) => ({ num: index + 1, label }));
 
@@ -1661,6 +1678,38 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           )}
 
           {/* ===================== STEP 5: REVIEW & PAY ===================== */}
+          {step === addOnStep && (
+            <div>
+              <h2 className="bw-main-title">VORT Test Add-ons</h2>
+              <p className="bw-field-hint">Optional extras. Our team will confirm any test-day appointments separately.</p>
+              <div className="bw-option-list">
+                {Object.entries(addOnCatalog).map(([key, item]) => {
+                  const selected = selectedAddOnKeys.includes(key);
+                  return (
+                    <label key={key} className={selected ? 'bw-option-card bw-add-on-option is-selected' : 'bw-option-card bw-add-on-option'}>
+                      <input type="checkbox" checked={selected} onChange={() => setSelectedAddOnKeys((current) =>
+                        current.includes(key) ? current.filter((value) => value !== key) : [...current, key]
+                      )} />
+                      <span>
+                        <strong className="bw-option-title">{item.name}</strong>
+                        <span className="bw-option-desc">{item.description}</span>
+                      </span>
+                      <span className="bw-option-price">${formatCurrencyShort(item.price_cents / 100)}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <button type="button" className="bw-back-link" onClick={() => goToStep(detailsStep)}>
+                <ArrowLeft size={15} /> Back to Details
+              </button>
+              <div className="bw-mobile-continue">
+                <button type="button" className="bw-continue-btn" onClick={handleContinue}>
+                  Continue to Payment <ArrowRight size={17} />
+                </button>
+              </div>
+            </div>
+          )}
+
           {step === payStep && selectedSlot && (
             <div>
               <h2 className="bw-main-title">Review &amp; complete booking</h2>
@@ -1715,10 +1764,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               <button
                 type="button"
                 disabled={processingPayment}
-                onClick={() => goToStep(detailsStep)}
+                onClick={() => goToStep(addOnStep ?? detailsStep)}
                 className="bw-back-link"
               >
-                <ArrowLeft size={15} /> Back to Details
+                <ArrowLeft size={15} /> {hasAddOnStep ? 'Back to Add-ons' : 'Back to Details'}
               </button>
 
               <div className="bw-mobile-continue">
@@ -1731,7 +1780,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   <CreditCard size={17} />
                   {processingPayment
                     ? 'Redirecting to Stripe...'
-                    : `Pay $${formatCurrencyShort(activePrice)} AUD`}
+                    : `Pay $${formatCurrencyShort(totalPrice)} AUD`}
                 </button>
               </div>
             </div>
@@ -1783,11 +1832,18 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
                 <hr className="bw-divider" />
 
+                {selectedAddOns.map((item) => (
+                  <div className="bw-summary-item-row bw-summary-add-on" key={item.key}>
+                    <span>{item.name}</span>
+                    <strong>${formatCurrencyShort(item.price_cents / 100)}</strong>
+                  </div>
+                ))}
+
                 <div className="bw-total-row">
                   <div>
                     <div className="bw-total-label">Total due</div>
                   </div>
-                  <div className="bw-total-amount">${formatCurrencyShort(activePrice)}</div>
+                  <div className="bw-total-amount">${formatCurrencyShort(totalPrice)}</div>
                 </div>
 
                 <hr className="bw-divider" />
@@ -1823,13 +1879,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                       <span>
                         {processingPayment
                           ? 'Redirecting to Stripe...'
-                          : `Pay $${formatCurrencyShort(activePrice)}`}
+                          : `Pay $${formatCurrencyShort(totalPrice)}`}
                       </span>
                       <ArrowRight size={16} />
                     </>
                   ) : (
                     <>
-                      <span>Continue</span>
+                      <span>{step === addOnStep ? 'Continue to Payment' : 'Continue'}</span>
                       <ArrowRight size={16} />
                     </>
                   )}

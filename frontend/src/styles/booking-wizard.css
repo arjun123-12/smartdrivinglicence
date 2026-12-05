@@ -726,6 +726,29 @@
   gap: 0.75rem;
 }
 
+.bw-add-on-option {
+  align-items: center;
+}
+
+.bw-add-on-option input {
+  flex-shrink: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--color-primary, #1b6c31);
+}
+
+.bw-add-on-option > span:nth-child(2) {
+  flex: 1;
+}
+
+.bw-add-on-option .bw-option-desc {
+  display: block;
+}
+
+.bw-summary-add-on {
+  padding-bottom: 0.55rem;
+}
+
 .bw-instructor-grid,
 .bw-package-grid {
   display: grid;
