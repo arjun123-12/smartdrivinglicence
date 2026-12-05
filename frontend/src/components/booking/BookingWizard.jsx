@@ -630,7 +630,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     preferredInstructorId || String(selectedSlot?.instructor_id ?? bookingInstructors[0]?.id ?? '');
   const realInstructor =
     selectableProviders.find((inst) => String(inst.id) === displayedInstructorId) ||
-    safeArray(bookingInstructors).find((inst) => String(inst.id) === displayedInstructorId);
+    safeArray(bookingInstructors).find((inst) => String(inst.id) === displayedInstructorId) ||
+    safeArray(catalogInstructors).find((inst) => String(inst.id) === displayedInstructorId);
   const selectedPreferredProvider = preferredInstructorId
     ? selectableProviders.find((inst) => String(inst.id) === preferredInstructorId)
     : null;
@@ -638,6 +639,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const displayedInstructor = mapFirstBooking && !preferredInstructorId ? null : showDemoProvider ? demoBookingProvider : realInstructor;
   const providerLanguages = safeArray(displayedInstructor?.languages);
   const providerCar = displayedInstructor?.car_model || selectedSlot?.car_model;
+  const scheduleHeadingRef = useRef(null);
+  const completedBookings = isTestService ? displayedInstructor?.completed_tests_count : displayedInstructor?.completed_lessons_count;
   const providerTransmission = displayedInstructor?.car_transmission || selectedSlot?.car_transmission;
 
   // Pricing calculations for Order Summary
@@ -821,6 +824,75 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     : defaultServiceSlug === 'first-lesson-assessment'
     ? 'When works for your first lesson?'
     : 'When works for your driving lesson?';
+
+  const renderProviderProfile = (inline = false) => (
+    <section className={inline ? "bw-provider-box bw-provider-box--inline" : "bw-provider-box"} aria-label="Selected provider profile">
+      <div className="bw-provider-row">
+        {displayedInstructor?.profile_image ? (
+          <img src={displayedInstructor.profile_image} alt="" className="bw-provider-avatar" />
+        ) : (
+          <span className="bw-provider-avatar" aria-hidden="true"><User size={21} /></span>
+        )}
+        <div>
+          <span className="bw-provider-kicker">{showDemoProvider ? 'Demo' : preferredInstructorId ? 'Selected' : 'Featured'} {providerLabel}</span>
+          <strong>{displayedInstructor?.name || selectedSlot?.instructor_name}</strong>
+          {mapFirstBooking && Number(isTestService ? displayedInstructor?.vort_test_rate : displayedInstructor?.base_hourly_rate) > 0 && (
+            <div>${formatCurrencyShort(isTestService ? displayedInstructor.vort_test_rate : displayedInstructor.base_hourly_rate)} {isTestService ? 'per test' : 'per hour'}</div>
+          )}
+        </div>
+      </div>
+
+      {providerCar && (
+        <div className="bw-provider-row bw-provider-car">
+          {displayedInstructor?.vehicle_photo_url ? (
+            <img src={displayedInstructor.vehicle_photo_url} alt="" className="bw-provider-avatar" />
+          ) : (
+            <span className="bw-provider-avatar" aria-hidden="true"><Car size={21} /></span>
+          )}
+          <div>
+            <span className="bw-provider-kicker">Your car</span>
+            <strong>{providerCar}</strong>
+            {providerTransmission && <div>{providerTransmission === 'auto' ? 'Automatic' : providerTransmission}</div>}
+          </div>
+          {displayedInstructor?.vehicle_photo_url && (
+            <a className="bw-provider-view" href={displayedInstructor.vehicle_photo_url} target="_blank"
+              rel="noreferrer" aria-label={'View photo of ' + providerCar}>
+              View <ChevronRight size={15} aria-hidden="true" />
+            </a>
+          )}
+        </div>
+      )}
+
+      <ul className="bw-provider-chips" aria-label="Provider credentials and experience">
+        {displayedInstructor?.wwcc_verified && (
+          <li className="bw-provider-verified"><ShieldCheck size={14} aria-hidden="true" /> WWCC verified</li>
+        )}
+        {Number.isInteger(completedBookings) && (
+          <li><Check size={14} aria-hidden="true" /> {completedBookings} completed {isTestService ? 'tests' : 'lessons'}</li>
+        )}
+        {providerLanguages.length > 0 && (
+          <li title={providerLanguages.join(', ')}>{providerLanguages.length} {providerLanguages.length === 1 ? 'language' : 'languages'}</li>
+        )}
+      </ul>
+
+      {(displayedInstructor?.bio || providerLanguages.length > 0) && (
+        <details open={inline || undefined} className="bw-provider-about" key={displayedInstructor?.id || displayedInstructor?.name}>
+          <summary>About {displayedInstructor?.name}</summary>
+          {displayedInstructor?.bio && <p>{displayedInstructor.bio}</p>}
+          {providerLanguages.length > 0 && <p>Languages: {providerLanguages.join(', ')}</p>}
+        </details>
+      )}
+      {inline && (
+          <button type="button" className="button button-primary bw-profile-availability" onClick={() => {
+            scheduleHeadingRef.current?.focus({ preventScroll: true });
+            scheduleHeadingRef.current?.scrollIntoView({ block: 'start' });
+          }}>
+            <Calendar size={16} aria-hidden="true" /> View Availability
+          </button>
+        )}
+        {showDemoProvider && <small>Sample details for local preview.</small>}
+    </section>
+  );
 
   const renderNotes = () => (
     <div className="bw-step-card-panel">
@@ -1397,8 +1469,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   ))}
                 </div>
               )}
+              {preferredInstructorId && displayedInstructor && renderProviderProfile(true)}
               <section className="bw-schedule-panel" aria-labelledby="bw-schedule-title">
-                <h3 id="bw-schedule-title">Choose Date and Timing</h3>
+                <h3 id="bw-schedule-title" ref={scheduleHeadingRef} tabIndex={-1}>Choose Date and Timing</h3>
                 {renderSchedule()}
               </section>
               <button type="button" className="bw-back-link" onClick={() => goToStep(1)}>
@@ -1864,66 +1937,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           </aside>
         )}
 
-        {step <= payStep && (!mapFirstBooking || step > 1) && (displayedInstructor || selectedSlot) && (
-          <div className="bw-provider-box">
-            <div className="bw-provider-row">
-              {displayedInstructor?.profile_image ? (
-                <img src={displayedInstructor.profile_image} alt="" className="bw-provider-avatar" />
-              ) : (
-                <span className="bw-provider-avatar" aria-hidden="true"><User size={21} /></span>
-              )}
-              <div>
-                <span className="bw-provider-kicker">{showDemoProvider ? 'Demo' : selectedSlot ? 'Your' : 'Featured'} {providerLabel}</span>
-                <strong>{displayedInstructor?.name || selectedSlot?.instructor_name}</strong>
-                {mapFirstBooking && Number(isTestService ? displayedInstructor?.vort_test_rate : displayedInstructor?.base_hourly_rate) > 0 && (
-                  <div>${formatCurrencyShort(isTestService ? displayedInstructor.vort_test_rate : displayedInstructor.base_hourly_rate)} {isTestService ? 'per test' : 'per hour'}</div>
-                )}
-              </div>
-            </div>
-
-            {providerCar && (
-              <div className="bw-provider-row bw-provider-car">
-                {displayedInstructor?.vehicle_photo_url ? (
-                  <img src={displayedInstructor.vehicle_photo_url} alt="" className="bw-provider-avatar" />
-                ) : (
-                  <span className="bw-provider-avatar" aria-hidden="true"><Car size={21} /></span>
-                )}
-                <div>
-                  <span className="bw-provider-kicker">Your car</span>
-                  <strong>{providerCar}</strong>
-                  {providerTransmission && <div>{providerTransmission === 'auto' ? 'Automatic' : providerTransmission}</div>}
-                </div>
-                {displayedInstructor?.vehicle_photo_url && (
-                  <a className="bw-provider-view" href={displayedInstructor.vehicle_photo_url} target="_blank"
-                    rel="noreferrer" aria-label={'View photo of ' + providerCar}>
-                    View <ChevronRight size={15} aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-            )}
-
-            <ul className="bw-provider-chips" aria-label="Provider credentials and experience">
-              {displayedInstructor?.wwcc_verified && (
-                <li className="bw-provider-verified"><ShieldCheck size={14} aria-hidden="true" /> WWCC verified</li>
-              )}
-              {Number.isInteger(displayedInstructor?.completed_lessons_count) && (
-                <li><Check size={14} aria-hidden="true" /> {displayedInstructor.completed_lessons_count} lessons</li>
-              )}
-              {providerLanguages.length > 0 && (
-                <li title={providerLanguages.join(', ')}>{providerLanguages.length} {providerLanguages.length === 1 ? 'language' : 'languages'}</li>
-              )}
-            </ul>
-
-            {(displayedInstructor?.bio || providerLanguages.length > 0) && (
-              <details className="bw-provider-about" key={displayedInstructor?.id || displayedInstructor?.name}>
-                <summary>About {displayedInstructor?.name}</summary>
-                {displayedInstructor?.bio && <p>{displayedInstructor.bio}</p>}
-                {providerLanguages.length > 0 && <p>Languages: {providerLanguages.join(', ')}</p>}
-              </details>
-            )}
-            {showDemoProvider && <small>Sample details for local preview.</small>}
-          </div>
-        )}
+        {step <= payStep && (!mapFirstBooking || step > scheduleStep) && (displayedInstructor || selectedSlot) && renderProviderProfile()}
       </div>
     </div>
   );

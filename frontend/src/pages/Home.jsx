@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import bookingService from '../services/bookingService';
 import packageService from '../services/packageService';
 import instructorService from '../services/instructorService';
@@ -45,7 +45,6 @@ import {
 } from 'lucide-react';
 
 export default function Home() {
-  const navigate = useNavigate();
 
   // Search widget states
   const [locations, setLocations] = useState([]);
@@ -57,7 +56,6 @@ export default function Home() {
   const [heroConfig, setHeroConfig] = useState({});
 
   const [searchLocation, setSearchLocation] = useState('');
-  const [searchService, setSearchService] = useState('1'); // default VORT test
   const [pinnedAddress, setPinnedAddress] = useState('');
 
   useEffect(() => {
@@ -109,30 +107,15 @@ export default function Home() {
     loadData();
   }, []);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    const selectedSrv = safeArray(services).find((s) => s.id?.toString() === searchService?.toString());
-    const isTest = [true, 1, '1', 'true'].includes(selectedSrv?.is_test);
-    const targetRoute = isTest ? '/book-test' : '/book-lesson';
-    const params = new URLSearchParams();
-    if (searchLocation) params.set('location_id', searchLocation);
-    if (searchService) params.set('service_id', searchService);
-    navigate(`${targetRoute}?${params.toString()}`);
-  };
-
   return (
     <div>
       {/* 1. HERO SECTION */}
       <Hero
         locations={locations}
-        services={services}
         searchLocation={searchLocation}
         setSearchLocation={setSearchLocation}
-        searchService={searchService}
-        setSearchService={setSearchService}
         pinnedAddress={pinnedAddress}
         setPinnedAddress={setPinnedAddress}
-        handleSearchSubmit={handleSearchSubmit}
         heroConfig={heroConfig}
       />
 

@@ -1256,6 +1256,31 @@
   background: var(--color-surface-subtle, #f1f6f2);
 }
 
+.bw-provider-box--inline {
+  margin-block: 1.15rem;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  border-inline-start: 4px solid var(--color-primary, #1b6c31);
+  background: #fff;
+}
+
+.bw-provider-box--inline > .bw-provider-row:first-child .bw-provider-avatar {
+  width: clamp(3.75rem, 15vw, 5rem);
+  height: clamp(3.75rem, 15vw, 5rem);
+}
+
+.bw-provider-box--inline > .bw-provider-row:first-child strong {
+  display: block;
+  font-size: 1.25rem;
+}
+
+.bw-profile-availability {
+  width: 100%;
+}
+
+#bw-schedule-title {
+  scroll-margin-top: 6rem;
+}
+
 .bw-provider-row {
   display: flex;
   align-items: center;
