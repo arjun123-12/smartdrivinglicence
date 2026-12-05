@@ -1337,6 +1337,10 @@
   .bw-mobile-continue {
     display: block;
   }
+
+  .bw-summary-continue {
+    display: none;
+  }
 }
 
 @media (max-width: 720px) {

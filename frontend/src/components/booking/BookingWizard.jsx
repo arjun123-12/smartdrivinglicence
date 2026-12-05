@@ -131,15 +131,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const navigate = useNavigate();
   const { user } = useAuth();
 
-  // Wizard Steps: 1 (Time), 2 (Package), 3 (Test day), 4 (Details), 5 (Pay), 6 (Confirmed)
   const [step, setStep] = useState(1);
   const mapFirstBooking = forcedIsTest !== null;
   const providerStep = 2;
   const scheduleStep = 3;
-  const packageStep = mapFirstBooking ? scheduleStep + 1 : 2;
-  const detailsStep = mapFirstBooking ? packageStep + 1 : 4;
-  const payStep = detailsStep + 1;
-  const confirmedStep = payStep + 1;
 
   // Catalog data
   const [services, setServices] = useState([]);
@@ -147,10 +142,16 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [packages, setPackages] = useState([]);
   const [catalogInstructors, setCatalogInstructors] = useState([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
+  const requestedPackageId = searchParams.get('package_id') ?? '';
+  const hasPreselectedPackage = forcedIsTest === false && packages.some((pkg) => String(pkg.id) === requestedPackageId);
+  const packageStep = mapFirstBooking ? (hasPreselectedPackage ? null : scheduleStep + 1) : 2;
+  const detailsStep = mapFirstBooking ? (packageStep ?? scheduleStep) + 1 : 4;
+  const payStep = detailsStep + 1;
+  const confirmedStep = payStep + 1;
 
   // Selections
   const [selectedServiceId, setSelectedServiceId] = useState('');
-  const [selectedPackageId, setSelectedPackageId] = useState(() => searchParams.get('package_id') || '');
+  const [selectedPackageId, setSelectedPackageId] = useState('');
   const [selectedLocationId, setSelectedLocationId] = useState('');
   const [selectedTransmission] = useState('auto');
 
@@ -259,6 +260,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setServices(filteredServices);
         setLocations(locationsRes);
         setPackages(packagesRes);
+        setSelectedPackageId(!forcedIsTest && safeArray(packagesRes).some((pkg) => String(pkg.id) === requestedPackageId) ? requestedPackageId : '');
         setCatalogInstructors(instructorsRes);
 
         let serviceToSelect = null;
@@ -308,7 +310,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       }
     }
     init();
-  }, [defaultServiceSlug, forcedIsTest, linkedInstructorId, mapFirstBooking, searchParams]);
+  }, [defaultServiceSlug, forcedIsTest, linkedInstructorId, mapFirstBooking, requestedPackageId, searchParams]);
 
   const showAvailability = !mapFirstBooking || step >= 2;
   useEffect(() => {
@@ -704,7 +706,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setErrorMessage('Please choose an available time slot to continue.');
         return;
       }
-      goToStep(packageStep);
+      goToStep(packageStep ?? detailsStep);
       return;
     }
 
@@ -758,7 +760,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         service_type_id: selectedServiceId || selectedSlot.service_type_id,
         instructor_id: selectedSlot.instructor_id,
         location_id: selectedLocationId || selectedSlot.location_id,
-        package_id: selectedPackageId || undefined,
+        package_id: selectedPackage?.id,
         start_time: selectedSlot.start_time,
         end_time: selectedSlot.end_time,
         notes: customerDetails.notes,
@@ -784,7 +786,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const stepLabels = mapFirstBooking
     ? forcedIsTest
       ? ['Location', 'Examiner', 'Date & Time', 'Test Option', 'Details', 'Pay']
-      : ['Location', 'Instructor', 'Date & Time', 'Package', 'Details', 'Pay']
+      : ['Location', 'Instructor', 'Date & Time', ...(hasPreselectedPackage ? [] : ['Package']), 'Details', 'Pay']
     : ['Time', 'Package', 'Notes', 'Details', 'Pay'];
   const stepsMeta = stepLabels.map((label, index) => ({ num: index + 1, label }));
 
@@ -1440,7 +1442,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               <button type="button" className="bw-back-link" onClick={() => goToStep(1)}>
                 <ArrowLeft size={15} /> Back to Location
               </button>
-              {!preferredInstructorId && (
+              {!(preferredInstructorId && displayedInstructor) && (
                 <div className="bw-mobile-continue">
                   <button type="button" onClick={handleContinue} className="bw-continue-btn">
                     Continue <ArrowRight size={17} />
@@ -1651,8 +1653,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
               {mapFirstBooking && renderNotes()}
 
-              <button type="button" onClick={() => goToStep(mapFirstBooking ? packageStep : 3)} className="bw-back-link">
-                <ArrowLeft size={15} /> {mapFirstBooking ? 'Back to Package' : 'Back to Test Day'}
+              <button type="button" onClick={() => goToStep(mapFirstBooking ? packageStep ?? scheduleStep : 3)} className="bw-back-link">
+                <ArrowLeft size={15} /> {hasPreselectedPackage ? 'Back to Date & Time' : mapFirstBooking ? 'Back to Package' : 'Back to Test Day'}
               </button>
 
               <div className="bw-mobile-continue">
@@ -1815,11 +1817,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   ))}
                 </ul>
 
-                <button
+                {!(mapFirstBooking && step === providerStep && preferredInstructorId && displayedInstructor) && <button
                   type="button"
                   disabled={processingPayment}
                   onClick={handleContinue}
-                  className="bw-continue-btn"
+                  className="bw-continue-btn bw-summary-continue"
                 >
                   {step === payStep ? (
                     <>
@@ -1836,7 +1838,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                       <ArrowRight size={16} />
                     </>
                   )}
-                </button>
+                </button>}
               </div>
             </div>
 
