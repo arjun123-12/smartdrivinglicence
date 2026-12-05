@@ -132,9 +132,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   // Wizard Steps: 1 (Time), 2 (Package), 3 (Test day), 4 (Details), 5 (Pay), 6 (Confirmed)
   const [step, setStep] = useState(1);
-  const mapFirstLesson = forcedIsTest === false;
-  const packageStep = mapFirstLesson ? 4 : 2;
-  const detailsStep = mapFirstLesson ? 5 : 4;
+  const mapFirstBooking = forcedIsTest !== null;
+  const scheduleStep = 2;
+  const packageStep = mapFirstBooking ? scheduleStep + 1 : 2;
+  const detailsStep = mapFirstBooking ? packageStep + 1 : 4;
   const payStep = detailsStep + 1;
   const confirmedStep = payStep + 1;
 
@@ -279,7 +280,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setPreferredInstructorId(linkedProvider ? linkedInstructorId : '');
         const initialLoc = locParam
           ? safeArray(locationsRes).find((l) => l.id?.toString() === locParam)
-          : (linkedProvider || mapFirstLesson) ? undefined : locationsRes[0];
+          : (linkedProvider || mapFirstBooking) ? undefined : locationsRes[0];
 
         if (initialLoc) {
           setSelectedLocationId(initialLoc.id.toString());
@@ -300,7 +301,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setPackages(mockPackages);
         setCatalogInstructors(mockInstructors);
         if (fallbackServices.length > 0) setSelectedServiceId(fallbackServices[0].id.toString());
-        if (!mapFirstLesson && mockLocations.length > 0) {
+        if (!mapFirstBooking && mockLocations.length > 0) {
           setSelectedLocationId(mockLocations[0].id.toString());
           setLocationQuery(mockLocations[0].name.toUpperCase());
         }
@@ -309,9 +310,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       }
     }
     init();
-  }, [defaultServiceSlug, forcedIsTest, linkedInstructorId, mapFirstLesson, searchParams]);
+  }, [defaultServiceSlug, forcedIsTest, linkedInstructorId, mapFirstBooking, searchParams]);
 
-  const showAvailability = !mapFirstLesson || step >= 2;
+  const showAvailability = !mapFirstBooking || step >= 2;
   useEffect(() => {
     if (showAvailability && selectedServiceId && selectedLocationId && selectedDate) {
       fetchSlots();
@@ -344,7 +345,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       setAvailableSlots(slots);
       setBookingInstructors(instructors);
       setPreferredInstructorId((id) =>
-        mapFirstLesson || !id ||
+        mapFirstBooking || !id ||
         id === linkedInstructorId ||
         instructors.some((instructor) => String(instructor.id) === id) ||
         slots.some((slot) => String(slot.instructor_id) === id)
@@ -623,7 +624,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     return { morning, afternoon, evening };
   }, [matchingSlots]);
 
-  const lessonInstructors = selectableProviders.filter((instructor) => availableProviders.has(instructor.id));
+  const locationProviders = selectableProviders.filter((instructor) => availableProviders.has(instructor.id));
 
   const displayedInstructorId =
     preferredInstructorId || String(selectedSlot?.instructor_id ?? bookingInstructors[0]?.id ?? '');
@@ -634,7 +635,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     ? selectableProviders.find((inst) => String(inst.id) === preferredInstructorId)
     : null;
   const showDemoProvider = import.meta.env.DEV && !selectedLocationId && !loadingSlots && availableProviders.size === 0;
-  const displayedInstructor = mapFirstLesson && !preferredInstructorId ? null : showDemoProvider ? demoBookingProvider : realInstructor;
+  const displayedInstructor = mapFirstBooking && !preferredInstructorId ? null : showDemoProvider ? demoBookingProvider : realInstructor;
   const providerLanguages = safeArray(displayedInstructor?.languages);
   const providerCar = displayedInstructor?.car_model || selectedSlot?.car_model;
   const providerTransmission = displayedInstructor?.car_transmission || selectedSlot?.car_transmission;
@@ -680,9 +681,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const handleSelectService = (svc) => {
     setSelectedPackageId('');
     setSelectedServiceId(svc.id.toString());
-    if (mapFirstLesson && svc.id.toString() !== selectedServiceId) {
+    if (mapFirstBooking && svc.id.toString() !== selectedServiceId) {
       setSelectedSlot(null);
-    } else if (!mapFirstLesson && selectedSlot) {
+    } else if (!mapFirstBooking && selectedSlot) {
       const mins = Number(svc.default_duration_minutes || svc.duration_minutes || 60);
       setSelectedSlot((prev) =>
         prev
@@ -712,10 +713,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     setErrorMessage('');
     if (step === 1) {
       if (!selectedLocationId) {
-        setErrorMessage(mapFirstLesson ? 'Please select your lesson location on the map.' : 'Please select your suburb or test centre first.');
+        setErrorMessage(mapFirstBooking ? 'Please select your booking location on the map.' : 'Please select your suburb or test centre first.');
         return;
       }
-      if (!mapFirstLesson && !selectedSlot) {
+      if (!mapFirstBooking && !selectedSlot) {
         setErrorMessage('Please choose an available time slot to continue.');
         return;
       }
@@ -723,16 +724,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       return;
     }
 
-    if (mapFirstLesson && step === 2) {
-      if (!preferredInstructorId || !lessonInstructors.some((instructor) => instructor.id === preferredInstructorId)) {
-        setErrorMessage('Please choose a driving instructor to continue.');
+    if (mapFirstBooking && step === 2) {
+      if (!preferredInstructorId || !locationProviders.some((instructor) => instructor.id === preferredInstructorId)) {
+        setErrorMessage(isTestService ? 'Please choose an examiner to continue.' : 'Please choose an instructor to continue.');
         return;
       }
-      goToStep(3);
-      return;
     }
 
-    if (mapFirstLesson && step === 3) {
+    if (mapFirstBooking && step === scheduleStep) {
       if (!selectedSlot) {
         setErrorMessage('Please choose an available time slot to continue.');
         return;
@@ -746,16 +745,16 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setErrorMessage('Please choose a driving service option.');
         return;
       }
-      if (mapFirstLesson && !selectedSlot) {
-        goToStep(3);
-        setErrorMessage('Please choose a time for the selected lesson option.');
+      if (mapFirstBooking && !selectedSlot) {
+        goToStep(scheduleStep);
+        setErrorMessage('Please choose a time for the selected booking option.');
         return;
       }
-      goToStep(mapFirstLesson ? detailsStep : 3);
+      goToStep(mapFirstBooking ? detailsStep : 3);
       return;
     }
 
-    if (!mapFirstLesson && step === 3) {
+    if (!mapFirstBooking && step === 3) {
       goToStep(detailsStep);
       return;
     }
@@ -774,7 +773,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   const handlePayAndBookStripe = async () => {
     if (!selectedSlot) {
-      goToStep(mapFirstLesson ? 3 : 1);
+      goToStep(mapFirstBooking ? scheduleStep : 1);
       setErrorMessage('Please select a date and time slot before paying.');
       return;
     }
@@ -810,8 +809,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     }
   };
 
-  const stepLabels = mapFirstLesson
-    ? ['Location', 'Instructor', 'Date & Time', 'Package', 'Details', 'Pay']
+  const stepLabels = mapFirstBooking
+    ? forcedIsTest
+      ? ['Location', 'Examiner & Time', 'Test Option', 'Details', 'Pay']
+      : ['Location', 'Instructor & Time', 'Package', 'Details', 'Pay']
     : ['Time', 'Package', 'Notes', 'Details', 'Pay'];
   const stepsMeta = stepLabels.map((label, index) => ({ num: index + 1, label }));
 
@@ -947,8 +948,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           <Clock size={32} color="var(--color-text-muted)" />
           <h4>No available slots on {formatAdelaideDate(selectedDate)}</h4>
           <p>
-            {mapFirstLesson
-              ? 'Try another date or go back to choose a different instructor.'
+            {mapFirstBooking
+              ? 'Try another date or choose a different provider.'
               : preferredInstructorId
               ? `Try another date or select "Any available ${providerLabel.toLowerCase()}".`
               : 'Try selecting another day in the calendar strip above.'}
@@ -1109,9 +1110,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           {/* ===================== STEP 1: TIME & SUBURB ===================== */}
           {step === 1 && (
             <div>
-              <h2 className="bw-main-title">{mapFirstLesson ? 'Where would you like your lesson?' : mainHeadingStep1}</h2>
+              <h2 className="bw-main-title">{mapFirstBooking ? (isTestService ? 'Choose your VORT test location' : 'Where would you like your lesson?') : mainHeadingStep1}</h2>
 
-              {!mapFirstLesson && (
+              {!mapFirstBooking && (
                 <>
               <div className="bw-top-fields-grid">
                 {/* Suburb or Postcode Search Combobox */}
@@ -1336,7 +1337,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 </>
               )}
 
-              {(mapFirstLesson || showStep1Map) && (
+              {(mapFirstBooking || showStep1Map) && (
                 <div className="bw-step1-map-panel">
                   <Suspense
                     fallback={
@@ -1356,7 +1357,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 </div>
               )}
 
-              {!mapFirstLesson && renderSchedule()}
+              {!mapFirstBooking && renderSchedule()}
 
               <div className="bw-mobile-continue">
                 <button type="button" onClick={handleContinue} className="bw-continue-btn">
@@ -1366,16 +1367,16 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
             </div>
           )}
 
-          {mapFirstLesson && (step === 2 || step === 3) && (
+          {mapFirstBooking && step === scheduleStep && (
             <div>
-              <h2 className="bw-main-title">{step === 2 ? 'Choose your driving instructor' : 'Choose your date and time'}</h2>
-              {step === 3 ? renderSchedule() : loadingSlots ? (
-                <p role="status">Loading instructors…</p>
-              ) : lessonInstructors.length === 0 ? (
-                <p>No instructors are available for this pickup location.</p>
+              <h2 className="bw-main-title">{isTestService ? 'Choose your VORT examiner' : 'Choose your driving instructor'}</h2>
+              {loadingSlots ? (
+                <p role="status">Loading {providerLabel.toLowerCase()}s…</p>
+              ) : locationProviders.length === 0 ? (
+                <p>No {providerLabel.toLowerCase()}s are available for this location.</p>
               ) : (
-                <div className="bw-instructor-grid" aria-label="Driving instructors">
-                  {lessonInstructors.map((instructor) => (
+                <div className="bw-instructor-grid" aria-label={isTestService ? 'VORT examiners' : 'Driving instructors'}>
+                  {locationProviders.map((instructor) => (
                     <button
                       key={instructor.id}
                       type="button"
@@ -1396,8 +1397,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   ))}
                 </div>
               )}
-              <button type="button" className="bw-back-link" onClick={() => goToStep(step - 1)}>
-                <ArrowLeft size={15} /> {step === 2 ? 'Back to Location' : 'Back to Instructor'}
+              <section className="bw-schedule-panel" aria-labelledby="bw-schedule-title">
+                <h3 id="bw-schedule-title">Choose Date and Timing</h3>
+                {renderSchedule()}
+              </section>
+              <button type="button" className="bw-back-link" onClick={() => goToStep(1)}>
+                <ArrowLeft size={15} /> Back to Location
               </button>
               <div className="bw-mobile-continue">
                 <button type="button" onClick={handleContinue} className="bw-continue-btn">
@@ -1490,7 +1495,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 </div>
               )}
 
-              <button type="button" onClick={() => goToStep(mapFirstLesson ? 3 : 1)} className="bw-back-link">
+              <button type="button" onClick={() => goToStep(mapFirstBooking ? scheduleStep : 1)} className="bw-back-link">
                 <ArrowLeft size={15} /> Back to Time
               </button>
 
@@ -1503,7 +1508,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           )}
 
           {/* ===================== STEP 3: BOOKING NOTES ===================== */}
-          {!mapFirstLesson && step === 3 && (
+          {!mapFirstBooking && step === 3 && (
             <div>
               <h2 className="bw-main-title">{isTestService ? 'Test day notes' : 'Lesson notes'}</h2>
               {renderNotes()}
@@ -1591,10 +1596,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 </div>
               </div>
 
-              {mapFirstLesson && renderNotes()}
+              {mapFirstBooking && renderNotes()}
 
-              <button type="button" onClick={() => goToStep(mapFirstLesson ? packageStep : 3)} className="bw-back-link">
-                <ArrowLeft size={15} /> {mapFirstLesson ? 'Back to Package' : 'Back to Test Day'}
+              <button type="button" onClick={() => goToStep(mapFirstBooking ? packageStep : 3)} className="bw-back-link">
+                <ArrowLeft size={15} /> {mapFirstBooking ? 'Back to Package' : 'Back to Test Day'}
               </button>
 
               <div className="bw-mobile-continue">
@@ -1737,7 +1742,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
                 <hr className="bw-divider" />
 
-                {selectedSlot && (!mapFirstLesson || step > 1) && (
+                {selectedSlot && (!mapFirstBooking || step > 1) && (
                   <div className="bw-selected-slot-chip">
                     <strong>
                       {formatAdelaideDate(selectedSlot.start_time)} · {formatPillTime(selectedSlot)}
@@ -1859,7 +1864,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           </aside>
         )}
 
-        {step <= payStep && (!mapFirstLesson || step > 1) && (displayedInstructor || selectedSlot) && (
+        {step <= payStep && (!mapFirstBooking || step > 1) && (displayedInstructor || selectedSlot) && (
           <div className="bw-provider-box">
             <div className="bw-provider-row">
               {displayedInstructor?.profile_image ? (
@@ -1870,8 +1875,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               <div>
                 <span className="bw-provider-kicker">{showDemoProvider ? 'Demo' : selectedSlot ? 'Your' : 'Featured'} {providerLabel}</span>
                 <strong>{displayedInstructor?.name || selectedSlot?.instructor_name}</strong>
-                {mapFirstLesson && Number(displayedInstructor?.base_hourly_rate) > 0 && (
-                  <div>${formatCurrencyShort(displayedInstructor.base_hourly_rate)}/hour</div>
+                {mapFirstBooking && Number(isTestService ? displayedInstructor?.vort_test_rate : displayedInstructor?.base_hourly_rate) > 0 && (
+                  <div>${formatCurrencyShort(isTestService ? displayedInstructor.vort_test_rate : displayedInstructor.base_hourly_rate)} {isTestService ? 'per test' : 'per hour'}</div>
                 )}
               </div>
             </div>
