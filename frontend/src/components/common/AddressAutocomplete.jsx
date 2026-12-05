@@ -1,6 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, MapPin } from 'lucide-react';
-import { searchAustralianAddresses, searchLocalSuburbs } from '../../utils/addressSearch';
+import {
+  resolveAddressSuggestion,
+  searchAustralianAddresses,
+  searchLocalSuburbs,
+} from '../../utils/addressSearch';
 
 export default function AddressAutocomplete({
   id,
@@ -102,7 +106,7 @@ export default function AddressAutocomplete({
           setLoading(false);
         }
       }
-    }, 260);
+    }, 180);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -110,12 +114,32 @@ export default function AddressAutocomplete({
     };
   }, [value, minChars, limit, mode, biasSouthAustralia]);
 
-  const pickSuggestion = (item) => {
+  const pickSuggestion = async (item) => {
     suppressOpenRef.current = true;
     setOpen(false);
     setSuggestions([]);
     setActiveIndex(-1);
-    onSelect?.(item);
+
+    const immediateText =
+      mode === 'suburb'
+        ? item.suburb || item.primaryText || item.formatted
+        : item.street_address || item.primaryText || item.formatted;
+    if (immediateText) {
+      onChange?.(immediateText);
+    }
+
+    if (!item.magicKey || (item.lat != null && item.lng != null)) {
+      onSelect?.(item);
+      return;
+    }
+
+    try {
+      const resolved = await resolveAddressSuggestion(item);
+      suppressOpenRef.current = true;
+      onSelect?.(resolved || item);
+    } catch {
+      onSelect?.(item);
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -165,28 +189,33 @@ export default function AddressAutocomplete({
 
       {open && suggestions.length > 0 && (
         <div className="sd-address-dropdown" role="listbox" aria-label="Address suggestions">
-          {suggestions.map((item, idx) => (
-            <button
-              key={item.id || `${item.formatted}-${idx}`}
-              type="button"
-              role="option"
-              aria-selected={idx === activeIndex}
-              className={`sd-address-option ${idx === activeIndex ? 'is-active' : ''}`}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                pickSuggestion(item);
-              }}
-            >
-              <MapPin size={14} className="sd-address-option-icon" />
-              <div className="sd-address-option-text">
-                <span className="sd-address-option-main">{item.formatted}</span>
-                {item.display_name && item.display_name !== item.formatted && (
-                  <span className="sd-address-option-sub">{item.display_name}</span>
-                )}
-              </div>
-              {item.is_test_centre && <span className="sd-address-option-tag">DIT Hub</span>}
-            </button>
-          ))}
+          {suggestions.map((item, idx) => {
+            const mainLabel = item.primaryText || item.formatted;
+            const subLabel =
+              item.secondaryText ||
+              (item.display_name && item.display_name !== mainLabel ? item.display_name : '');
+
+            return (
+              <button
+                key={item.id || `${item.formatted}-${idx}`}
+                type="button"
+                role="option"
+                aria-selected={idx === activeIndex}
+                className={`sd-address-option ${idx === activeIndex ? 'is-active' : ''}`}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickSuggestion(item);
+                }}
+              >
+                <MapPin size={14} className="sd-address-option-icon" />
+                <div className="sd-address-option-text">
+                  <span className="sd-address-option-main">{mainLabel}</span>
+                  {subLabel && <span className="sd-address-option-sub">{subLabel}</span>}
+                </div>
+                {item.is_test_centre && <span className="sd-address-option-tag">DIT Hub</span>}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

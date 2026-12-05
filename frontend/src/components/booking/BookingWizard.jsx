@@ -9,6 +9,7 @@ import instructorService from '../../services/instructorService';
 import paymentService from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
+import { resolveAddressSuggestion, searchAustralianAddresses } from '../../utils/addressSearch';
 import { mockServices, mockLocations, mockPackages, mockInstructors } from '../../services/mockData';
 import {
   Calendar,
@@ -160,8 +161,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   // Location combobox state
   const [locationQuery, setLocationQuery] = useState('');
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
+  const [remoteAddressSuggestions, setRemoteAddressSuggestions] = useState([]);
+  const [loadingRemoteAddresses, setLoadingRemoteAddresses] = useState(false);
   const [showStep1Map, setShowStep1Map] = useState(true);
   const locationWrapRef = useRef(null);
+  const addressAbortRef = useRef(null);
+  const addressDebounceRef = useRef(null);
 
   // Slot lookup state
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -409,6 +414,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
     if (meta && Array.isArray(locations) && locations.length > 0) {
       const sub = (meta.suburb || '').toLowerCase().trim();
+      const city = (meta.city || '').toLowerCase().trim();
       const pc = String(meta.postcode || '').trim();
       let matched = null;
       if (sub) {
@@ -422,11 +428,95 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       if (!matched && pc) {
         matched = locations.find((l) => String(l.postcode || '').trim() === pc);
       }
-      if (matched?.id && matched.id.toString() !== selectedLocationId) {
-        setSelectedLocationId(matched.id.toString());
-        setLocationQuery(matched.name.toUpperCase());
-        setSelectedSlot(null);
+      if (!matched && city) {
+        matched = locations.find(
+          (l) =>
+            l.name?.toLowerCase().trim() === city ||
+            l.name?.toLowerCase().includes(city) ||
+            city.includes(l.name?.toLowerCase().trim())
+        );
       }
+      if (!matched && /^\d{4}$/.test(pc)) {
+        const targetPc = Number(pc);
+        matched = [...locations].sort(
+          (a, b) =>
+            Math.abs(Number(a.postcode || 5000) - targetPc) -
+            Math.abs(Number(b.postcode || 5000) - targetPc)
+        )[0];
+      }
+      if (matched?.id) {
+        if (matched.id.toString() !== selectedLocationId) {
+          setSelectedLocationId(matched.id.toString());
+          setSelectedSlot(null);
+        }
+        setLocationQuery(matched.name.toUpperCase());
+      }
+    }
+  };
+
+  // Fetch street / address prefix suggestions for Step 1 location combobox
+  useEffect(() => {
+    const q = locationQuery.trim();
+    const currentLocName = selectedLocation?.name?.toLowerCase() || '';
+
+    if (addressDebounceRef.current) clearTimeout(addressDebounceRef.current);
+    if (addressAbortRef.current) addressAbortRef.current.abort();
+
+    if (!locationDropdownOpen || q.length < 2 || q.toLowerCase() === currentLocName) {
+      setRemoteAddressSuggestions([]);
+      setLoadingRemoteAddresses(false);
+      return;
+    }
+
+    addressDebounceRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      addressAbortRef.current = controller;
+      setLoadingRemoteAddresses(true);
+      try {
+        const results = await searchAustralianAddresses(q, {
+          limit: 6,
+          biasSouthAustralia: true,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setRemoteAddressSuggestions(Array.isArray(results) ? results : []);
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setRemoteAddressSuggestions([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingRemoteAddresses(false);
+        }
+      }
+    }, 180);
+
+    return () => {
+      if (addressDebounceRef.current) clearTimeout(addressDebounceRef.current);
+      if (addressAbortRef.current) addressAbortRef.current.abort();
+    };
+  }, [locationQuery, locationDropdownOpen, selectedLocation]);
+
+  const handleSelectRemoteLocation = async (item) => {
+    setLocationDropdownOpen(false);
+    setRemoteAddressSuggestions([]);
+    try {
+      const resolved = await resolveAddressSuggestion(item);
+      const data = resolved || item;
+      handleStep1MapSelect(data.formatted, {
+        suburb: data.suburb,
+        city: data.city,
+        postcode: data.postcode,
+        lat: data.lat,
+        lng: data.lng,
+      });
+    } catch {
+      handleStep1MapSelect(item.formatted, {
+        suburb: item.suburb,
+        city: item.city,
+        postcode: item.postcode,
+      });
     }
   };
 
@@ -815,37 +905,62 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   </div>
 
                   {locationDropdownOpen && (
-                    <div className="bw-location-dropdown" role="listbox" aria-label="Available suburbs">
-                      {filteredLocations.length === 0 ? (
+                    <div className="bw-location-dropdown" role="listbox" aria-label="Available suburbs and addresses">
+                      {filteredLocations.map((loc) => {
+                        const isSel = loc.id?.toString() === selectedLocationId;
+                        return (
+                          <button
+                            key={loc.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isSel}
+                            className={`bw-location-option ${isSel ? 'is-selected' : ''}`}
+                            onClick={() => {
+                              setSelectedLocationId(loc.id.toString());
+                              setLocationQuery(loc.name.toUpperCase());
+                              setLocationDropdownOpen(false);
+                              setSelectedSlot(null);
+                            }}
+                          >
+                            <span>
+                              <strong>{loc.name}</strong> · SA {loc.postcode}
+                            </span>
+                            {Boolean(loc.is_test_centre) && (
+                              <span className="bw-location-hub-tag">DIT Test Hub</span>
+                            )}
+                          </button>
+                        );
+                      })}
+
+                      {remoteAddressSuggestions.map((addr, idx) => (
+                        <button
+                          key={addr.id || `remote-${idx}`}
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          className="bw-location-option"
+                          onClick={() => handleSelectRemoteLocation(addr)}
+                        >
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+                            <MapPin size={14} style={{ color: 'var(--color-primary, #1B6C31)', flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <strong>{addr.primaryText || addr.formatted}</strong>
+                              {addr.secondaryText ? (
+                                <span style={{ color: 'var(--color-text-muted)', marginLeft: '0.35rem', fontSize: '0.8rem' }}>
+                                  {addr.secondaryText}
+                                </span>
+                              ) : null}
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+
+                      {filteredLocations.length === 0 && remoteAddressSuggestions.length === 0 && (
                         <div style={{ padding: '0.65rem 0.75rem', fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
-                          No matching Adelaide suburbs found.
+                          {loadingRemoteAddresses
+                            ? 'Searching Australian addresses...'
+                            : 'No matching Adelaide suburbs or addresses found.'}
                         </div>
-                      ) : (
-                        filteredLocations.map((loc) => {
-                          const isSel = loc.id?.toString() === selectedLocationId;
-                          return (
-                            <button
-                              key={loc.id}
-                              type="button"
-                              role="option"
-                              aria-selected={isSel}
-                              className={`bw-location-option ${isSel ? 'is-selected' : ''}`}
-                              onClick={() => {
-                                setSelectedLocationId(loc.id.toString());
-                                setLocationQuery(loc.name.toUpperCase());
-                                setLocationDropdownOpen(false);
-                                setSelectedSlot(null);
-                              }}
-                            >
-                              <span>
-                                <strong>{loc.name}</strong> · SA {loc.postcode}
-                              </span>
-                              {Boolean(loc.is_test_centre) && (
-                                <span className="bw-location-hub-tag">DIT Test Hub</span>
-                              )}
-                            </button>
-                          );
-                        })
                       )}
                     </div>
                   )}

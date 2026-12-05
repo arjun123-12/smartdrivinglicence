@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, MapPin, Plus, Search, X } from 'lucide-react';
 import api from '../../services/api';
-import { searchAustralianAddresses } from '../../utils/addressSearch';
+import { resolveAddressSuggestion, searchAustralianAddresses } from '../../utils/addressSearch';
 
 const states = { NSW: 'New South Wales', VIC: 'Victoria', QLD: 'Queensland', WA: 'Western Australia',
   SA: 'South Australia', TAS: 'Tasmania', ACT: 'Australian Capital Territory', NT: 'Northern Territory' };
@@ -56,12 +56,12 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
       setMessage('');
       try {
         const parsed = await searchAustralianAddresses(clean, {
-          limit: 5,
+          limit: 6,
           biasSouthAustralia: false,
           signal: controller.signal,
         });
         if (!controller.signal.aborted) {
-          setResults(parsed.map((item) => item.raw).filter(Boolean));
+          setResults(parsed);
         }
       } catch (err) {
         if (err?.name !== 'AbortError') {
@@ -72,7 +72,7 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
           setSearching(false);
         }
       }
-    }, 260);
+    }, 180);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -88,10 +88,9 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
     setResults([]);
     setMessage('');
     try {
-      const parsed = await searchAustralianAddresses(query.trim(), { limit: 5, biasSouthAustralia: false });
-      const addresses = parsed.map((item) => item.raw).filter(Boolean);
-      setResults(addresses);
-      if (!addresses.length) setMessage('No matching Australian address. Try adding a postcode or enter the details below.');
+      const parsed = await searchAustralianAddresses(query.trim(), { limit: 6, biasSouthAustralia: false });
+      setResults(parsed);
+      if (!parsed.length) setMessage('No matching Australian address. Try adding a postcode or enter the details below.');
     } catch {
       setMessage('Address search is unavailable. You can enter the location manually below.');
     } finally {
@@ -99,19 +98,42 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
     }
   };
 
-  const useAddress = (result) => {
+  const useAddress = async (result) => {
     suppressAutoRef.current = true;
-    const address = result.address || {};
-    const regionCode = (address['ISO3166-2-lvl4'] || address.state_code || '').replace(/^AU-/, '').toUpperCase();
+    setResults([]);
+    const resolved = await resolveAddressSuggestion(result);
+    const item = resolved || result;
+    const address = item.address || {};
+    const regionCode = (
+      item.state ||
+      address['ISO3166-2-lvl4'] ||
+      address.state_code ||
+      ''
+    )
+      .replace(/^AU-/i, '')
+      .toUpperCase();
     setDraft({
       ...draft,
-      name: address.suburb || address.city_district || address.town || address.village || address.hamlet || address.city || '',
-      city: address.city || address.town || address.municipality || address.village || '',
-      street_address: [address.house_number, address.road || address.pedestrian].filter(Boolean).join(' '),
-      postcode: /^\d{4}$/.test(address.postcode || '') ? address.postcode : '',
-      state: states[regionCode] ? regionCode : Object.keys(states).find((key) => states[key] === address.state) || '',
+      name:
+        item.suburb ||
+        address.suburb ||
+        address.city_district ||
+        address.town ||
+        address.village ||
+        address.hamlet ||
+        address.city ||
+        '',
+      city: item.city || address.city || address.town || address.municipality || address.village || '',
+      street_address:
+        item.street_address ||
+        [address.house_number, address.road || address.pedestrian].filter(Boolean).join(' '),
+      postcode: /^\d{4}$/.test(item.postcode || address.postcode || '')
+        ? item.postcode || address.postcode
+        : '',
+      state: states[regionCode]
+        ? regionCode
+        : Object.keys(states).find((key) => states[key] === address.state) || '',
     });
-    setResults([]);
     setMessage('Address selected. Review the location details before saving.');
   };
 
@@ -212,11 +234,14 @@ export default function ProviderLocationPicker({ locations, selectedIds, onChang
             <Search size={14} /> {searching ? 'Searching…' : 'Find address'}
           </button>
           <small style={{ marginLeft: '0.5rem' }}>Address data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></small>
-          {results.map((result) => (
-            <button type="button" key={result.place_id} className="button button-sm button-outline"
+          {results.map((result, idx) => (
+            <button type="button" key={result.id || result.place_id || idx} className="button button-sm button-outline"
               style={{ display: 'block', width: '100%', whiteSpace: 'normal', textAlign: 'left', marginTop: '0.4rem' }}
               onClick={() => useAddress(result)}>
-              {result.display_name}
+              <strong>{result.primaryText || result.formatted || result.display_name}</strong>
+              {result.secondaryText ? (
+                <span style={{ color: '#64748b', marginLeft: '6px' }}>{result.secondaryText}</span>
+              ) : null}
             </button>
           ))}
           {message && <p role="status">{message}</p>}

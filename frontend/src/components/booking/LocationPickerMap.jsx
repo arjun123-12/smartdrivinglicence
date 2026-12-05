@@ -3,7 +3,11 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/booking-wizard.css';
 import { MapPin, Navigation, Search, Loader2, Building2 } from 'lucide-react';
-import { searchAustralianAddresses, searchLocalSuburbs } from '../../utils/addressSearch';
+import {
+  resolveAddressSuggestion,
+  searchAustralianAddresses,
+  searchLocalSuburbs,
+} from '../../utils/addressSearch';
 
 // Coordinates for official SA DIT Test Hubs & key Adelaide suburbs
 const ADELAIDE_COORDS = {
@@ -307,10 +311,16 @@ export default function LocationPickerMap({
       const preset = ADELAIDE_COORDS[loc.suburb.toLowerCase()];
       return preset
         ? {
+            id: loc.id,
             place_id: loc.id,
             display_name: preset.address,
-            lat: String(preset.lat),
-            lon: String(preset.lng),
+            primaryText: loc.suburb,
+            secondaryText: `${loc.test_centre_name ? `${loc.test_centre_name} · ` : ''}SA ${loc.postcode}`,
+            formatted: preset.address,
+            lat: preset.lat,
+            lng: preset.lng,
+            suburb: loc.suburb,
+            postcode: loc.postcode,
             address: { suburb: loc.suburb, postcode: loc.postcode, state_code: 'SA' },
           }
         : null;
@@ -333,22 +343,12 @@ export default function LocationPickerMap({
         });
         if (controller.signal.aborted) return;
 
-        const mapped = remote.map((r) => ({
-          place_id: r.id,
-          display_name: r.display_name,
-          lat: String(r.lat),
-          lon: String(r.lng),
-          address: r.address,
-          formatted: r.formatted,
-          suburb: r.suburb,
-          postcode: r.postcode,
-        }));
-
-        const merged = [...mapped];
-        const seen = new Set(merged.map((m) => m.display_name.toLowerCase()));
+        const merged = [...remote];
+        const seen = new Set(merged.map((m) => (m.formatted || m.display_name || '').toLowerCase()));
         for (const loc of localQuick) {
-          if (!seen.has(loc.display_name.toLowerCase())) {
-            seen.add(loc.display_name.toLowerCase());
+          const key = (loc.formatted || loc.display_name || '').toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
             merged.push(loc);
           }
         }
@@ -362,7 +362,7 @@ export default function LocationPickerMap({
           setSearching(false);
         }
       }
-    }, 260);
+    }, 180);
 
     return () => {
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
@@ -370,7 +370,35 @@ export default function LocationPickerMap({
     };
   }, [searchTerm]);
 
-  // Search street / place via Nominatim (manual Enter / Find button)
+  const handleSelectSearchResult = async (item) => {
+    suppressAutoSearchRef.current = true;
+    setSearchResults([]);
+    setSearching(true);
+    setMapNotice('');
+    try {
+      const resolved = await resolveAddressSuggestion(item);
+      const latNum = Number(resolved?.lat);
+      const lngNum = Number(resolved?.lng);
+      if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) {
+        setMapNotice('Could not pinpoint that exact street on the map. Try clicking your area on the map.');
+        return;
+      }
+      const formattedLabel = resolved.formatted || item.formatted || item.display_name;
+      placePinAt(latNum, lngNum, 16, false, formattedLabel, {
+        suburb: resolved.suburb || item.suburb || '',
+        postcode: resolved.postcode || item.postcode || '',
+        lat: latNum,
+        lng: lngNum,
+      });
+      setSearchTerm(formattedLabel);
+    } catch {
+      setMapNotice('Address lookup hit a network delay. Try clicking on the map to place your pin.');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  // Search street / place via address search (manual Enter / Find button)
   const handleMapSearch = async (e) => {
     if (e) e.preventDefault();
     const q = searchTerm.trim();
@@ -386,30 +414,10 @@ export default function LocationPickerMap({
       const results = await searchAustralianAddresses(q, { limit: 6, biasSouthAustralia: true });
       if (!Array.isArray(results) || results.length === 0) {
         setMapNotice('No matching street or place found in South Australia. Try clicking directly on the map.');
-      } else if (results.length === 1 && results[0].lat != null && results[0].lng != null) {
-        const item = results[0];
-        suppressAutoSearchRef.current = true;
-        placePinAt(item.lat, item.lng, 16, false, item.formatted, {
-          suburb: item.suburb,
-          postcode: item.postcode,
-          lat: item.lat,
-          lng: item.lng,
-        });
-        setSearchTerm(item.formatted);
-        setSearchResults([]);
+      } else if (results.length === 1) {
+        await handleSelectSearchResult(results[0]);
       } else {
-        setSearchResults(
-          results.map((r) => ({
-            place_id: r.id,
-            display_name: r.display_name,
-            lat: String(r.lat),
-            lon: String(r.lng),
-            address: r.address,
-            formatted: r.formatted,
-            suburb: r.suburb,
-            postcode: r.postcode,
-          }))
-        );
+        setSearchResults(results);
       }
     } catch {
       setMapNotice('Address search is temporarily busy. Click anywhere on the map to pin your location.');
@@ -485,21 +493,22 @@ export default function LocationPickerMap({
       {searchResults.length > 0 && (
         <div className="bw-map-results">
           {searchResults.map((item, idx) => {
-            const { formatted, meta } = formatNominatimAddress(item, parseFloat(item.lat), parseFloat(item.lon));
+            const mainLabel = item.primaryText || item.formatted || item.display_name;
+            const subLabel = item.secondaryText || '';
             return (
               <button
-                key={item.place_id || idx}
+                key={item.id || item.place_id || idx}
                 type="button"
                 className="bw-map-result-item"
-                onClick={() => {
-                  suppressAutoSearchRef.current = true;
-                  placePinAt(parseFloat(item.lat), parseFloat(item.lon), 16, false, formatted, meta);
-                  setSearchResults([]);
-                  setSearchTerm(formatted);
-                }}
+                onClick={() => handleSelectSearchResult(item)}
               >
                 <MapPin size={14} />
-                <span>{item.display_name}</span>
+                <span className="bw-map-result-text">
+                  <strong style={{ color: '#0D2645', fontWeight: 650 }}>{mainLabel}</strong>
+                  {subLabel ? (
+                    <span style={{ color: '#64748b', marginLeft: '6px', fontSize: '0.8rem' }}>{subLabel}</span>
+                  ) : null}
+                </span>
               </button>
             );
           })}
