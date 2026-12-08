@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import AddressAutocomplete from '../components/common/AddressAutocomplete';
-import { UserPlus, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 export default function Register() {
   const { register } = useAuth();
@@ -11,10 +10,6 @@ export default function Register() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    phone: '',
-    suburb: '',
-    postcode: '',
-    licence_type: 'learner',
     password: '',
     password_confirmation: '',
   });
@@ -81,11 +76,8 @@ export default function Register() {
           </Link>
 
           <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--color-secondary, #0D2645)', marginBottom: '0.35rem' }}>
-            Create Learner Account
+            Create an Account
           </h1>
-          <p style={{ color: 'var(--color-text-muted, #5A6E7F)', fontSize: '0.9rem' }}>
-            Join A1 Smart Driving to book lessons, schedule your VORT, and track progress
-          </p>
         </div>
 
         {errorMessage && (
@@ -97,9 +89,11 @@ export default function Register() {
 
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label">Full Name *</label>
+            <label className="form-label" htmlFor="register-name">Full Name *</label>
             <input
+              id="register-name"
               type="text"
+              autoComplete="name"
               className="form-control"
               required
               value={formData.name}
@@ -108,80 +102,27 @@ export default function Register() {
             />
           </div>
 
-          <div className="grid grid-2">
-            <div className="form-group">
-              <label className="form-label">Email Address *</label>
-              <input
-                type="email"
-                className="form-control"
-                required
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="name@example.com"
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Mobile Phone *</label>
-              <input
-                type="tel"
-                className="form-control"
-                required
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                placeholder="0412 345 678"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-2">
-            <div className="form-group">
-              <label className="form-label">Adelaide Suburb</label>
-              <AddressAutocomplete
-                mode="suburb"
-                value={formData.suburb}
-                onChange={(val) => setFormData((prev) => ({ ...prev, suburb: val }))}
-                onSelect={(item) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    suburb: item.suburb || item.formatted,
-                    postcode: item.postcode || prev.postcode,
-                  }))
-                }
-                placeholder="Start typing suburb (e.g. Campbelltown)..."
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Postcode</label>
-              <input
-                type="text"
-                className="form-control"
-                value={formData.postcode}
-                onChange={(e) => setFormData({ ...formData, postcode: e.target.value })}
-                placeholder="e.g. 5074"
-              />
-            </div>
-          </div>
-
           <div className="form-group">
-            <label className="form-label">Current Licence Type</label>
-            <select
-              className="form-select"
-              value={formData.licence_type}
-              onChange={(e) => setFormData({ ...formData, licence_type: e.target.value })}
-            >
-              <option value="learner">SA Learner Permit (L-Plate)</option>
-              <option value="provisional_1">P1 Provisional</option>
-              <option value="international">Overseas / International Licence</option>
-            </select>
+            <label className="form-label" htmlFor="register-email">Email Address *</label>
+            <input
+              id="register-email"
+              type="email"
+              autoComplete="email"
+              className="form-control"
+              required
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="name@example.com"
+            />
           </div>
 
           <div className="grid grid-2">
             <div className="form-group">
-              <label className="form-label">Password *</label>
+              <label className="form-label" htmlFor="register-password">Password *</label>
               <input
+                id="register-password"
                 type="password"
+                autoComplete="new-password"
                 className="form-control"
                 required
                 minLength="8"
@@ -192,9 +133,11 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Confirm Password *</label>
+              <label className="form-label" htmlFor="register-password-confirmation">Confirm Password *</label>
               <input
+                id="register-password-confirmation"
                 type="password"
+                autoComplete="new-password"
                 className="form-control"
                 required
                 minLength="8"
@@ -211,7 +154,7 @@ export default function Register() {
             className="button button-primary button-full button-lg"
             style={{ marginTop: '1rem' }}
           >
-            {loading ? 'Creating Account...' : 'Complete Registration'}
+            {loading ? 'Creating Account...' : 'Sign Up'}
           </button>
         </form>
 
