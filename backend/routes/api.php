@@ -109,6 +109,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/instructors', [AdminInstructorController::class, 'index']);
         Route::post('/instructors', [AdminInstructorController::class, 'store']);
+        Route::delete('/instructors/{id}/documents/{type}', [AdminInstructorController::class, 'destroyDocument']);
         Route::get('/instructors/{id}/review', [AdminInstructorController::class, 'reviewApplication']);
         Route::post('/instructors/{id}/approve', [AdminInstructorController::class, 'approveApplication']);
         Route::post('/instructors/{id}/request-changes', [AdminInstructorController::class, 'requestChanges']);

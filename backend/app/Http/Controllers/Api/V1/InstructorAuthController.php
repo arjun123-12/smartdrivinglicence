@@ -51,10 +51,10 @@ class InstructorAuthController extends Controller
             'car_rego' => 'required|string|max:20',
 
             // Required Accreditation Documents
-            'doc_wwcc' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_licence' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_licence_back' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_permit' => 'required|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_wwcc' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+            'doc_licence' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+            'doc_licence_back' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+            'doc_permit' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
         ]);
 
         $normalizedPhone = $smsService->normalizeAustralianPhone($validated['phone']);
@@ -71,84 +71,83 @@ class InstructorAuthController extends Controller
             ? $validated['languages']
             : (json_decode($validated['languages'], true) ?: ['English']);
 
-        $created = DB::transaction(function () use ($request, $validated, $normalizedPhone, $languages) {
-            // 1. Create User account
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => strtolower(trim($validated['email'])),
-                'phone' => $normalizedPhone,
-                'password' => Hash::make($validated['password']),
-                'role' => 'instructor',
-                'is_active' => true,
-            ]);
+        $stored = [];
+        try {
+            $created = DB::transaction(function () use ($request, $validated, $normalizedPhone, $languages, &$stored) {
+                // 1. Create User account
+                $user = User::create([
+                    'name' => $validated['name'],
+                    'email' => strtolower(trim($validated['email'])),
+                    'phone' => $normalizedPhone,
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'instructor',
+                    'is_active' => true,
+                ]);
 
-            // 2. Upload public profile photo if provided
-            $profileImagePath = null;
-            if ($request->hasFile('profile_photo')) {
-                $ext = $request->file('profile_photo')->getClientOriginalExtension();
-                $filename = 'inst_' . $user->id . '_' . time() . '.' . $ext;
-                $profileImagePath = $request->file('profile_photo')->storeAs('instructors', $filename, 'public');
+                $profileImagePath = $request->file('profile_photo')->store('instructors', 'public');
+                abort_if($profileImagePath === false, 500, 'The profile photo could not be saved.');
+                $stored[] = ['public', $profileImagePath];
+
+                $privateDir = 'instructor_documents/' . $user->id;
+                $documents = [];
+                foreach (['doc_wwcc', 'doc_licence', 'doc_licence_back', 'doc_permit'] as $field) {
+                    $path = $request->file($field)->store($privateDir, 'local');
+                    abort_if($path === false, 500, 'An accreditation document could not be saved.');
+                    $stored[] = ['local', $path];
+                    $documents[$field . '_path'] = $path;
+                }
+
+                // Create Instructor record
+                $instructor = Instructor::create($documents + [
+                    'user_id' => $user->id,
+                    'name' => $validated['name'],
+                    'email' => strtolower(trim($validated['email'])),
+                    'phone' => $normalizedPhone,
+                    'bio' => $validated['bio'],
+                    'experience_years' => $validated['experience_years'],
+                    'languages' => $languages,
+                    'car_make' => $validated['car_make'],
+                    'car_model' => $validated['car_model'],
+                    'car_year' => $validated['car_year'],
+                    'car_transmission' => 'auto',
+                    'car_rego' => strtoupper(trim($validated['car_rego'])),
+                    'car_dual_controls' => true,
+                    'profile_image' => $profileImagePath ? '/storage/' . $profileImagePath : null,
+                    'verification_status' => 'pending_phone_verification',
+                    'is_active' => false,
+                    'is_examiner' => ($validated['application_role'] ?? 'instructor') === 'examiner',
+                    'examiner_accreditation_no' => ($validated['application_role'] ?? 'instructor') === 'examiner'
+                        ? $validated['examiner_accreditation_no']
+                        : null,
+                    'base_hourly_rate' => 85.00,
+                    'vort_test_rate' => 240.00,
+                ]);
+
+                $instructor->locations()->sync($validated['location_ids']);
+
+                AuditLog::create([
+                    'user_id' => $user->id,
+                    'action' => 'instructor_signup_submitted',
+                    'entity_type' => 'Instructor',
+                    'entity_id' => (string) $user->id,
+                    'new_values' => [
+                        'name' => $validated['name'],
+                        'phone' => $normalizedPhone,
+                        'car_model' => $validated['car_model'],
+                    ],
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+
+                return [$user, $instructor];
+            });
+        } catch (\Throwable $error) {
+            foreach ($stored as [$disk, $path]) {
+                Storage::disk($disk)->delete($path);
             }
 
-            // 3. Store required identity & accreditation documents in PRIVATE storage
-            $privateDir = 'instructor_documents/' . $user->id;
-            $wwccExt = $request->file('doc_wwcc')->getClientOriginalExtension();
-            $licenceExt = $request->file('doc_licence')->getClientOriginalExtension();
-            $permitExt = $request->file('doc_permit')->getClientOriginalExtension();
-
-            $wwccPath = $request->file('doc_wwcc')->storeAs($privateDir, 'wwcc_' . time() . '.' . $wwccExt, 'local');
-            $licencePath = $request->file('doc_licence')->storeAs($privateDir, 'licence_' . time() . '.' . $licenceExt, 'local');
-            $licenceBackPath = $request->file('doc_licence_back')->store($privateDir, 'local');
-            $permitPath = $request->file('doc_permit')->storeAs($privateDir, 'permit_' . time() . '.' . $permitExt, 'local');
-
-            // 4. Create Instructor record
-            $instructor = Instructor::create([
-                'user_id' => $user->id,
-                'name' => $validated['name'],
-                'email' => strtolower(trim($validated['email'])),
-                'phone' => $normalizedPhone,
-                'bio' => $validated['bio'],
-                'experience_years' => $validated['experience_years'],
-                'languages' => $languages,
-                'car_make' => $validated['car_make'],
-                'car_model' => $validated['car_model'],
-                'car_year' => $validated['car_year'],
-                'car_transmission' => 'auto',
-                'car_rego' => strtoupper(trim($validated['car_rego'])),
-                'car_dual_controls' => true,
-                'profile_image' => $profileImagePath ? '/storage/' . $profileImagePath : null,
-                'doc_wwcc_path' => $wwccPath,
-                'doc_licence_path' => $licencePath,
-                'doc_licence_back_path' => $licenceBackPath,
-                'doc_permit_path' => $permitPath,
-                'verification_status' => 'pending_phone_verification',
-                'is_active' => false,
-                'is_examiner' => ($validated['application_role'] ?? 'instructor') === 'examiner',
-                'examiner_accreditation_no' => ($validated['application_role'] ?? 'instructor') === 'examiner'
-                    ? $validated['examiner_accreditation_no']
-                    : null,
-                'base_hourly_rate' => 85.00,
-                'vort_test_rate' => 240.00,
-            ]);
-
-            $instructor->locations()->sync($validated['location_ids']);
-
-            AuditLog::create([
-                'user_id' => $user->id,
-                'action' => 'instructor_signup_submitted',
-                'entity_type' => 'Instructor',
-                'entity_id' => (string) $user->id,
-                'new_values' => [
-                    'name' => $validated['name'],
-                    'phone' => $normalizedPhone,
-                    'car_model' => $validated['car_model'],
-                ],
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]);
-
-            return [$user, $instructor];
-        });
+            throw $error;
+        }
 
         [$user, $instructor] = $created;
 
@@ -414,72 +413,93 @@ class InstructorAuthController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Instructor profile not found.'], 404);
         }
 
-        $validated = $request->validate([
-            'experience_years' => 'nullable|integer|min:0|max:50',
-            'languages' => 'nullable',
-            'bio' => 'nullable|string|min:20|max:3000',
-            'car_make' => 'nullable|string|max:100',
-            'car_model' => 'nullable|string|max:100',
-            'car_year' => 'nullable|integer|min:2010|max:' . (date('Y') + 1),
-            'car_rego' => 'nullable|string|max:20',
-            'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:51200',
-            'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_licence' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_licence_back' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
-        ]);
+        $stored = [];
+        try {
+            DB::transaction(function () use ($request, $user, $instructor, &$stored) {
+                $instructor = Instructor::lockForUpdate()->findOrFail($instructor->id);
 
-        $privateDir = 'instructor_documents/' . $user->id;
+                $validated = $request->validate([
+                    'experience_years' => 'nullable|integer|min:0|max:50',
+                    'languages' => 'nullable',
+                    'bio' => 'nullable|string|min:20|max:3000',
+                    'car_make' => 'nullable|string|max:100',
+                    'car_model' => 'nullable|string|max:100',
+                    'car_year' => 'nullable|integer|min:2010|max:' . (date('Y') + 1),
+                    'car_rego' => 'nullable|string|max:20',
+                    'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:51200',
+                    'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+                    'doc_licence' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+                    'doc_licence_back' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+                    'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+                ]);
 
-        // Update replaced files
-        if ($request->hasFile('doc_wwcc')) {
-            $ext = $request->file('doc_wwcc')->getClientOriginalExtension();
-            $instructor->doc_wwcc_path = $request->file('doc_wwcc')->storeAs($privateDir, 'wwcc_' . time() . '.' . $ext, 'local');
-        }
-        if ($request->hasFile('doc_licence_back')) {
-            $instructor->doc_licence_back_path = $request->file('doc_licence_back')->store($privateDir, 'local');
-        }
-        if ($request->hasFile('doc_licence')) {
-            $ext = $request->file('doc_licence')->getClientOriginalExtension();
-            $instructor->doc_licence_path = $request->file('doc_licence')->storeAs($privateDir, 'licence_' . time() . '.' . $ext, 'local');
-        }
-        if ($request->hasFile('doc_permit')) {
-            $ext = $request->file('doc_permit')->getClientOriginalExtension();
-            $instructor->doc_permit_path = $request->file('doc_permit')->storeAs($privateDir, 'permit_' . time() . '.' . $ext, 'local');
-        }
-        if ($request->hasFile('profile_photo')) {
-            $ext = $request->file('profile_photo')->getClientOriginalExtension();
-            $filename = 'inst_' . $user->id . '_' . time() . '.' . $ext;
-            $path = $request->file('profile_photo')->storeAs('instructors', $filename, 'public');
-            $instructor->profile_image = '/storage/' . $path;
+                abort_unless($instructor->isChangesRequested(), 422, 'There is no application awaiting changes.');
+
+                $columns = [
+                    'doc_wwcc' => 'doc_wwcc_path',
+                    'doc_licence' => 'doc_licence_path',
+                    'doc_licence_back' => 'doc_licence_back_path',
+                    'doc_permit' => 'doc_permit_path',
+                    'profile_photo' => 'profile_image',
+                ];
+                $missing = [];
+                foreach ($columns as $field => $column) {
+                    if (!$instructor->{$column} && !$request->hasFile($field)) {
+                        $missing[$field] = 'Please upload the requested replacement file.';
+                    }
+                }
+                if ($missing) {
+                    throw ValidationException::withMessages($missing);
+                }
+
+                foreach ($columns as $field => $column) {
+                    if (!$request->hasFile($field)) {
+                        continue;
+                    }
+                    $public = $field === 'profile_photo';
+                    $disk = $public ? 'public' : 'local';
+                    $directory = $public ? 'instructors' : 'instructor_documents/' . $user->id;
+                    $path = $request->file($field)->store($directory, $disk);
+                    abort_if($path === false, 500, 'The replacement file could not be saved.');
+                    $stored[] = [$disk, $path];
+                    $instructor->{$column} = $public ? '/storage/' . $path : $path;
+                }
+
+                if (isset($validated['experience_years'])) $instructor->experience_years = $validated['experience_years'];
+                if (isset($validated['bio'])) $instructor->bio = $validated['bio'];
+                if (isset($validated['car_make'])) $instructor->car_make = $validated['car_make'];
+                if (isset($validated['car_model'])) $instructor->car_model = $validated['car_model'];
+                if (isset($validated['car_year'])) $instructor->car_year = $validated['car_year'];
+                if (isset($validated['car_rego'])) $instructor->car_rego = strtoupper(trim($validated['car_rego']));
+
+                if (!empty($validated['languages'])) {
+                    $instructor->languages = is_array($validated['languages'])
+                        ? $validated['languages']
+                        : (json_decode($validated['languages'], true) ?: ['English']);
+                }
+
+                // Reset to pending_review and clear feedback
+                $instructor->verification_status = 'pending_review';
+                $instructor->admin_feedback = null;
+                $instructor->save();
+
+                AuditLog::create([
+                    'user_id' => $user->id,
+                    'action' => 'instructor_resubmitted_application',
+                    'entity_type' => 'Instructor',
+                    'entity_id' => (string) $instructor->id,
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+            });
+        } catch (\Throwable $error) {
+            foreach ($stored as [$disk, $path]) {
+                Storage::disk($disk)->delete($path);
+            }
+
+            throw $error;
         }
 
-        if (isset($validated['experience_years'])) $instructor->experience_years = $validated['experience_years'];
-        if (isset($validated['bio'])) $instructor->bio = $validated['bio'];
-        if (isset($validated['car_make'])) $instructor->car_make = $validated['car_make'];
-        if (isset($validated['car_model'])) $instructor->car_model = $validated['car_model'];
-        if (isset($validated['car_year'])) $instructor->car_year = $validated['car_year'];
-        if (isset($validated['car_rego'])) $instructor->car_rego = strtoupper(trim($validated['car_rego']));
-
-        if (!empty($validated['languages'])) {
-            $instructor->languages = is_array($validated['languages'])
-                ? $validated['languages']
-                : (json_decode($validated['languages'], true) ?: ['English']);
-        }
-
-        // Reset to pending_review and clear feedback
-        $instructor->verification_status = 'pending_review';
-        $instructor->admin_feedback = null;
-        $instructor->save();
-
-        AuditLog::create([
-            'user_id' => $user->id,
-            'action' => 'instructor_resubmitted_application',
-            'entity_type' => 'Instructor',
-            'entity_id' => (string) $instructor->id,
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
 
         return response()->json([
             'status' => 'success',

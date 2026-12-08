@@ -212,7 +212,9 @@ export default function InstructorSignup({ examiner = false }) {
       });
     } catch (err) {
       const msgs = err.response?.data?.errors;
-      if (msgs) {
+      if (err.response?.status === 413) {
+        setErrorMessage('The upload exceeded the server request limit. Try smaller photos or PDFs and submit again.');
+      } else if (msgs) {
         const firstKey = Object.keys(msgs)[0];
         setErrorMessage(msgs[firstKey][0]);
       } else {
@@ -379,7 +381,7 @@ export default function InstructorSignup({ examiner = false }) {
                   Required Identity & Accreditation Documents
                 </h3>
                 <p style={{ color: '#64748b', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
-                  Upload your WWCC, both sides of your driving licence and your accreditation document. Accepted formats are PDF, JPG and PNG. Maximum 50 MB per file.
+                  Upload your WWCC, both sides of your driving licence and your accreditation document. Accepted formats are PDF, JPG, PNG and WebP. Maximum 50 MB per file.
                 </p>
 
                 {/* Document 1: WWCC */}
@@ -399,7 +401,7 @@ export default function InstructorSignup({ examiner = false }) {
                   </div>
                   <input
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp"
                     onChange={(e) => handleFileChange(e, 'doc_wwcc')}
                     style={{ marginTop: '0.5rem' }}
                   />
@@ -428,7 +430,7 @@ export default function InstructorSignup({ examiner = false }) {
                   <input
                     type="file"
                     aria-label="Driving licence front"
-                    accept=".pdf,.jpg,.jpeg,.png"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp"
                     onChange={(e) => handleFileChange(e, 'doc_licence')}
                     style={{ marginTop: '0.5rem' }}
                   />
@@ -439,7 +441,7 @@ export default function InstructorSignup({ examiner = false }) {
                   )}
                   <label className="form-group" style={{ display: 'block', marginTop: '0.75rem' }}>
                     <span className="form-label">Driving Licence Back *</span>
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png"
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp"
                       onChange={(e) => handleFileChange(e, 'doc_licence_back')} />
                     {formData.doc_licence_back && <small>{formData.doc_licence_back.name}</small>}
                   </label>
@@ -462,7 +464,7 @@ export default function InstructorSignup({ examiner = false }) {
                   </div>
                   <input
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp"
                     onChange={(e) => handleFileChange(e, 'doc_permit')}
                     style={{ marginTop: '0.5rem' }}
                   />

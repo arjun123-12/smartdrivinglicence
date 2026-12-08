@@ -24,10 +24,10 @@ import {
 } from 'lucide-react';
 
 const providerUploads = [
-  ['doc_licence', 'Driving licence (front)', '.pdf,.jpg,.jpeg,.png'],
-  ['doc_licence_back', 'Driving licence (back)', '.pdf,.jpg,.jpeg,.png'],
-  ['doc_wwcc', 'Working with Children Check (WWCC)', '.pdf,.jpg,.jpeg,.png'],
-  ['doc_permit', 'Driving accreditation / permit', '.pdf,.jpg,.jpeg,.png'],
+  ['doc_licence', 'Driving licence (front)', '.pdf,.jpg,.jpeg,.png,.webp'],
+  ['doc_licence_back', 'Driving licence (back)', '.pdf,.jpg,.jpeg,.png,.webp'],
+  ['doc_wwcc', 'Working with Children Check (WWCC)', '.pdf,.jpg,.jpeg,.png,.webp'],
+  ['doc_permit', 'Driving accreditation / permit', '.pdf,.jpg,.jpeg,.png,.webp'],
   ['profile_photo', 'Profile photo', '.jpg,.jpeg,.png,.webp'],
 ];
 
@@ -59,8 +59,6 @@ export default function AdminInstructors({ examinerModule = false }) {
     car_transmission: 'auto',
     car_model: 'Toyota Corolla Hybrid',
     car_year: '2023',
-    base_hourly_rate: 85.0,
-    vort_test_rate: 240.0,
     location_ids: [],
   });
   const [saving, setSaving] = useState(false);
@@ -127,8 +125,6 @@ export default function AdminInstructors({ examinerModule = false }) {
       car_transmission: 'auto',
       car_model: 'Toyota Corolla Hybrid',
       car_year: '2023',
-      base_hourly_rate: 85.0,
-      vort_test_rate: 240.0,
       location_ids: [],
     });
     setModalOpen(true);
@@ -149,13 +145,37 @@ export default function AdminInstructors({ examinerModule = false }) {
       wwcc_verified: Boolean(inst.wwcc_verified),
       examiner_accreditation_no: inst.examiner_accreditation_no || '',
       car_transmission: inst.car_transmission || 'auto',
-      car_model: inst.car_model || 'Toyota Corolla Hybrid',
-      car_year: inst.car_year || '2023',
-      base_hourly_rate: inst.base_hourly_rate,
-      vort_test_rate: inst.vort_test_rate,
+      car_make: inst.car_make || '',
+      car_rego: inst.car_rego || '',
+      car_model: inst.car_model || '',
+      car_year: inst.car_year || '',
       location_ids: safeArray(inst.locations).map((l) => l.id),
     });
     setModalOpen(true);
+  };
+
+  const removeDocument = async (type, label, reject = false) => {
+    if (!window.confirm(reject ? `Reject ${label} and request a clearer upload?` : `Remove ${label} from this application?`)) return;
+    setActionProcessing(true);
+    try {
+      await adminService.deleteInstructorDocument(reviewData.id, type, reject);
+      if (reject) {
+        const response = await adminService.reviewInstructorApplication(reviewData.id);
+        setReviewData(response.data);
+        loadData();
+        return;
+      }
+      const key = type === 'licence-back' ? 'licence_back' : type;
+      setReviewData((current) => ({
+        ...current,
+        documents: { ...current.documents, [key]: { has_document: false, preview_url: null } },
+      }));
+      loadData();
+    } catch (error) {
+      alert(error.response?.data?.message || 'Failed to remove document.');
+    } finally {
+      setActionProcessing(false);
+    }
   };
 
   const handleSave = async (e) => {
@@ -233,11 +253,7 @@ export default function AdminInstructors({ examinerModule = false }) {
         languages: inst.languages || ['English'],
         bio: inst.bio,
         admin_feedback: inst.admin_feedback,
-        documents: {
-          wwcc: { has_document: true, preview_url: `/api/v1/instructors/${inst.id}/documents/wwcc` },
-          licence: { has_document: true, preview_url: `/api/v1/instructors/${inst.id}/documents/licence` },
-          permit: { has_document: true, preview_url: `/api/v1/instructors/${inst.id}/documents/permit` },
-        },
+        documents: {},
       });
     } finally {
       setReviewLoading(false);
@@ -416,7 +432,6 @@ export default function AdminInstructors({ examinerModule = false }) {
                 <th>Accreditation & Role</th>
                 <th>Compliance Status</th>
                 <th>Vehicle & Rego</th>
-                <th>Rates (AUD)</th>
                 <th>Active</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
@@ -424,15 +439,15 @@ export default function AdminInstructors({ examinerModule = false }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : loadError ? (
-                <tr><td colSpan="8" role="alert">{loadError}</td></tr>
+                <tr><td colSpan="7" role="alert">{loadError}</td></tr>
               ) : filteredInstructors.length === 0 ? (
                 <tr>
-                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
                     No {roleLabel.toLowerCase()}s found for this filter.
                   </td>
                 </tr>
@@ -495,14 +510,6 @@ export default function AdminInstructors({ examinerModule = false }) {
                         <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
                           {(inst.car_transmission || 'auto').toUpperCase()} {inst.car_rego ? `• ${inst.car_rego}` : ''}
                         </div>
-                      </td>
-                      <td>
-                        <div><strong>Lesson:</strong> ${inst.base_hourly_rate}/hr</div>
-                        {inst.vort_test_rate > 0 && (
-                          <div style={{ fontSize: '11px', color: 'var(--color-secondary)' }}>
-                            <strong>VORT:</strong> ${inst.vort_test_rate}
-                          </div>
-                        )}
                       </td>
                       <td>
                         <span className={`badge ${inst.is_active ? 'badge-success' : 'badge-danger'}`}>
@@ -568,6 +575,18 @@ export default function AdminInstructors({ examinerModule = false }) {
                 <span style={{ fontSize: '13px', color: '#64748b' }}>
                   Verification & Accreditation Document Inspection
                 </span>
+                {reviewData && !reviewLoading && (
+                  <button type="button" className="button button-outline button-sm"
+                    onClick={() => {
+                      const instructor = instructors.find(({ id }) => id === reviewData.id);
+                      if (instructor) {
+                        setReviewModalOpen(false);
+                        openEdit(instructor);
+                      }
+                    }}>
+                    Edit application & uploads
+                  </button>
+                )}
               </div>
               <button
                 type="button"
@@ -709,6 +728,35 @@ export default function AdminInstructors({ examinerModule = false }) {
                 </div>
 
                 {/* Existing Admin Feedback if any */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+                  {[
+                    ['wwcc', 'wwcc', 'WWCC'],
+                    ['licence', 'licence', 'licence front'],
+                    ['licence-back', 'licence_back', 'licence back'],
+                    ['permit', 'permit', 'accreditation / permit'],
+                  ].filter(([, key]) => reviewData.documents?.[key]?.has_document).map(([type, , label]) => (
+                    <div key={type} style={{ display: 'flex', gap: '0.35rem' }}>
+                      <button type="button" className="button button-outline button-sm"
+                        disabled={actionProcessing} onClick={() => removeDocument(type, label)}>
+                        Remove {label}
+                      </button>
+                      {reviewData.phone_verified_at && (
+                        <button type="button" className="button button-outline button-sm"
+                          disabled={actionProcessing} onClick={() => removeDocument(type, label, true)}>
+                          Reject {label}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {reviewData.profile_image && reviewData.phone_verified_at && (
+                  <button type="button" className="button button-outline button-sm" disabled={actionProcessing}
+                    onClick={() => removeDocument('profile-photo', 'profile photo', true)}>
+                    Reject profile photo
+                  </button>
+                )}
+
                 {reviewData.admin_feedback && (
                   <div style={{ padding: '0.75rem 1rem', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', marginBottom: '1.25rem', fontSize: '13px', color: '#92400e' }}>
                     <strong>Current Admin Feedback:</strong> {reviewData.admin_feedback}
@@ -829,18 +877,6 @@ export default function AdminInstructors({ examinerModule = false }) {
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label">Hourly Lesson Rate (AUD) *</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="1"
-                    className="form-control"
-                    required
-                    value={formData.base_hourly_rate}
-                    onChange={(e) => setFormData({ ...formData, base_hourly_rate: e.target.value })}
-                  />
-                </div>
               </div>
 
               <div className="grid grid-2">
@@ -872,7 +908,7 @@ export default function AdminInstructors({ examinerModule = false }) {
                 )}
               </div>
 
-              <div className="grid grid-3">
+              <div className="grid grid-2">
                 <div className="form-group">
                   <label className="form-label">Vehicle Transmission</label>
                   <select
@@ -899,15 +935,6 @@ export default function AdminInstructors({ examinerModule = false }) {
                   />
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">VORT Rate (AUD)</label>
-                  <input
-                    type="number"
-                    className="form-control"
-                    value={formData.vort_test_rate}
-                    onChange={(e) => setFormData({ ...formData, vort_test_rate: e.target.value })}
-                  />
-                </div>
               </div>
 
               <div className="form-group">
@@ -920,10 +947,26 @@ export default function AdminInstructors({ examinerModule = false }) {
                 />
               </div>
 
+              {editingId && (
+                <div className="grid grid-3">
+                  {[
+                    ['car_make', 'Vehicle make', 100],
+                    ['car_year', 'Vehicle year', 4],
+                    ['car_rego', 'Vehicle registration', 20],
+                  ].map(([field, label, maxLength]) => (
+                    <label className="form-group" key={field}>
+                      <span className="form-label">{label}</span>
+                      <input className="form-control" maxLength={maxLength} value={formData[field]}
+                        onChange={(event) => setFormData({ ...formData, [field]: event.target.value })} />
+                    </label>
+                  ))}
+                </div>
+              )}
+
               <fieldset className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
                 <legend style={{ fontWeight: 700 }}>Documents & profile photo</legend>
                 <p className="form-hint">
-                  Documents accept PDF, JPG or PNG. Profile photos accept JPG, PNG or WebP. Maximum 50 MB per file.
+                  Documents accept PDF, JPG, PNG or WebP. Profile photos accept JPG, PNG or WebP. Maximum 50 MB per file.
                   {editingId && ' Leave a file field blank to keep the existing upload.'}
                 </p>
                 <div className="grid grid-2">

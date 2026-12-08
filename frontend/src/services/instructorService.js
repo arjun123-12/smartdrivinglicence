@@ -30,6 +30,7 @@ export const instructorService = {
 
   async signup(formData) {
     const res = await api.post('/instructors/signup', formData, {
+      skipDemoAuth: true,
       headers: {
         'Content-Type': 'multipart/form-data',
       },

@@ -45,10 +45,12 @@ class AdminInstructorController extends Controller
             'wwcc_verified' => 'sometimes|boolean',
             'examiner_accreditation_no' => 'nullable|string|max:100',
             'car_transmission' => 'required|in:auto',
+            'car_make' => 'nullable|string|max:100',
+            'car_rego' => 'nullable|string|max:20',
             'car_model' => 'nullable|string|max:100',
             'car_year' => 'nullable|string|max:4',
             'car_dual_controls' => 'boolean',
-            'base_hourly_rate' => 'required|numeric|min:1',
+            'base_hourly_rate' => 'sometimes|numeric|min:1',
             'vort_test_rate' => 'nullable|numeric|min:0',
             'languages' => 'nullable|array',
             'location_ids' => 'nullable|array',
@@ -73,7 +75,7 @@ class AdminInstructorController extends Controller
                 'car_model' => $validated['car_model'] ?? 'Toyota Corolla Hybrid',
                 'car_year' => $validated['car_year'] ?? '2023',
                 'car_dual_controls' => $validated['car_dual_controls'] ?? true,
-                'base_hourly_rate' => $validated['base_hourly_rate'],
+                'base_hourly_rate' => $validated['base_hourly_rate'] ?? 85.00,
                 'vort_test_rate' => $validated['vort_test_rate'] ?? 240.00,
                 'languages' => $validated['languages'] ?? ['English'],
                 'is_active' => true,
@@ -121,9 +123,11 @@ class AdminInstructorController extends Controller
             'wwcc_verified' => 'sometimes|boolean',
             'examiner_accreditation_no' => 'nullable|string|max:100',
             'car_transmission' => ['required', Rule::in(['auto', $instructor->car_transmission])],
+            'car_make' => 'nullable|string|max:100',
+            'car_rego' => 'nullable|string|max:20',
             'car_model' => 'nullable|string|max:100',
             'car_year' => 'nullable|string|max:4',
-            'base_hourly_rate' => 'required|numeric|min:1',
+            'base_hourly_rate' => 'sometimes|numeric|min:1',
             'vort_test_rate' => 'nullable|numeric|min:0',
             'is_active' => 'boolean',
             'languages' => 'nullable|array',
@@ -132,6 +136,14 @@ class AdminInstructorController extends Controller
         ] + $this->uploadRules());
 
         return $this->saveWithUploads($request, function (array $uploads) use ($instructor, $validated): JsonResponse {
+            $instructor = Instructor::whereNull('admin_deleted_at')->lockForUpdate()->findOrFail($instructor->id);
+            foreach (array_intersect_key($uploads, array_flip(self::DOCUMENT_COLUMNS)) as $column => $path) {
+                $oldPath = $instructor->{$column};
+                if ($oldPath) {
+                    DB::afterCommit(fn () => $this->deleteStoredDocument($oldPath));
+                }
+            }
+
             $instructor->update(array_replace(array_diff_key($validated, $this->uploadRules()), $uploads));
 
             if (isset($validated['location_ids'])) {
@@ -144,6 +156,63 @@ class AdminInstructorController extends Controller
                 'data' => $instructor->load('locations'),
             ]);
         });
+    }
+
+    private const DOCUMENT_COLUMNS = [
+        'wwcc' => 'doc_wwcc_path',
+        'licence' => 'doc_licence_path',
+        'licence-back' => 'doc_licence_back_path',
+        'permit' => 'doc_permit_path',
+    ];
+
+    public function destroyDocument(Request $request, int $id, string $type): JsonResponse
+    {
+        $columns = self::DOCUMENT_COLUMNS + ['profile-photo' => 'profile_image'];
+        $labels = [
+            'wwcc' => 'WWCC', 'licence' => 'driving licence front',
+            'licence-back' => 'driving licence back', 'permit' => 'accreditation / permit',
+            'profile-photo' => 'profile photo',
+        ];
+        abort_unless(isset($columns[$type]), 404);
+        $column = $columns[$type];
+        $reject = $request->boolean('reject');
+
+        DB::transaction(function () use ($id, $column, $reject, $labels, $type) {
+            $instructor = Instructor::whereNull('admin_deleted_at')->lockForUpdate()->findOrFail($id);
+            $path = $instructor->{$column};
+            $instructor->{$column} = null;
+            if ($reject) {
+                abort_unless($instructor->user_id && $instructor->phone_verified_at, 422,
+                    'The applicant must have a verified account to upload a replacement.');
+                $feedback = 'Please re-upload a clear ' . $labels[$type] . '.';
+                $instructor->admin_feedback = trim(($instructor->isChangesRequested()
+                    ? $instructor->admin_feedback . "\n"
+                    : '') . $feedback);
+                $instructor->verification_status = 'changes_requested';
+                $instructor->is_active = false;
+            }
+            if ($column === 'doc_wwcc_path') {
+                $instructor->wwcc_verified = false;
+            }
+            $instructor->save();
+
+            if ($path && $column !== 'profile_image') {
+                DB::afterCommit(fn () => $this->deleteStoredDocument($path));
+            }
+        });
+
+        return response()->json(['message' => $reject ? 'Replacement requested.' : 'Document removed.']);
+    }
+
+    private function deleteStoredDocument(string $path): void
+    {
+        try {
+            if (!Storage::disk('local')->delete($path)) {
+                report(new \RuntimeException('Unable to delete an instructor document from storage.'));
+            }
+        } catch (\Throwable $error) {
+            report($error);
+        }
     }
 
     private function mergeUploadPayload(Request $request): void
@@ -159,10 +228,10 @@ class AdminInstructorController extends Controller
     private function uploadRules(): array
     {
         return [
-            'doc_licence' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_licence_back' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
-            'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:51200',
+            'doc_licence' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+            'doc_licence_back' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+            'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
+            'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:51200',
         ];
     }
@@ -303,6 +372,11 @@ class AdminInstructorController extends Controller
     public function approveApplication(Request $request, int $id): JsonResponse
     {
         $instructor = Instructor::whereNull('admin_deleted_at')->findOrFail($id);
+        if ($instructor->user_id && $instructor->isChangesRequested()) {
+            abort_unless($instructor->profile_image && $instructor->doc_wwcc_path
+                && $instructor->doc_licence_path && $instructor->doc_licence_back_path && $instructor->doc_permit_path,
+                422, 'Wait for the applicant to upload the missing files before approval.');
+        }
         if ($instructor->is_examiner && $instructor->user_id) {
             abort_unless($instructor->phone_verified_at && $instructor->examiner_accreditation_no && $instructor->doc_permit_path,
                 422, 'Verify the applicant’s phone and examiner accreditation before approval.');

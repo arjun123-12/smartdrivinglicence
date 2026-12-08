@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Lock, Shield, AlertCircle, ArrowRight, UserCheck, ArrowLeft } from 'lucide-react';
+import { Lock, Shield, AlertCircle, ArrowRight, ArrowLeft } from 'lucide-react';
 
 export default function SecureLogin() {
   const { login } = useAuth();
@@ -30,16 +30,6 @@ export default function SecureLogin() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const fillAdmin = () => {
-    setEmail('admin@smartdriving.com.au');
-    setPassword('Password123!');
-  };
-
-  const fillTester = () => {
-    setEmail('tester@smartdriving.com.au');
-    setPassword('Password123!');
   };
 
   return (
@@ -124,7 +114,7 @@ export default function SecureLogin() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@smartdriving.com.au"
+              autoComplete="username"
               autoFocus
             />
           </div>
@@ -163,31 +153,6 @@ export default function SecureLogin() {
             <ArrowRight size={18} />
           </button>
         </form>
-
-        {/* Quick Demo Fills */}
-        <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #e2e8f0' }}>
-          <div style={{ fontSize: '0.75rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 700, marginBottom: '0.6rem', textAlign: 'center' }}>
-            Quick Demo Fill
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-            <button
-              type="button"
-              onClick={fillAdmin}
-              className="button button-outline button-sm"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', fontSize: '11px' }}
-            >
-              <Shield size={12} /> Fill Admin
-            </button>
-            <button
-              type="button"
-              onClick={fillTester}
-              className="button button-outline button-sm"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', fontSize: '11px' }}
-            >
-              <UserCheck size={12} /> Fill Tester
-            </button>
-          </div>
-        </div>
 
         <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>
           <Link

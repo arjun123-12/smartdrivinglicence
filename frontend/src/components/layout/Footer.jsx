@@ -93,6 +93,7 @@ export default function Footer() {
             <div className="footer-bottom-left">
               <span className="footer-copyright">
                 &copy; {new Date().getFullYear()} A1 Smart Driving. All rights reserved.
+                {' · '}<span className="footer-imprint">Erry Imprints</span>
               </span>
               <div className="footer-bottom-legal-links">
                 <Link to="/privacy">Privacy Policy</Link>
@@ -125,7 +126,6 @@ export default function Footer() {
                 >
                   240813 Draft Extension and Variation of Lease - Shop 1 938 Port Road
                 </a>
-                <span className="footer-imprint">Erry Imprints</span>
               </div>
             </div>
 

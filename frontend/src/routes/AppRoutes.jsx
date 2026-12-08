@@ -89,10 +89,11 @@ export default function AppRoutes() {
   // 2. Normal site routes (when development mode is off OR when visitor is an authorized previewer)
   return (
     <Routes>
+      <Route path="/admin/login" element={<Login admin />} />
       {/* Public Pages with PublicLayout */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
-        <Route path="/securelogin" element={<SecureLogin />} />
+        <Route path="/securelogin" element={isDevelopmentMode ? <SecureLogin /> : <Navigate to="/admin/login" replace />} />
         <Route path="/book-test" element={<BookTest />} />
         <Route path="/book-lesson" element={<BookLesson />} />
         <Route path="/first-lesson" element={<FirstLesson />} />

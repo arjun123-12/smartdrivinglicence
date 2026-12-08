@@ -86,6 +86,11 @@ export const adminService = {
     return res.data;
   },
 
+  async deleteInstructorDocument(id, type, reject = false) {
+    const response = await api.delete(`/admin/instructors/${id}/documents/${type}`, { skipDemoAuth: true, data: { reject } });
+    return response.data;
+  },
+
   async updateInstructor(id, data) {
     const url = `/admin/instructors/${id}`;
     let res;

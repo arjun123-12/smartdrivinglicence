@@ -364,27 +364,32 @@ export default function InstructorStatus() {
 
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New WWCC Document (PDF, JPG, PNG)</label>
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => handleResubmitFile(e, 'doc_wwcc')} />
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_wwcc} onChange={(e) => handleResubmitFile(e, 'doc_wwcc')} />
+                    {!data?.has_doc_wwcc && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
 
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New Driver Licence Front (PDF, JPG, PNG)</label>
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => handleResubmitFile(e, 'doc_licence')} />
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_licence} onChange={(e) => handleResubmitFile(e, 'doc_licence')} />
+                    {!data?.has_doc_licence && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
 
                   <label className="form-group" style={{ display: 'block', marginBottom: '0.75rem' }}>
                     <span className="form-label" style={{ fontSize: '12px' }}>New Driver Licence Back (PDF, JPG, PNG)</span>
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => handleResubmitFile(e, 'doc_licence_back')} />
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_licence_back} onChange={(e) => handleResubmitFile(e, 'doc_licence_back')} />
+                    {!data?.has_doc_licence_back && <p className="form-hint">Upload a clear replacement.</p>}
                   </label>
 
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New Instructor Permit Document (PDF, JPG, PNG)</label>
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => handleResubmitFile(e, 'doc_permit')} />
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_permit} onChange={(e) => handleResubmitFile(e, 'doc_permit')} />
+                    {!data?.has_doc_permit && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
 
                   <div className="form-group" style={{ marginBottom: '0' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New Profile Photo</label>
-                    <input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={(e) => handleResubmitFile(e, 'profile_photo')} />
+                    <input type="file" accept=".jpg,.jpeg,.png,.webp" required={!data?.profile_image} onChange={(e) => handleResubmitFile(e, 'profile_photo')} />
+                    {!data?.profile_image && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
                 </div>
 

@@ -1,7 +1,5 @@
 import axios from 'axios';
 import {
-  mockAdminUser,
-  mockCustomerUser,
   mockLocations,
   mockServices,
   mockPackages,
@@ -94,77 +92,6 @@ api.interceptors.response.use(
         return Promise.reject(error);
       }
       // 1. Auth Login Fallback
-      if (url.includes('/auth/login')) {
-        let reqData = {};
-        try {
-          reqData = typeof error.config.data === 'string' ? JSON.parse(error.config.data) : (error.config.data || {});
-        } catch {}
-
-        const email = (reqData.email || '').toLowerCase().trim();
-        const pwd = (reqData.password || '').trim();
-
-        const validAdminPass = ['password123!', 'admin', 'admin123', 'admin@123', '12345678', 'password'];
-        const validCustomerPass = ['password123!', 'learner', 'learner123', 'customer', 'password', '12345678'];
-
-        if (email.includes('admin') || email === 'admin@smartdriving.com.au') {
-          if (validAdminPass.includes(pwd.toLowerCase()) || pwd === 'Password123!') {
-            const token = 'static-admin-token-' + Date.now();
-            localStorage.setItem('smartdriving_token', token);
-            localStorage.setItem('smartdriving_user', JSON.stringify(mockAdminUser));
-            return Promise.resolve({
-              status: 200,
-              data: {
-                status: 'success',
-                message: 'Admin Static Demo Login Successful',
-                token,
-                user: mockAdminUser,
-              },
-            });
-          }
-        }
-
-        if (email.includes('learner') || email.includes('customer') || email === 'learner@smartdriving.com.au') {
-          if (validCustomerPass.includes(pwd.toLowerCase()) || pwd === 'Password123!') {
-            const token = 'static-customer-token-' + Date.now();
-            localStorage.setItem('smartdriving_token', token);
-            localStorage.setItem('smartdriving_user', JSON.stringify(mockCustomerUser));
-            return Promise.resolve({
-              status: 200,
-              data: {
-                status: 'success',
-                message: 'Learner Static Demo Login Successful',
-                token,
-                user: mockCustomerUser,
-              },
-            });
-          }
-        }
-
-        return Promise.reject({
-          response: {
-            status: 422,
-            data: { message: 'Invalid credentials. Use admin@smartdriving.com.au / Password123!' },
-          },
-        });
-      }
-
-      // 2. Auth Current User (/auth/me) Fallback
-      if (url.includes('/auth/me')) {
-        let storedUser = mockAdminUser;
-        try {
-          const u = localStorage.getItem('smartdriving_user');
-          if (u) storedUser = JSON.parse(u);
-        } catch {}
-
-        return Promise.resolve({
-          status: 200,
-          data: {
-            status: 'success',
-            user: storedUser,
-          },
-        });
-      }
-
       // 3. Public Endpoints Fallbacks
       if (url.includes('/site/status')) {
         return Promise.resolve({
@@ -267,7 +194,8 @@ api.interceptors.response.use(
       localStorage.removeItem('smartdriving_token');
       localStorage.removeItem('smartdriving_user');
       if (window.location.pathname.startsWith('/dashboard') || window.location.pathname.startsWith('/admin')) {
-        window.location.href = '/login?expired=1';
+        const loginPath = window.location.pathname.startsWith('/admin') ? '/admin/login' : '/login';
+        if (window.location.pathname !== loginPath) window.location.href = loginPath + '?expired=1';
       }
     }
 
