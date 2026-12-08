@@ -3,7 +3,6 @@ import {
   mockDashboardStats,
   mockBookings,
   mockInstructors,
-  mockPackages,
   mockCustomers,
   mockServices,
   mockFaqs,
@@ -131,42 +130,23 @@ export const adminService = {
 
   // Packages
   async getPackages() {
-    try {
-      const res = await api.get('/admin/packages');
-      return extractArray(res, mockPackages);
-    } catch {
-      return mockPackages;
-    }
+    const res = await api.get('/admin/packages', { skipDemoAuth: true });
+    return extractArray(res);
   },
 
   async createPackage(data) {
-    try {
-      const res = await api.post('/admin/packages', data);
-      return res.data;
-    } catch (err) {
-      if (!isBackendOfflineError(err)) throw err;
-      return { status: 'success', message: 'Package created successfully', data: { id: Date.now(), ...data } };
-    }
+    const res = await api.post('/admin/packages', data, { skipDemoAuth: true });
+    return res.data;
   },
 
   async updatePackage(id, data) {
-    try {
-      const res = await api.put(`/admin/packages/${id}`, data);
-      return res.data;
-    } catch (err) {
-      if (!isBackendOfflineError(err)) throw err;
-      return { status: 'success', message: 'Package updated successfully' };
-    }
+    const res = await api.put(`/admin/packages/${id}`, data, { skipDemoAuth: true });
+    return res.data;
   },
 
   async deletePackage(id) {
-    try {
-      const res = await api.delete(`/admin/packages/${id}`);
-      return res.data;
-    } catch (err) {
-      if (!isBackendOfflineError(err)) throw err;
-      return { status: 'success', message: 'Package deleted successfully' };
-    }
+    const res = await api.delete(`/admin/packages/${id}`, { skipDemoAuth: true });
+    return res.data;
   },
 
   // Customers

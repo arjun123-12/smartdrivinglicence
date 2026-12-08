@@ -25,7 +25,7 @@ class PackageController extends Controller
 
     public function show(string $idOrSlug): JsonResponse
     {
-        $package = LessonPackage::whereNull('admin_deleted_at')
+        $package = LessonPackage::whereNull('admin_deleted_at')->where('is_active', true)
             ->where(fn ($query) => $query->where('id', $idOrSlug)->orWhere('slug', $idOrSlug))
             ->with('features')
             ->firstOrFail();
@@ -73,9 +73,10 @@ class PackageController extends Controller
             $reason = 'Provides comprehensive structured training covering all 5 VORT slow speed manoeuvres, complex intersections, and dual-carriageway driving.';
         }
 
-        $package = LessonPackage::where('slug', $recommendedSlug)
-            ->with('features')
-            ->first() ?? LessonPackage::first();
+        $availablePackages = LessonPackage::whereNull('admin_deleted_at')->where('is_active', true)
+            ->with('features')->orderBy('display_order');
+        $package = (clone $availablePackages)->where('slug', $recommendedSlug)->first()
+            ?? $availablePackages->first();
 
         // Save submission if user provided contact details
         if (!empty($validated['email']) && !empty($validated['name'])) {

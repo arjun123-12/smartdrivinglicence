@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { mockPackages } from '../../services/mockData';
 import { Plus, Edit, Trash2, CheckCircle, Package } from 'lucide-react';
 
 export default function AdminPackages() {
@@ -35,10 +34,11 @@ export default function AdminPackages() {
     setLoading(true);
     try {
       const data = await adminService.getPackages();
-      setPackages(extractArray(data, mockPackages));
+      setPackages(extractArray(data));
     } catch (err) {
-      console.warn('AdminPackages load caught error, using fallback:', err);
-      setPackages(mockPackages);
+      console.warn('Admin packages could not be loaded:', err);
+      setPackages([]);
+      setAlertMsg('Could not load packages. Refresh to try again.');
     } finally {
       setLoading(false);
     }
