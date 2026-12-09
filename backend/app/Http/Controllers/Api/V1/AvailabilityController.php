@@ -24,7 +24,7 @@ class AvailabilityController extends Controller
     {
         $validated = $request->validate([
             'service_type_id' => 'required|exists:service_types,id',
-            'location_id' => 'required|exists:locations,id',
+            'location_id' => ['required', 'bail', 'integer', Location::activeRule()],
             'date' => 'required|date|after_or_equal:today',
             'instructor_id' => 'nullable|exists:instructors,id',
             'transmission' => 'nullable|string',

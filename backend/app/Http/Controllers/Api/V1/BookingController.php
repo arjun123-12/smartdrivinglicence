@@ -81,7 +81,7 @@ class BookingController extends Controller
         $validated = $request->validate([
             'service_type_id' => 'required|exists:service_types,id',
             'instructor_id' => 'required|exists:instructors,id',
-            'location_id' => 'required|exists:locations,id',
+            'location_id' => ['required', 'bail', 'integer', Location::activeRule()],
             'package_id' => ['nullable', 'bail', 'integer', LessonPackage::bookableRule()],
             'start_time' => 'required|date|after:now',
             'end_time' => 'required|date|after:start_time',

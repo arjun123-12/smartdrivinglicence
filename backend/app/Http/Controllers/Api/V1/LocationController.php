@@ -11,7 +11,7 @@ class LocationController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Location::whereNull('admin_deleted_at')->where('is_active', true);
+        $query = Location::publiclyAvailable();
 
         if ($request->has('test_centre_only') && $request->boolean('test_centre_only')) {
             $query->where('is_test_centre', true);
@@ -43,7 +43,7 @@ class LocationController extends Controller
             return response()->json(['status' => 'success', 'data' => []]);
         }
 
-        $locations = Location::whereNull('admin_deleted_at')->where('is_active', true)
+        $locations = Location::publiclyAvailable()
             ->where(function ($q) use ($term) {
                 $q->where('name', 'like', "%{$term}%")
                   ->orWhere('postcode', 'like', "%{$term}%");

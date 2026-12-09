@@ -11,13 +11,8 @@ class LocationSeeder extends Seeder
     /**
      * Run the database seeds.
      */
-    public function run(): void
+    public function run(): int
     {
-        // Clean up any test locations (e.g. non-SA or test entries)
-        Location::where('name', 'like', '%Mohali%')
-            ->orWhere('postcode', '160071')
-            ->delete();
-
         $locations = [
             // ==========================================
             // OFFICIAL DIT / SERVICE SA VORT TEST CENTRES
@@ -393,20 +388,18 @@ class LocationSeeder extends Seeder
             ['name' => 'Nuriootpa (Barossa)', 'postcode' => '5355', 'state' => 'SA', 'is_test_centre' => false, 'is_active' => true],
         ];
 
-        foreach ($locations as $data) {
-            Location::updateOrCreate(
-                [
-                    'name' => $data['name'],
-                    'postcode' => $data['postcode'],
-                ],
-                [
-                    'state' => $data['state'] ?? 'SA',
-                    'test_centre_name' => $data['test_centre_name'] ?? null,
-                    'is_test_centre' => $data['is_test_centre'] ?? false,
-                    'is_active' => $data['is_active'] ?? true,
-                ]
-            );
-        }
+        return DB::transaction(function () use ($locations) {
+            $created = 0;
+            foreach ($locations as $data) {
+                $location = Location::firstOrCreate(
+                    ['name' => $data['name'], 'postcode' => $data['postcode']],
+                    $data
+                );
+                $created += (int) $location->wasRecentlyCreated;
+            }
+
+            return $created;
+        });
     }
 }
 

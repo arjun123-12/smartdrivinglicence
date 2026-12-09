@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import bookingService from '../services/bookingService';
 import { extractArray, safeArray } from '../utils/apiHelpers';
-import { mockLocations } from '../services/mockData';
 import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import PageHeading from '../components/typography/PageHeading';
@@ -17,11 +16,10 @@ export default function Locations() {
   useEffect(() => {
     async function load() {
       try {
-        const data = await bookingService.getLocations();
-        setLocations(extractArray(data, mockLocations));
+        const data = await bookingService.getLocations({}, { allowMock: false });
+        setLocations(extractArray(data));
       } catch (err) {
-        console.warn('Locations load caught error, using fallback:', err);
-        setLocations(mockLocations);
+        console.warn('Locations could not be loaded:', err);
       } finally {
         setLoading(false);
       }

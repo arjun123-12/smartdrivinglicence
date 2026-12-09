@@ -10,6 +10,8 @@ export default function AdminLocations() {
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(null);
+  const [statusError, setStatusError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
 
@@ -27,6 +29,7 @@ export default function AdminLocations() {
   });
   const [saving, setSaving] = useState(false);
   const [alertMsg, setAlertMsg] = useState('');
+  const [importError, setImportError] = useState('');
 
   useEffect(() => {
     loadLocations();
@@ -46,13 +49,22 @@ export default function AdminLocations() {
 
   const handleSeedLocations = async () => {
     if (!window.confirm('Import 260+ authentic South Australia suburbs & official DIT test centres?')) return;
+    setImportError('');
+    setAlertMsg('');
     setSeeding(true);
     try {
       const res = await adminService.seedLocations();
+      setLocations(res.data);
+      setSearchTerm('');
+      setFilterType('all');
       setAlertMsg(res.message || 'South Australia locations imported successfully.');
-      await loadLocations();
-    } catch {
-      setAlertMsg('Failed to import locations.');
+    } catch (error) {
+      const status = error.response?.status;
+      setImportError(status === 401 || status === 403
+        ? 'Admin access is required. Sign in again and retry.'
+        : status
+          ? `The server could not complete the import (HTTP ${status}).`
+          : 'The server did not confirm the import. Check your connection and retry.');
     } finally {
       setSeeding(false);
     }
@@ -112,14 +124,20 @@ export default function AdminLocations() {
   };
 
   const handleToggle = async (loc) => {
+    setUpdatingStatus(loc.id);
+    setStatusError('');
     try {
-      await adminService.updateLocation(loc.id, {
-        ...loc,
-        is_active: !loc.is_active,
-      });
-      loadLocations();
+      const { data } = await api.patch(`/admin/locations/${loc.id}/status`,
+        { is_active: !loc.is_active }, { skipDemoAuth: true });
+      if (data?.data?.id !== loc.id || typeof data.data.is_active !== 'boolean') {
+        throw new Error('The server did not confirm the status change.');
+      }
+      setLocations((current) => current.map((item) => item.id === loc.id
+        ? { ...item, is_active: data.data.is_active } : item));
     } catch {
-      alert('Could not toggle location status.');
+      setStatusError(`Could not update the status for ${loc.name}. Try again.`);
+    } finally {
+      setUpdatingStatus(null);
     }
   };
 
@@ -161,6 +179,12 @@ export default function AdminLocations() {
         </div>
       </div>
 
+      {(importError || statusError) && (
+        <div className="alert alert-error" role="alert" style={{ marginBottom: '1.5rem' }}>
+          <AlertCircle size={18} />
+          <span>{statusError || importError}</span>
+        </div>
+      )}
       {alertMsg && (
         <div className="alert alert-success" style={{ marginBottom: '1.5rem' }}>
           <CheckCircle size={18} />
@@ -278,17 +302,20 @@ export default function AdminLocations() {
                     </td>
                     <td>
                       <span className={`badge ${loc.is_active ? 'badge-success' : 'badge-danger'}`}>
-                        {loc.is_active ? 'Active on Hero' : 'Inactive'}
+                        {loc.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
                         <button
+                          type="button"
                           onClick={() => handleToggle(loc)}
+                          disabled={updatingStatus !== null || seeding}
                           className="button button-sm button-outline"
                           title={loc.is_active ? 'Deactivate' : 'Activate'}
                         >
                           <Power size={14} color={loc.is_active ? 'var(--color-success)' : 'var(--color-text-muted)'} />
+                          {updatingStatus === loc.id ? 'Saving…' : loc.is_active ? 'Deactivate' : 'Activate'}
                         </button>
                         <button
                           onClick={() => openEdit(loc)}

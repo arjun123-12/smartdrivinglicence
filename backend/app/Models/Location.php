@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 class Location extends Model
 {
@@ -23,6 +26,16 @@ class Location extends Model
     ];
 
     protected $hidden = ['street_address'];
+
+    public function scopePubliclyAvailable(Builder $query): Builder
+    {
+        return $query->whereNull('locations.admin_deleted_at')->where('locations.is_active', true);
+    }
+
+    public static function activeRule(): Exists
+    {
+        return Rule::exists('locations', 'id')->where('is_active', true)->whereNull('admin_deleted_at');
+    }
 
     public function instructors()
     {

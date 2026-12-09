@@ -354,18 +354,11 @@ export const adminService = {
   },
 
   async seedLocations() {
-    try {
-      const res = await api.post('/admin/locations/seed');
-      return res.data;
-    } catch (err) {
-      if (!isBackendOfflineError(err)) throw err;
-      this.saveLocalLocations([]);
-      return {
-        status: 'success',
-        message: 'Loaded default South Australian locations.',
-        data: mockLocations,
-      };
+    const { data } = await api.post('/admin/locations/seed', null, { skipDemoAuth: true });
+    if (data?.status !== 'success' || !Array.isArray(data.data)) {
+      throw new Error('The server did not confirm the import.');
     }
+    return data;
   },
 
   // Availability

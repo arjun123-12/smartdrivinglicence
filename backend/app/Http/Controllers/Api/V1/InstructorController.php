@@ -13,7 +13,7 @@ class InstructorController extends Controller
     {
         $query = Instructor::where('is_active', true)
             ->whereIn('verification_status', ['approved', 'verified'])
-            ->with(['locations', 'examinerCredentials'])
+            ->with(['locations' => fn ($locations) => $locations->publiclyAvailable(), 'examinerCredentials'])
             ->withCount([
                 'bookings as completed_lessons_count' => fn ($bookings) => $bookings
                     ->where('booking_status', 'completed')
@@ -38,7 +38,7 @@ class InstructorController extends Controller
         if ($request->filled('location_id')) {
             $locId = $request->input('location_id');
             $query->whereHas('locations', function ($q) use ($locId) {
-                $q->where('locations.id', $locId);
+                $q->publiclyAvailable()->where('locations.id', $locId);
             });
         }
 
@@ -56,7 +56,7 @@ class InstructorController extends Controller
     {
         $instructor = Instructor::where('is_active', true)
             ->whereIn('verification_status', ['approved', 'verified'])
-            ->with(['locations', 'examinerCredentials', 'availabilities' => function ($q) {
+            ->with(['locations' => fn ($locations) => $locations->publiclyAvailable(), 'examinerCredentials', 'availabilities' => function ($q) {
                 $q->where('is_active', true);
             }])
             ->findOrFail($id);

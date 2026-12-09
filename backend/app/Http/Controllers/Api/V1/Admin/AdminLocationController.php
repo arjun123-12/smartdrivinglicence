@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Location;
+use Database\Seeders\LocationSeeder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,14 +14,16 @@ class AdminLocationController extends Controller
 {
     public function index(): JsonResponse
     {
-        $locations = Location::whereNull('admin_deleted_at')->orderBy('is_test_centre', 'desc')
-            ->orderBy('name', 'asc')
-            ->get();
-
         return response()->json([
             'status' => 'success',
-            'data' => $locations->makeVisible('street_address'),
+            'data' => $this->locations(),
         ]);
+    }
+
+    private function locations(): Collection
+    {
+        return Location::whereNull('admin_deleted_at')->orderByDesc('is_test_centre')
+            ->orderBy('name')->get()->makeVisible('street_address');
     }
 
     public function store(Request $request): JsonResponse
@@ -95,19 +99,25 @@ class AdminLocationController extends Controller
         ]);
     }
 
-    public function seedDefaultLocations(): JsonResponse
+    public function updateStatus(Request $request, int $id): JsonResponse
     {
-        (new \Database\Seeders\LocationSeeder())->run();
+        $validated = $request->validate(['is_active' => 'required|boolean']);
+        $location = Location::whereNull('admin_deleted_at')->findOrFail($id);
+        $location->update(['is_active' => $validated['is_active']]);
 
-        $locations = Location::whereNull('admin_deleted_at')->orderBy('is_test_centre', 'desc')
-            ->orderBy('name', 'asc')
-            ->get();
+        return response()->json(['data' => $location]);
+    }
+
+    public function seedDefaultLocations(LocationSeeder $seeder): JsonResponse
+    {
+        [$created, $locations] = DB::transaction(fn () => [$seeder->run(), $this->locations()]);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Successfully seeded South Australia locations and DIT test centres (' . $locations->count() . ' total).',
+            'message' => $created > 0 ? "Imported {$created} new SA locations." : 'No new SA locations to import.',
             'data' => $locations,
             'count' => $locations->count(),
+            'created' => $created,
         ]);
     }
 }

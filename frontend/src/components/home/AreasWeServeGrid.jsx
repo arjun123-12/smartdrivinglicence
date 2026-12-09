@@ -1,13 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin } from 'lucide-react';
-import { mockLocations } from '../../services/mockData';
 import { safeArray } from '../../utils/apiHelpers';
 import '../../styles/team-inspired-sections.css';
 
 export default function AreasWeServeGrid({ locations = [] }) {
-  const list = safeArray(locations).length > 0 ? safeArray(locations) : mockLocations;
-  const displayAreas = list.slice(0, 12);
+  const displayAreas = safeArray(locations).slice(0, 12);
+  if (!displayAreas.length) return null;
 
   return (
     <section className="sd-tr-areas" aria-label="Adelaide areas and DIT test hubs we serve">

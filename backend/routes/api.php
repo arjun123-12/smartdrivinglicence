@@ -140,6 +140,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/locations', [AdminLocationController::class, 'store']);
         Route::post('/locations/seed', [AdminLocationController::class, 'seedDefaultLocations']);
         Route::put('/locations/{id}', [AdminLocationController::class, 'update']);
+        Route::patch('/locations/{id}/status', [AdminLocationController::class, 'updateStatus']);
         Route::delete('/locations/{id}', [AdminLocationController::class, 'destroy']);
 
         Route::get('/availability', [AdminAvailabilityController::class, 'index']);
