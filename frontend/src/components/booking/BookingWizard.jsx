@@ -5,6 +5,7 @@ import bookingService from '../../services/bookingService';
 
 const LocationPickerMap = lazy(() => import('./LocationPickerMap'));
 import packageService from '../../services/packageService';
+import { packageNeedsConfirmation } from '../../utils/packageDisplay';
 import instructorService from '../../services/instructorService';
 import paymentService from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
@@ -250,7 +251,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
         const servicesRes = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
         const locationsRes = results[1].status === 'fulfilled' ? extractArray(results[1].value) : [];
-        const packagesRes = results[2].status === 'fulfilled' ? extractArray(results[2].value) : [];
+        const packagesRes = results[2].status === 'fulfilled'
+          ? extractArray(results[2].value).filter((pkg) => !packageNeedsConfirmation(pkg)) : [];
         const instructorsRes = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
 
         let filteredServices = servicesRes;
@@ -819,9 +821,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         <div>
           <span className="bw-provider-kicker">{showDemoProvider ? 'Demo' : preferredInstructorId ? 'Selected' : 'Featured'} {providerLabel}</span>
           <strong>{displayedInstructor?.name || selectedSlot?.instructor_name}</strong>
-          {mapFirstBooking && Number(isTestService ? displayedInstructor?.vort_test_rate : displayedInstructor?.base_hourly_rate) > 0 && (
-            <div>${formatCurrencyShort(isTestService ? displayedInstructor.vort_test_rate : displayedInstructor.base_hourly_rate)} {isTestService ? 'per test' : 'per hour'}</div>
-          )}
         </div>
       </div>
 
@@ -1115,6 +1114,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   return (
     <div className="bw-shell" ref={wizardTopRef}>
+      {requestedPackageId && !hasPreselectedPackage && (
+        <p role="status">This package is unavailable for online booking. <a href="/contact">Contact us to confirm the details.</a></p>
+      )}
       {/* TOP HORIZONTAL 5-STEP BAR */}
       <nav className="bw-stepper-bar" aria-label="Booking progress">
         <div className="bw-stepper-track">

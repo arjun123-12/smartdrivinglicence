@@ -2,13 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import bookingService from '../services/bookingService';
 import packageService from '../services/packageService';
-import instructorService from '../services/instructorService';
+import { packageDuration, packageNeedsConfirmation } from '../utils/packageDisplay';
+import { displayProviderName } from '../utils/providerDisplay';
+import { answeredFaqs } from '../utils/faqAnswers';
 import api from '../services/api';
 import { extractArray, safeArray } from '../utils/apiHelpers';
 import {
-  mockInstructors,
+
   mockTestimonials,
-  mockFaqs,
+
 } from '../services/mockData';
 import Hero from '../components/home/Hero';
 import StatCounter from '../components/home/StatCounter';
@@ -65,18 +67,18 @@ export default function Home() {
           bookingService.getLocations({}, { allowMock: false }),
           bookingService.getServices({ allowMock: false }),
           packageService.getPackages(),
-          instructorService.getInstructors(),
+          api.get('/instructors', { skipDemoAuth: true }),
           api.get('/testimonials'),
-          api.get('/faqs'),
+          api.get('/faqs', { skipDemoAuth: true }),
           bookingService.getPublicSettings(),
         ]);
 
         const locs = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
         const servs = results[1].status === 'fulfilled' ? extractArray(results[1].value) : [];
         const pkgs = results[2].status === 'fulfilled' ? extractArray(results[2].value) : [];
-        const instrs = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
+        const instrs = results[3].status === 'fulfilled' ? extractArray(results[3].value) : [];
         const tests = results[4].status === 'fulfilled' ? extractArray(results[4].value, mockTestimonials) : mockTestimonials;
-        const fqs = results[5].status === 'fulfilled' ? extractArray(results[5].value, mockFaqs) : mockFaqs;
+        const fqs = results[5].status === 'fulfilled' ? extractArray(results[5].value) : [];
         const pubSettings = results[6].status === 'fulfilled' ? (results[6].value || {}) : {};
 
         setLocations(locs);
@@ -84,7 +86,7 @@ export default function Home() {
         setPackages(pkgs);
         setInstructors(instrs.slice(0, 4));
         setTestimonials(tests.slice(0, 3));
-        setFaqs(fqs.slice(0, 4));
+        setFaqs(answeredFaqs(fqs).slice(0, 6));
         setHeroConfig(pubSettings);
 
       } catch (err) {
@@ -92,9 +94,9 @@ export default function Home() {
         setLocations([]);
         setServices([]);
         setPackages([]);
-        setInstructors(mockInstructors.slice(0, 4));
+        setInstructors([]);
         setTestimonials(mockTestimonials.slice(0, 3));
-        setFaqs(mockFaqs.slice(0, 4));
+        setFaqs([]);
         setHeroConfig({});
       }
     }
@@ -102,7 +104,7 @@ export default function Home() {
   }, []);
 
   return (
-    <div>
+    <div className="home-page">
       {/* 1. HERO SECTION */}
       <Hero
         locations={locations}
@@ -167,7 +169,7 @@ export default function Home() {
               <ScrollReveal key={pkg.id} direction="up" distance={30} delay={idx * 0.08}>
                 <TiltCard maxTilt={8} scale={1.02}>
                   <Link
-                    to={`/book-lesson?package_id=${pkg.id}`}
+                    to={packageNeedsConfirmation(pkg) ? '/contact' : `/book-lesson?package_id=${pkg.id}`}
                     className={`package-card card home-package-link ${pkg.is_featured ? 'featured' : ''}`}
                     aria-label={`Select ${pkg.name}`}
                   >
@@ -177,12 +179,12 @@ export default function Home() {
                       </div>
                       <h3 className="home-package-title">{pkg.name}</h3>
                       <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
-                        {pkg.lesson_hours} Hours Total ({pkg.lesson_count} Lessons)
+                        {packageNeedsConfirmation(pkg) ? 'Confirm package details with us' : packageDuration(pkg)}
                       </div>
 
                       <div className="package-price">
-                        ${pkg.current_price}
-                        {pkg.original_price && (
+                        {packageNeedsConfirmation(pkg) ? 'Ask us' : `$${pkg.current_price}`}
+                        {!packageNeedsConfirmation(pkg) && Number(pkg.original_price) > Number(pkg.current_price) && (
                           <span className="package-price-original">${pkg.original_price}</span>
                         )}
                       </div>
@@ -210,14 +212,14 @@ export default function Home() {
 
           <div style={{ textAlign: 'center', marginTop: '2.5rem' }}>
             <Link to="/first-lesson" className="button button-outline button-lg">
-              Not sure which package fits your logbook hours? Take our 60-Second Quiz <ArrowRight size={16} />
+              Estimate your path to P-plates <ArrowRight size={16} />
             </Link>
           </div>
         </div>
       </section>
 
       {/* 4. VERIFIED INSTRUCTORS & EXAMINERS */}
-      <section className="section section-subtle">
+      {instructors.length > 0 && <section className="section section-subtle">
         <div className="container">
           <SectionHeading
             eyebrow="Qualified Professionals"
@@ -235,12 +237,12 @@ export default function Home() {
               <ScrollReveal key={inst.id} direction="up" distance={30} delay={idx * 0.08}>
                 <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
                   <div className="instructor-card card" style={{ height: '100%', margin: 0, display: 'flex', flexDirection: 'column' }}>
-                    <img
+                    {inst.profile_image && <img
                       src={inst.profile_image}
-                      alt={inst.name}
+                      alt=""
                       style={{ width: '96px', height: '96px', borderRadius: '50%', objectFit: 'cover', marginBottom: '1rem', border: '3px solid #ffffff', boxShadow: 'var(--shadow-sm)' }}
-                    />
-                    <h4 style={{ marginBottom: '0.25rem' }}>{inst.name}</h4>
+                    />}
+                    <h4 style={{ marginBottom: '0.25rem' }}>{displayProviderName(inst.name)}</h4>
                     <div style={{ marginBottom: '0.75rem' }}>
                       {inst.is_examiner ? (
                         <span className="badge badge-success">Authorised VORT Examiner</span>
@@ -250,16 +252,16 @@ export default function Home() {
                     </div>
 
                     <p style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)', marginBottom: '1rem', flex: 1 }}>
-                      {(inst.bio || 'Professional South Australian accredited driving instructor.').slice(0, 110)}...
+                      {inst.bio}
                     </p>
 
                     <div style={{ width: '100%', fontSize: 'var(--font-size-xs)', borderTop: '1px solid var(--color-border)', paddingTop: '0.75rem', marginBottom: '1rem', textAlign: 'left' }}>
                       <div><strong>Vehicle:</strong> {inst.car_model || 'Dual Control Car'} (Automatic)</div>
-                      <div><strong>Rate:</strong> ${inst.base_hourly_rate || '85'}/hr {inst.vort_test_rate > 0 && `| VORT: $${inst.vort_test_rate}`}</div>
+
                     </div>
 
-                    <Link to={`/book-lesson?instructor_id=${inst.id}`} className="button button-outline button-sm button-full" style={{ marginTop: 'auto' }}>
-                      Book with {inst.name ? inst.name.split(' ')[0] : 'Instructor'}
+                    <Link to={`${inst.is_examiner ? '/book-test' : '/book-lesson'}?instructor_id=${inst.id}`} className="button button-outline button-sm button-full" style={{ marginTop: 'auto' }}>
+                      Book with {displayProviderName(inst.name).split(' ')[0] || 'Instructor'}
                     </Link>
                   </div>
                 </TiltCard>
@@ -273,7 +275,7 @@ export default function Home() {
             </Link>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* 8. FREQUENTLY ASKED QUESTIONS */}
       <FaqSection faqs={faqs} />
@@ -319,6 +321,10 @@ export default function Home() {
           </ScrollReveal>
         </div>
       </section>
+      <nav className="home-mobile-booking" aria-label="Book a driving service">
+        <Link className="button button-primary" to="/book-lesson">Book a Lesson</Link>
+        <Link className="button button-outline" to="/book-test">Book a VORT</Link>
+      </nav>
     </div>
   );
 }

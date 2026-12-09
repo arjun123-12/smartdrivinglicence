@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { packageDuration, packageNeedsConfirmation } from '../utils/packageDisplay';
 import packageService from '../services/packageService';
 import { extractArray, safeArray } from '../utils/apiHelpers';
 import ScrollReveal from '../components/effects/ScrollReveal';
@@ -113,6 +114,7 @@ export default function LessonPackages() {
           ) : (
             <div className="pkg-grid-main">
               {safeArray(filteredPackages).map((pkg, idx) => {
+                const confirmDetails = packageNeedsConfirmation(pkg);
                 const hourlyRate = Math.round(Number(pkg.current_price || 0) / Math.max(1, Number(pkg.lesson_hours || 1)));
                 return (
                   <ScrollReveal key={pkg.id} direction="up" distance={30} delay={idx * 0.08} style={{ height: '100%' }}>
@@ -126,18 +128,19 @@ export default function LessonPackages() {
 
                       <h3 className="pkg-card-title">{pkg.name}</h3>
                       <span className="pkg-card-hours">
-                        {pkg.lesson_hours} Hours Total ({pkg.lesson_count} Lessons)
+                        {confirmDetails ? 'Confirm package details with us' : packageDuration(pkg)}
                       </span>
 
                       <div className="pkg-card-pricing">
-                        <span className="pkg-price-now">${pkg.current_price}</span>
-                        {pkg.original_price && (
+                        <span className="pkg-price-now">{confirmDetails ? 'Ask us' : `$${pkg.current_price}`}</span>
+                        {!confirmDetails && Number(pkg.original_price) > Number(pkg.current_price) && (
                           <span className="pkg-price-old">${pkg.original_price}</span>
                         )}
                       </div>
-                      <span className="pkg-hourly-rate">
-                        ~${hourlyRate}/Hour · Save ${Number(pkg.original_price || 0) - Number(pkg.current_price || 0)}
-                      </span>
+                      {!confirmDetails && <span className="pkg-hourly-rate">
+                        ~${hourlyRate}/hour
+                        {Number(pkg.original_price) > Number(pkg.current_price) && ` · Save $${Number(pkg.original_price) - Number(pkg.current_price)}`}
+                      </span>}
 
                       <p className="pkg-card-desc">{pkg.short_description}</p>
 
@@ -152,11 +155,11 @@ export default function LessonPackages() {
                       </ul>
 
                       <Link
-                        to={`/book-lesson?package_id=${pkg.id}`}
+                        to={confirmDetails ? '/contact' : `/book-lesson?package_id=${pkg.id}`}
                         className={`pkg-book-btn ${pkg.is_featured ? 'accent' : 'primary'}`}
                         style={{ marginTop: 'auto' }}
                       >
-                        Book This Package
+                        {confirmDetails ? 'Ask About This Package' : 'Book This Package'}
                         <ArrowRight size={16} />
                       </Link>
                     </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\LessonPackage;
 use App\Models\Notification;
 use App\Models\Payment;
 use App\Services\StripePaymentService;
@@ -36,7 +37,7 @@ class PaymentController extends Controller
             'service_type_id' => 'required|exists:service_types,id',
             'instructor_id' => 'required|exists:instructors,id',
             'location_id' => 'required|exists:locations,id',
-            'package_id' => ['nullable', \Illuminate\Validation\Rule::exists('lesson_packages', 'id')->where('is_active', true)->whereNull('admin_deleted_at')],
+            'package_id' => ['nullable', 'bail', 'integer', LessonPackage::bookableRule()],
             'vort_add_ons' => 'sometimes|array|list|max:3',
             'vort_add_ons.*' => ['required', 'string', 'distinct', \Illuminate\Validation\Rule::in(array_keys(config('booking.vort_add_ons', [])))],
             'start_time' => 'required|date|after:now',

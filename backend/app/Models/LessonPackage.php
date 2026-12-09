@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 
 class LessonPackage extends Model
@@ -36,6 +37,27 @@ class LessonPackage extends Model
         'is_active' => 'boolean',
         'display_order' => 'integer',
     ];
+
+    public function requiresConfirmation(): bool
+    {
+        $isKickstarter = $this->slug === 'kickstarter-5h' || preg_match('/^kickstarter\s+5[\s-]*hours?\b/i', trim($this->name));
+        if ($isKickstarter && (float) $this->current_price === 1.0) {
+            return true;
+        }
+
+        return preg_match('/\b(\d+(?:\.\d+)?)[\s-]*hours?\b/i', $this->name, $matches)
+            && (float) $matches[1] !== (float) $this->lesson_hours;
+    }
+
+    public static function bookableRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            $package = static::whereNull('admin_deleted_at')->where('is_active', true)->find($value);
+            if (!$package || $package->requiresConfirmation()) {
+                $fail('This package is unavailable for online booking. Contact us to confirm the details.');
+            }
+        };
+    }
 
     public function features()
     {

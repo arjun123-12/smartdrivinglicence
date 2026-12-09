@@ -245,10 +245,9 @@
   align-items: center;
 }
 
-.sd-tr-why-col {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+.sd-tr-why-grid > .sd-tr-why-center {
+  grid-column: 2;
+  grid-row: 1 / span 3;
 }
 
 .sd-tr-why-card {
@@ -498,7 +497,9 @@
     gap: 1.5rem;
   }
 
-  .sd-tr-why-center {
+  .sd-tr-why-grid > .sd-tr-why-center {
+    grid-column: auto;
+    grid-row: auto;
     order: -1;
     max-width: 380px;
     margin: 0 auto;

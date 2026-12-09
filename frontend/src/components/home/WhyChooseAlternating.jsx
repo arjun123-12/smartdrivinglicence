@@ -1,9 +1,9 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
-import ScrollReveal from '../effects/ScrollReveal';
+
 import '../../styles/team-inspired-sections.css';
 
-const LEFT_PILLARS = [
+const PILLARS = [
   {
     num: '01',
     variant: 'green',
@@ -25,9 +25,7 @@ const LEFT_PILLARS = [
     description:
       'Calibrate steering feel, blind-spot checks, and multi-lane roundabouts around official SA exam routes before your test.',
   },
-];
 
-const RIGHT_PILLARS = [
   {
     num: '02',
     variant: 'navy',
@@ -49,7 +47,7 @@ const RIGHT_PILLARS = [
     description:
       'Compare instructor profiles, spoken languages, car models, and verified pass history before confirming your booking.',
   },
-];
+].sort((left, right) => Number(left.num) - Number(right.num));
 
 function PillarCard({ item }) {
   return (
@@ -101,15 +99,9 @@ export default function WhyChooseAlternating() {
         </div>
 
         <div className="sd-tr-why-grid">
-          <ScrollReveal direction="left" distance={24}>
-            <div className="sd-tr-why-col">
-              {LEFT_PILLARS.map((item) => (
-                <PillarCard key={item.num} item={item} />
-              ))}
-            </div>
-          </ScrollReveal>
+          {PILLARS.map((item) => <PillarCard key={item.num} item={item} />)}
 
-          <ScrollReveal direction="scale" distance={20}>
+
             <div className="sd-tr-why-center">
               <div className="sd-tr-why-center-frame">
                 <img
@@ -123,15 +115,8 @@ export default function WhyChooseAlternating() {
                 <span>Accredited SA VORT &amp; CBT Training</span>
               </div>
             </div>
-          </ScrollReveal>
 
-          <ScrollReveal direction="right" distance={24}>
-            <div className="sd-tr-why-col">
-              {RIGHT_PILLARS.map((item) => (
-                <PillarCard key={item.num} item={item} />
-              ))}
-            </div>
-          </ScrollReveal>
+
         </div>
       </div>
     </section>

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { extractArray, safeArray } from '../utils/apiHelpers';
-import { mockFaqs } from '../services/mockData';
+import { answeredFaqs } from '../utils/faqAnswers';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import MagneticButton from '../components/effects/MagneticButton';
 import PageHeading from '../components/typography/PageHeading';
@@ -17,19 +17,15 @@ export default function FAQs() {
   useEffect(() => {
     async function load() {
       try {
-        const res = await api.get('/faqs');
-        const list = extractArray(res, mockFaqs);
+        const res = await api.get('/faqs', { skipDemoAuth: true });
+        const list = answeredFaqs(extractArray(res));
         setFaqs(list);
         // Default open first 2
         if (list.length > 0) {
           setOpenIds({ [list[0].id]: true, [list[1]?.id]: true });
         }
       } catch (err) {
-        console.warn('FAQs load caught error, using fallback:', err);
-        setFaqs(mockFaqs);
-        if (mockFaqs.length > 0) {
-          setOpenIds({ [mockFaqs[0].id]: true, [mockFaqs[1]?.id]: true });
-        }
+        console.warn('FAQs could not be loaded:', err);
       } finally {
         setLoading(false);
       }

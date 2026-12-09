@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import instructorService from '../services/instructorService';
+import api from '../services/api';
+import { displayProviderName } from '../utils/providerDisplay';
 import bookingService from '../services/bookingService';
 import { extractArray, safeArray } from '../utils/apiHelpers';
-import { mockInstructors, mockLocations } from '../services/mockData';
 import PageHeading from '../components/typography/PageHeading';
 import { ShieldCheck, Award, ArrowRight, Calendar, UserRound } from 'lucide-react';
 import '../styles/provider-directory.css';
@@ -12,23 +12,22 @@ export default function Instructors() {
   const [instructors, setInstructors] = useState([]);
   const [locations, setLocations] = useState([]);
   const [filterLocationId, setFilterLocationId] = useState('');
+  const [filterLanguage, setFilterLanguage] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       try {
         const results = await Promise.allSettled([
-          instructorService.getInstructors(),
-          bookingService.getLocations(),
+          api.get('/instructors', { skipDemoAuth: true }),
+          bookingService.getLocations({}, { allowMock: false }),
         ]);
-        const insts = results[0].status === 'fulfilled' ? extractArray(results[0].value, mockInstructors) : mockInstructors;
-        const locs = results[1].status === 'fulfilled' ? extractArray(results[1].value, mockLocations) : mockLocations;
+        const insts = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
+        const locs = results[1].status === 'fulfilled' ? extractArray(results[1].value) : [];
         setInstructors(insts);
         setLocations(locs);
       } catch (err) {
-        console.warn('Instructors load caught error, using fallbacks:', err);
-        setInstructors(mockInstructors);
-        setLocations(mockLocations);
+        console.warn('The instructor directory could not be loaded:', err);
       } finally {
         setLoading(false);
       }
@@ -36,8 +35,11 @@ export default function Instructors() {
     load();
   }, []);
 
+  const languages = new Map(instructors.flatMap((provider) => providerLanguages(provider)
+    .map((language) => [language.toLowerCase(), language])));
   const filtered = safeArray(instructors).filter((inst) => {
     if (!inst) return false;
+    if (filterLanguage && !providerLanguages(inst).some((language) => language.toLowerCase() === filterLanguage)) return false;
     if (filterLocationId) {
       const match = safeArray(inst.locations).some((l) => l?.id?.toString() === filterLocationId);
       if (!match) return false;
@@ -73,13 +75,17 @@ export default function Instructors() {
         <div className="card" style={{ padding: '1.25rem', marginBottom: '2.5rem', backgroundColor: 'var(--color-surface-subtle)' }}>
           <div className="grid grid-2" style={{ alignItems: 'end', gap: '1rem' }}>
             <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label">Transmission</label>
+              <label className="form-label" htmlFor="directory-language">Spoken language</label>
               <select
+                id="directory-language"
                 className="form-select"
-                value="auto"
-                disabled
+                value={filterLanguage}
+                onChange={(event) => setFilterLanguage(event.target.value)}
               >
-                <option value="auto">100% Automatic Fleet</option>
+                <option value="">All languages</option>
+                {[...languages].sort(([left], [right]) => left.localeCompare(right)).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
               </select>
             </div>
 
@@ -108,7 +114,7 @@ export default function Instructors() {
             <section key={id} aria-labelledby={id} className="provider-directory-section">
               <h2 id={id}>{title}</h2>
               {providers.length === 0 ? (
-                <p className="card">No {title.toLowerCase()} found for this area.</p>
+                <p className="card">No {title.toLowerCase()} match these filters.</p>
               ) : (
                 <div className="provider-directory-grid">
                   {providers.map((provider) => (
@@ -125,6 +131,11 @@ export default function Instructors() {
 }
 
 
+function providerLanguages(provider) {
+  const values = Array.isArray(provider?.languages) ? provider.languages : (provider?.languages || '').split(',');
+  return values.filter((value) => typeof value === 'string').map((value) => value.trim()).filter(Boolean);
+}
+
 function ProviderCard({ provider, examiner, filterLocationId }) {
   const [panel, setPanel] = useState('');
   const [date, setDate] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Australia/Adelaide' }).format(new Date()));
@@ -136,9 +147,8 @@ function ProviderCard({ provider, examiner, filterLocationId }) {
   const params = new URLSearchParams({ instructor_id: String(provider.id) });
   if (location) params.set('location_id', String(location.id));
   const bookingUrl = `${examiner ? '/book-test' : '/book-lesson'}?${params}`;
-  const rate = Number(examiner ? provider.vort_test_rate : provider.base_hourly_rate);
   const completed = Number(examiner ? provider.completed_tests_count : provider.completed_lessons_count);
-  const languages = Array.isArray(provider.languages) ? provider.languages.join(', ') : provider.languages;
+  const languages = providerLanguages(provider).join(', ');
   const availability = result?.date === date && result?.locationId === location?.id ? result : null;
 
   async function checkTimes() {
@@ -172,10 +182,9 @@ function ProviderCard({ provider, examiner, filterLocationId }) {
             {examiner ? <Award size={15} /> : <ShieldCheck size={15} />}
             {examiner ? 'Authorised VORT Examiner' : 'Accredited Driving Instructor'}
           </div>
-          <h3>{provider.name}</h3>
+          <h3>{displayProviderName(provider.name)}</h3>
           {completed > 0 && <p>{completed} completed {examiner ? 'tests' : 'lessons'}</p>}
           {provider.experience_years > 0 && <p>{provider.experience_years}+ years of experience</p>}
-          {rate > 0 && <p className="provider-directory-rate">${rate.toFixed(2)} <span>{examiner ? 'per test' : 'per hour'}</span></p>}
         </div>
       </div>
       <Link to={bookingUrl} className="button button-primary provider-directory-book">

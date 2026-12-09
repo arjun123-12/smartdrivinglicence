@@ -1,11 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Award, Users, ShieldCheck, Star, Car } from 'lucide-react';
-import ScrollReveal from '../effects/ScrollReveal';
+import React from 'react';
+import { Award, Users, ShieldCheck, Star } from 'lucide-react';
 
 export default function StatCounter() {
-  const [hasAnimated, setHasAnimated] = useState(false);
-  const containerRef = useRef(null);
-
   const stats = [
     {
       value: 98.4,
@@ -45,51 +41,8 @@ export default function StatCounter() {
     },
   ];
 
-  const [counts, setCounts] = useState(stats.map(() => 0));
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting && !hasAnimated) {
-          setHasAnimated(true);
-
-          const startTime = performance.now();
-          const duration = 1800; // 1.8s count animation
-
-          const animate = (currentTime) => {
-            const elapsed = currentTime - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            // Ease out cubic
-            const easeOut = 1 - Math.pow(1 - progress, 3);
-
-            setCounts(
-              stats.map((s) => {
-                const current = s.value * easeOut;
-                return s.decimals > 0 ? parseFloat(current.toFixed(s.decimals)) : Math.floor(current);
-              })
-            );
-
-            if (progress < 1) {
-              requestAnimationFrame(animate);
-            }
-          };
-
-          requestAnimationFrame(animate);
-        }
-      },
-      { threshold: 0.25 }
-    );
-
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, [hasAnimated]);
-
   return (
     <section
-      ref={containerRef}
       style={{
         padding: '3rem 1.5rem',
         background: 'linear-gradient(180deg, #FFFFFF 0%, #F1F6F2 100%)',
@@ -107,11 +60,11 @@ export default function StatCounter() {
             gap: '1.5rem',
           }}
         >
-          {stats.map((stat, i) => {
+          {stats.map((stat) => {
             const IconComponent = stat.icon;
             return (
-              <ScrollReveal key={stat.label} delay={i * 0.1}>
                 <div
+                  key={stat.label}
                   className="stat-card-premium"
                   style={{
                     backgroundColor: '#FFFFFF',
@@ -160,7 +113,7 @@ export default function StatCounter() {
                         lineHeight: 1.1,
                       }}
                     >
-                      {hasAnimated ? counts[i] : 0}
+                      {stat.value.toLocaleString('en-AU', { minimumFractionDigits: stat.decimals })}
                       <span style={{ color: stat.color, fontSize: '1.4rem' }}>{stat.suffix}</span>
                     </div>
                     <div
@@ -184,7 +137,7 @@ export default function StatCounter() {
                     </div>
                   </div>
                 </div>
-              </ScrollReveal>
+
             );
           })}
         </div>

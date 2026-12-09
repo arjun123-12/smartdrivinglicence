@@ -465,3 +465,20 @@
   min-height: 44px;
   user-select: none;
 }
+.home-mobile-booking {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .home-mobile-booking {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    background: #fff;
+    border-top: 1px solid var(--color-border);
+  }
+}

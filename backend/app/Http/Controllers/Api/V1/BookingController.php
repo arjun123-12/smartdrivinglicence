@@ -33,7 +33,7 @@ class BookingController extends Controller
         $validated = $request->validate([
             'service_type_id' => 'required|exists:service_types,id',
             'instructor_id' => 'required|exists:instructors,id',
-            'package_id' => ['nullable', \Illuminate\Validation\Rule::exists('lesson_packages', 'id')->where('is_active', true)->whereNull('admin_deleted_at')],
+            'package_id' => ['nullable', 'bail', 'integer', LessonPackage::bookableRule()],
         ]);
 
         $service = ServiceType::findOrFail($validated['service_type_id']);
@@ -82,7 +82,7 @@ class BookingController extends Controller
             'service_type_id' => 'required|exists:service_types,id',
             'instructor_id' => 'required|exists:instructors,id',
             'location_id' => 'required|exists:locations,id',
-            'package_id' => ['nullable', \Illuminate\Validation\Rule::exists('lesson_packages', 'id')->where('is_active', true)->whereNull('admin_deleted_at')],
+            'package_id' => ['nullable', 'bail', 'integer', LessonPackage::bookableRule()],
             'start_time' => 'required|date|after:now',
             'end_time' => 'required|date|after:start_time',
             'pickup_address' => 'nullable|string|max:255',
