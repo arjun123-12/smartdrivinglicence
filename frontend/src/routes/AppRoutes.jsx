@@ -52,6 +52,7 @@ import AdminDashboard from '../pages/admin/Dashboard';
 import AdminBookings from '../pages/admin/Bookings';
 import AdminInstructors from '../pages/admin/Instructors';
 import AdminPackages from '../pages/admin/Packages';
+import PassedWallAdmin from '../pages/admin/PassedWall';
 import AdminCustomers from '../pages/admin/Customers';
 import AdminServices from '../pages/admin/Services';
 import AdminLocations from '../pages/admin/Locations';
@@ -155,6 +156,7 @@ export default function AppRoutes() {
         <Route path="instructors" element={<AdminInstructors key="instructors" />} />
         <Route path="examiners" element={<AdminInstructors key="examiners" examinerModule />} />
         <Route path="packages" element={<AdminPackages />} />
+        <Route path="passed-wall" element={<PassedWallAdmin />} />
         <Route path="customers" element={<AdminCustomers />} />
         <Route path="services" element={<AdminServices />} />
         <Route path="locations" element={<AdminLocations />} />

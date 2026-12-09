@@ -13,6 +13,7 @@ import {
   CreditCard,
   HelpCircle,
   MessageSquareQuote,
+  Trophy,
   Settings,
   Mail,
   LogOut,
@@ -87,6 +88,12 @@ export default function AdminSidebar() {
             <NavLink to="/admin/packages" className={({ isActive }) => (isActive ? 'active' : '')}>
               <Package size={17} />
               <span>Lesson Packages</span>
+            </NavLink>
+          </li>
+          <li className="dashboard-nav-item">
+            <NavLink to="/admin/passed-wall" className={({ isActive }) => (isActive ? 'active' : '')}>
+              <Trophy size={17} />
+              <span>Passed Wall</span>
             </NavLink>
           </li>
           <li className="dashboard-nav-item">

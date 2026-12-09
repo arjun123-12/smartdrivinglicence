@@ -1,62 +1,27 @@
-import React, { lazy, Suspense } from 'react';
-import { MapPin, CheckCircle, Trophy, Sparkles, Award } from 'lucide-react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { MapPin, CheckCircle, Award } from 'lucide-react';
 import DepthCarousel from '../effects/DepthCarousel';
 import TiltCard from '../effects/TiltCard';
 import ScrollReveal from '../effects/ScrollReveal';
 import SectionHeading from '../typography/SectionHeading';
+import api from '../../services/api';
+import defaults from '../../services/passedWallDefaults';
 import '../../styles/passwall.css';
 
 const TrophyPass3D = lazy(() => import('../3d/TrophyPass3D'));
 
-/* ==========================================
-   AUTHENTIC LEARNER PROFILES
-========================================== */
-const allLearners = [
-  {
-    id: 1,
-    name: 'Jackson',
-    suburb: 'Warradale Park',
-    image: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80',
-    feedback: 'Passed first attempt with examiner Satish! Clear guidance and calm test prep.',
-  },
-  {
-    id: 2,
-    name: 'Jatin',
-    suburb: 'Wynn Vale',
-    image: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=600&q=80',
-    feedback: 'Warmup lesson in Modbury test centre gave me total confidence on the 3-point turn.',
-  },
-  {
-    id: 3,
-    name: 'Jayden',
-    suburb: 'Elizabeth',
-    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80',
-    feedback: 'Dual-control automatic car was immaculate. Got my P-plates on Saturday morning!',
-  },
-  {
-    id: 4,
-    name: 'Jonathan',
-    suburb: 'Adelaide CBD',
-    image: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80',
-    feedback: 'Overseas licence converted smoothly in Thebarton hub. 10/10 recommend A1 Smart Driving.',
-  },
-  {
-    id: 5,
-    name: 'Alvin',
-    suburb: 'Campbelltown',
-    image: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=600&q=80',
-    feedback: 'Instructors are so patient and experienced. Passed with 98% score.',
-  },
-  {
-    id: 6,
-    name: 'Tong',
-    suburb: 'Norwood',
-    image: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?auto=format&fit=crop&w=600&q=80',
-    feedback: 'Booked online in 2 minutes. Transparent pricing with zero hidden fees.',
-  },
-];
-
 export default function PassedWall() {
+  const [section, setSection] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api.get('/passed-wall', { signal: controller.signal, skipDemoAuth: true })
+      .then(({ data }) => setSection(data.data ?? defaults))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  if (!section?.enabled) return null;
   return (
     <section className="passwall-section scene-perspective-container" aria-labelledby="passwall-heading">
       <div className="passwall-container">
@@ -64,12 +29,13 @@ export default function PassedWall() {
         <ScrollReveal direction="left" distance={40}>
           <div className="passwall-content">
             <SectionHeading
-              eyebrow="South Australian Milestones"
+              eyebrow={section.eyebrow}
               eyebrowIcon={Award}
               liveDot={true}
-              title="Passed with A1 Smart Driving."
-              highlightWord="A1 Smart Driving."
-              subtitle="Over 1,200 Adelaide drivers have achieved their provisional licence through our accredited network. Join South Australia’s highest-rated driving school."
+              title={section.title}
+              highlightWord={section.highlightWord}
+              subtitle={section.subtitle}
+              headingId="passwall-heading"
               align="left"
               theme="light"
               size="lg"
@@ -88,7 +54,7 @@ export default function PassedWall() {
         {/* Right Column: 3D Depth Carousel of Successful Learners */}
         <ScrollReveal direction="right" distance={40}>
           <DepthCarousel
-            items={allLearners}
+            items={section.learners}
             renderItem={(learner, idx, isActive) => (
               <TiltCard maxTilt={10} scale={isActive ? 1.05 : 0.95}>
                 <div
@@ -152,16 +118,16 @@ export default function PassedWall() {
                   {/* Learner Info */}
                   <div style={{ position: 'relative', zIndex: 2, padding: '1.5rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#86efac', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-                      <CheckCircle size={15} /> FIRST-TIME PASS
+                      {learner.badge && <><CheckCircle size={15} /> {learner.badge}</>}
                     </div>
                     <h3 style={{ margin: 0, fontSize: '1.4rem', color: '#ffffff', fontWeight: 800 }}>
                       {learner.name}
                     </h3>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#94a3b8', fontSize: '0.85rem', marginTop: '0.2rem', marginBottom: '0.65rem' }}>
-                      <MapPin size={13} /> {learner.suburb} (SA)
+                      {learner.suburb && <><MapPin size={13} /> {learner.suburb}</>}
                     </div>
                     <p style={{ margin: 0, fontSize: '0.85rem', color: '#cbd5e1', lineHeight: 1.45, fontStyle: 'italic' }}>
-                      "{learner.feedback}"
+                      {learner.feedback && <>“{learner.feedback}”</>}
                     </p>
                   </div>
                 </div>

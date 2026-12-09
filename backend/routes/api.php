@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\InstructorAuthController;
 use App\Http\Controllers\Api\V1\InstructorController;
 use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\PackageController;
+use App\Http\Controllers\Api\V1\PassedWallController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\PublicDataController;
 use App\Http\Controllers\Api\V1\ServiceTypeController;
@@ -47,6 +48,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/instructors', [InstructorController::class, 'index']);
     Route::get('/instructors/{id}', [InstructorController::class, 'show']);
 
+    Route::get('/passed-wall', [PassedWallController::class, 'show']);
     Route::get('/packages', [PackageController::class, 'index']);
     Route::get('/packages/{idOrSlug}', [PackageController::class, 'show']);
     Route::post('/packages/quiz-recommendation', [PackageController::class, 'quizRecommendation']);
@@ -117,6 +119,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('/instructors/{id}', [AdminInstructorController::class, 'destroy']);
         Route::patch('/instructors/{id}/toggle', [AdminInstructorController::class, 'toggleStatus']);
 
+        Route::get('/passed-wall', [PassedWallController::class, 'edit']);
+        Route::post('/passed-wall', [PassedWallController::class, 'update']);
         Route::get('/packages', [AdminPackageController::class, 'index']);
         Route::post('/packages', [AdminPackageController::class, 'store']);
         Route::put('/packages/{id}', [AdminPackageController::class, 'update']);

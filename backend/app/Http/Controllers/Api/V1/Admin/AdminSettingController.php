@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Api\V1\PassedWallController;
 use App\Models\AuditLog;
 use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +13,7 @@ class AdminSettingController extends Controller
 {
     public function index(): JsonResponse
     {
-        $settings = Setting::orderBy('group', 'asc')->get();
+        $settings = Setting::where('key', '!=', PassedWallController::KEY)->orderBy('group', 'asc')->get();
         $auditLogs = AuditLog::with('user')->orderBy('created_at', 'desc')->paginate(20);
 
         return response()->json([
@@ -26,7 +27,7 @@ class AdminSettingController extends Controller
     {
         $validated = $request->validate([
             'settings' => 'required|array',
-            'settings.*.key' => 'required|string',
+            'settings.*.key' => 'required|string|not_in:'.PassedWallController::KEY,
             'settings.*.value' => 'nullable|string',
         ]);
 
