@@ -23,7 +23,7 @@ export default function InstructorVerifyPhone() {
   const [phone, setPhone] = useState(queryPhone);
   const [otpCode, setOtpCode] = useState(initialDebugOtp ? String(initialDebugOtp) : '');
   const [debugOtp, setDebugOtp] = useState(initialDebugOtp);
-  const [cooldown, setCooldown] = useState(60);
+  const [cooldown, setCooldown] = useState(location.state?.cooldown_seconds ?? 0);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
@@ -41,7 +41,7 @@ export default function InstructorVerifyPhone() {
   const handleVerify = async (e) => {
     e.preventDefault();
     if (!phone.trim()) {
-      setErrorMessage('Please enter your Australian mobile number.');
+      setErrorMessage('Please enter your mobile number.');
       return;
     }
     if (!otpCode.trim() || otpCode.trim().length !== 6) {
@@ -116,7 +116,7 @@ export default function InstructorVerifyPhone() {
             Verify Mobile Number
           </h2>
           <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
-            Enter the 6-digit verification code sent to your Australian mobile.
+            Enter the 6-digit verification code from your SMS.
           </p>
         </div>
 

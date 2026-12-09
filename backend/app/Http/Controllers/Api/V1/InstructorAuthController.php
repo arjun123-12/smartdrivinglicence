@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InstructorAuthController extends Controller
@@ -57,10 +58,10 @@ class InstructorAuthController extends Controller
             'doc_permit' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
         ]);
 
-        $normalizedPhone = $smsService->normalizeAustralianPhone($validated['phone']);
+        $normalizedPhone = $smsService->normalizePhone($validated['phone']);
 
         // Check unique phone across users and instructors
-        $existingInstructor = Instructor::where('phone', $normalizedPhone)->first();
+        $existingInstructor = $this->findInstructorByPhone($normalizedPhone);
         if ($existingInstructor) {
             throw ValidationException::withMessages([
                 'phone' => ['An instructor account with this mobile number already exists. Please log in.'],
@@ -151,12 +152,20 @@ class InstructorAuthController extends Controller
 
         [$user, $instructor] = $created;
 
-        // Send SMS OTP to verify Australian mobile number
-        $smsResult = $smsService->sendOtp($normalizedPhone, 'instructor_signup');
+        $message = 'Application saved. We sent a verification code to your mobile.';
+        try {
+            $smsResult = $smsService->sendOtp($normalizedPhone, 'instructor_signup');
+        } catch (HttpException $error) {
+            if ($error->getStatusCode() !== 503) {
+                throw $error;
+            }
+            $smsResult = ['cooldown_seconds' => 0];
+            $message = 'Application saved, but we could not send the verification SMS. Use Resend code to try again.';
+        }
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Instructor application created. We have sent an SMS verification code to your mobile.',
+            'message' => $message,
             'phone' => $normalizedPhone,
             'instructor_id' => $instructor->id,
             'verification_required' => true,
@@ -181,7 +190,7 @@ class InstructorAuthController extends Controller
             ]);
         }
 
-        $normalizedPhone = $smsService->normalizeAustralianPhone($request->input('phone'));
+        $normalizedPhone = $smsService->normalizePhone($request->input('phone'));
 
         $smsService->verifyOtp($normalizedPhone, $rawCode, 'instructor_signup');
 
@@ -239,7 +248,11 @@ class InstructorAuthController extends Controller
         ]);
 
         $purpose = $validated['purpose'] ?? 'instructor_signup';
-        $result = $smsService->sendOtp($validated['phone'], $purpose);
+        $phone = $smsService->normalizePhone($validated['phone']);
+        $instructor = $this->findInstructorByPhone($phone);
+        abort_unless($instructor && ($purpose !== 'instructor_signup' || !$instructor->phone_verified_at), 422,
+            'No matching application is awaiting this verification.');
+        $result = $smsService->sendOtp($phone, $purpose);
 
         return response()->json($result);
     }
@@ -253,7 +266,7 @@ class InstructorAuthController extends Controller
             'phone' => 'required|string',
         ]);
 
-        $normalizedPhone = $smsService->normalizeAustralianPhone($validated['phone']);
+        $normalizedPhone = $smsService->normalizePhone($validated['phone']);
 
         // Check if an instructor exists matching this phone
         $instructor = $this->findInstructorByPhone($normalizedPhone);
@@ -292,7 +305,7 @@ class InstructorAuthController extends Controller
             ]);
         }
 
-        $normalizedPhone = $smsService->normalizeAustralianPhone($request->input('phone'));
+        $normalizedPhone = $smsService->normalizePhone($request->input('phone'));
 
         $smsService->verifyOtp($normalizedPhone, $rawCode, 'instructor_login');
 
@@ -554,11 +567,12 @@ class InstructorAuthController extends Controller
             return $instructor;
         }
 
-        $cleanDigits = preg_replace('/[^\d]/', '', $normalizedPhone);
-
-        return Instructor::all()->first(function ($inst) use ($cleanDigits) {
-            $instDigits = preg_replace('/[^\d]/', '', $inst->phone ?? '');
-            return $instDigits === $cleanDigits;
-        });
+        return Instructor::select('id', 'phone')->cursor()->first(function ($inst) use ($normalizedPhone) {
+            try {
+                return app(SmsService::class)->normalizePhone($inst->phone) === $normalizedPhone;
+            } catch (ValidationException) {
+                return false;
+            }
+        })?->fresh();
     }
 }

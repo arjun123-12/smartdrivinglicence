@@ -44,13 +44,13 @@ export const instructorService = {
   },
 
   async resendOtp(payload) {
-    const res = await api.post('/instructors/resend-otp', payload);
+    const res = await api.post('/instructors/resend-otp', payload, { skipDemoAuth: true });
     return res.data;
   },
 
   // SMS OTP Login
   async sendLoginOtp(payload) {
-    const res = await api.post('/auth/instructor/send-otp', payload);
+    const res = await api.post('/auth/instructor/send-otp', payload, { skipDemoAuth: true });
     return res.data;
   },
 

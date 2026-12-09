@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\SmsOtp;
 use Carbon\Carbon;
-use Exception;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -12,9 +12,9 @@ use Illuminate\Validation\ValidationException;
 class SmsService
 {
     /**
-     * Normalize an Australian phone number to E.164 standard (+614XXXXXXXX).
+     * Normalize Australian mobile shorthand and explicit international numbers.
      */
-    public function normalizeAustralianPhone(?string $phone): string
+    public function normalizePhone(?string $phone): string
     {
         if (empty($phone)) {
             throw ValidationException::withMessages([
@@ -40,13 +40,12 @@ class SmsService
             return '+' . $cleaned;
         }
 
-        // Format 4: +61412345678 (12 chars) -> +61412345678
-        if (preg_match('/^\+614\d{8}$/', $cleaned)) {
+        if (preg_match('/^\+[1-9]\d{7,14}$/D', $cleaned)) {
             return $cleaned;
         }
 
         throw ValidationException::withMessages([
-            'phone' => ['Please enter a valid Australian mobile number (e.g. 0412 345 678 or +61 412 345 678).'],
+            'phone' => ['Enter an Australian mobile number or include the country code (e.g. +61 or +91).'],
         ]);
     }
 
@@ -55,7 +54,7 @@ class SmsService
      */
     public function sendOtp(string $rawPhone, string $purpose = 'instructor_signup'): array
     {
-        $phone = $this->normalizeAustralianPhone($rawPhone);
+        $phone = $this->normalizePhone($rawPhone);
 
         // Check 60-second resend cooldown
         $recentOtp = SmsOtp::where('phone', $phone)
@@ -77,12 +76,6 @@ class SmsService
         // Generate cryptographic 6-digit random code
         $code = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
 
-        // Invalidate older unused codes for this phone and purpose
-        SmsOtp::where('phone', $phone)
-            ->where('purpose', $purpose)
-            ->where('is_used', false)
-            ->delete();
-
         // Record new active OTP
         $otp = SmsOtp::create([
             'phone' => $phone,
@@ -95,7 +88,15 @@ class SmsService
         ]);
 
         // Dispatch SMS via configured provider (log / twilio)
-        $this->dispatchSms($phone, $code, $purpose);
+        try {
+            $this->dispatchSms($phone, $code);
+        } catch (\Throwable $error) {
+            $otp->delete();
+            throw $error;
+        }
+
+        SmsOtp::where('phone', $phone)->where('purpose', $purpose)
+            ->where('id', '<', $otp->id)->where('is_used', false)->delete();
 
         return [
             'status' => 'success',
@@ -103,7 +104,7 @@ class SmsService
             'phone' => $phone,
             'cooldown_seconds' => 60,
             'expires_in_seconds' => 600,
-            'debug_otp' => (app()->environment('local', 'testing') || config('app.debug')) ? $code : null,
+            'debug_otp' => app()->environment('local', 'testing') && config('services.sms.driver') === 'log' ? $code : null,
         ];
     }
 
@@ -112,7 +113,7 @@ class SmsService
      */
     public function verifyOtp(string $rawPhone, string $code, string $purpose = 'instructor_signup'): bool
     {
-        $phone = $this->normalizeAustralianPhone($rawPhone);
+        $phone = $this->normalizePhone($rawPhone);
         $cleanCode = trim($code);
 
         $otp = SmsOtp::where('phone', $phone)
@@ -158,30 +159,36 @@ class SmsService
     /**
      * Dispatch SMS message via configured provider driver.
      */
-    protected function dispatchSms(string $phone, string $code, string $purpose): void
+    protected function dispatchSms(string $phone, string $code): void
     {
-        $driver = config('services.sms.driver') ?: env('SMS_DRIVER', 'log');
+        $driver = config('services.sms.driver');
         $message = "Your A1 Smart Driving verification code is: {$code}. Valid for 10 minutes.";
 
-        Log::info("[SMS OTP Service] [Driver: {$driver}] Sent code to {$phone} for {$purpose}: {$code}");
+        if ($driver === 'log' && app()->environment('local', 'testing')) {
+            return;
+        }
 
-        if ($driver === 'twilio') {
-            $sid = config('services.sms.twilio.sid') ?: env('TWILIO_SID');
-            $token = config('services.sms.twilio.token') ?: env('TWILIO_AUTH_TOKEN');
-            $from = config('services.sms.twilio.from') ?: env('TWILIO_FROM');
+        $sid = config('services.sms.twilio.sid');
+        $token = config('services.sms.twilio.token');
+        $from = config('services.sms.twilio.from');
+        if ($driver !== 'twilio' || !$sid || !$token || !$from) {
+            Log::error('OTP SMS provider is not configured.');
+            abort(503, 'SMS verification is temporarily unavailable. Please try again later.');
+        }
 
-            if (!empty($sid) && !empty($token) && !empty($from)) {
-                try {
-                    $url = "https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json";
-                    Http::withBasicAuth($sid, $token)->asForm()->post($url, [
-                        'From' => $from,
-                        'To' => $phone,
-                        'Body' => $message,
-                    ]);
-                } catch (Exception $e) {
-                    Log::error('[Twilio SMS Dispatch Error] ' . $e->getMessage());
-                }
-            }
+        try {
+            $response = Http::withBasicAuth($sid, $token)->asForm()->timeout(10)
+                ->post("https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json", [
+                    'From' => $from, 'To' => $phone, 'Body' => $message,
+                ]);
+        } catch (ConnectionException) {
+            Log::warning('OTP SMS provider connection failed.');
+            abort(503, 'SMS verification is temporarily unavailable. Please try again later.');
+        }
+
+        if (!$response->successful() || !$response->json('sid') || in_array($response->json('status'), ['failed', 'undelivered'], true)) {
+            Log::warning('OTP SMS provider rejected the send.', ['status' => $response->status(), 'provider_code' => $response->json('code')]);
+            abort(503, 'The verification SMS could not be sent. Check your mobile number and try again.');
         }
     }
 }

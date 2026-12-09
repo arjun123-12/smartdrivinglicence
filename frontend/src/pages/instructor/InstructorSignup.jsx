@@ -123,7 +123,7 @@ export default function InstructorSignup({ examiner = false }) {
     if (currentStep === 1) {
       if (!formData.name.trim()) return 'Please enter your full legal name.';
       if (!formData.email.trim() || !formData.email.includes('@')) return 'Please provide a valid email address.';
-      if (!formData.phone.trim()) return 'Please provide your Australian mobile number (e.g. 0412 345 678).';
+      if (!formData.phone.trim()) return 'Please provide your mobile number. Include the country code for international numbers.';
       if (formData.password.length < 8) return 'Password must be at least 8 characters long.';
       if (formData.password !== formData.password_confirmation) return 'Passwords do not match.';
     }
@@ -208,6 +208,7 @@ export default function InstructorSignup({ examiner = false }) {
           phone: response.phone || formData.phone,
           debug_otp: response.debug_otp,
           message: response.message,
+          cooldown_seconds: response.cooldown_seconds,
         },
       });
     } catch (err) {
@@ -319,7 +320,7 @@ export default function InstructorSignup({ examiner = false }) {
                   </div>
 
                   <div className="form-group">
-                    <label className="form-label">Australian Mobile Number *</label>
+                    <label className="form-label">Mobile Number *</label>
                     <input
                       type="tel"
                       name="phone"
@@ -330,7 +331,7 @@ export default function InstructorSignup({ examiner = false }) {
                       placeholder="0412 345 678"
                     />
                     <small style={{ color: '#64748b', fontSize: '11px' }}>
-                      Standard Australian mobile (04xx xxx xxx or +61 4xx xxx xxx)
+                      Use 04xx xxx xxx in Australia, or include the country code (e.g. +61 or +91).
                     </small>
                   </div>
                 </div>

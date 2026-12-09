@@ -32,7 +32,7 @@ class AdminInstructorController extends Controller
         $this->mergeUploadPayload($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:instructors',
+            'email' => ['bail', 'required', 'email', 'max:255', $this->uniqueProviderEmail()],
             'phone' => 'required|string|max:25',
             'bio' => 'nullable|string',
             'profile_image' => 'nullable|url:http,https|max:2048',
@@ -110,7 +110,7 @@ class AdminInstructorController extends Controller
         $this->mergeUploadPayload($request);
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => "required|email|max:255|unique:instructors,email,{$id}",
+            'email' => ['bail', 'required', 'email', 'max:255', $this->uniqueProviderEmail($id)],
             'phone' => 'required|string|max:25',
             'bio' => 'nullable|string',
             'profile_image' => 'nullable|url:http,https|max:2048',
@@ -156,6 +156,21 @@ class AdminInstructorController extends Controller
                 'data' => $instructor->load('locations'),
             ]);
         });
+    }
+
+    private function uniqueProviderEmail(?int $ignoreId = null): \Closure
+    {
+        return function (string $attribute, string $email, \Closure $fail) use ($ignoreId): void {
+            $existing = Instructor::where('email', $email)
+                ->when($ignoreId !== null, fn ($query) => $query->whereKeyNot($ignoreId))
+                ->first(['id', 'is_examiner', 'admin_deleted_at']);
+
+            if ($existing) {
+                $role = $existing->is_examiner ? 'examiner' : 'instructor';
+                $status = $existing->admin_deleted_at ? 'archived' : 'existing';
+                $fail("This email belongs to an {$status} {$role} profile (ID {$existing->id}).");
+            }
+        };
     }
 
     private const DOCUMENT_COLUMNS = [

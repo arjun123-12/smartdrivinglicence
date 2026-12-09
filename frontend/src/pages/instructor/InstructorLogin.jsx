@@ -38,7 +38,7 @@ export default function InstructorLogin() {
   const handleSendOtp = async (e) => {
     e.preventDefault();
     if (!phone.trim()) {
-      setErrorMessage('Please enter your registered Australian mobile number.');
+      setErrorMessage('Please enter your registered mobile number.');
       return;
     }
 
@@ -214,7 +214,7 @@ export default function InstructorLogin() {
                 />
               </div>
               <small style={{ color: '#64748b', fontSize: '11px', marginTop: '4px', display: 'block' }}>
-                Format: 04xx xxx xxx or +61 4xx xxx xxx
+                Use 04xx xxx xxx in Australia, or include the country code.
               </small>
             </div>
 

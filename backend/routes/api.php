@@ -34,8 +34,8 @@ Route::prefix('v1')->group(function () {
     // Instructor Signup & SMS OTP Login
     Route::post('/instructors/signup', [InstructorAuthController::class, 'signup']);
     Route::post('/instructors/verify-phone', [InstructorAuthController::class, 'verifyPhone']);
-    Route::post('/instructors/resend-otp', [InstructorAuthController::class, 'resendOtp']);
-    Route::post('/auth/instructor/send-otp', [InstructorAuthController::class, 'sendLoginOtp']);
+    Route::post('/instructors/resend-otp', [InstructorAuthController::class, 'resendOtp'])->middleware('throttle:5,1');
+    Route::post('/auth/instructor/send-otp', [InstructorAuthController::class, 'sendLoginOtp'])->middleware('throttle:5,1');
     Route::post('/auth/instructor/verify-otp', [InstructorAuthController::class, 'verifyLoginOtp']);
 
     // Public catalog & lookup
