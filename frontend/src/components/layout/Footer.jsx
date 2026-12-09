@@ -70,7 +70,7 @@ export default function Footer() {
 
             {/* 4. Instructors & Company */}
             <div>
-              <h4 className="footer-col-title">INSTRUCTORS &amp; COMPANY</h4>
+              <h4 className="footer-col-title">INSTRUCTORS & COMPANY</h4>
               <ul className="footer-col-links">
                 <li><Link to="/instructors">Instructor Directory</Link></li>
                 <li><Link to="/instructor/signup">Apply as Instructor</Link></li>
@@ -107,13 +107,7 @@ export default function Footer() {
                 >
                   Instructor Lesson Terms and Conditions
                 </a>
-                <a
-                  href="https://www.erryimprints.com.au/storage/web-projects/3/gTIk0DPrhGiMEYgr1Y3JBexQTDJ16229jjrNnhBv.docx"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  240813 Draft Extension and Variation of Lease - Shop 1 938 Port Road
-                </a>
+
               </div>
             </div>
 
