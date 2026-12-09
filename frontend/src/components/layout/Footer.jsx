@@ -63,13 +63,8 @@ export default function Footer() {
             <div>
               <h4 className="footer-col-title">TEST CENTRES</h4>
               <ul className="footer-col-links">
-                <li><Link to="/locations">Thebarton DIT Hub</Link></li>
-                <li><Link to="/locations">Marion Test Centre</Link></li>
+                <li><Link to="/locations">Elizabeth</Link></li>
                 <li><Link to="/locations">Port Adelaide DIT Hub</Link></li>
-                <li><Link to="/locations">Regency Park Test Centre</Link></li>
-                <li><Link to="/locations">Gawler Service SA Hub</Link></li>
-                <li><Link to="/locations">Modbury / Tea Tree Gully</Link></li>
-                <li><Link to="/locations">Noarlunga Centre Hub</Link></li>
               </ul>
             </div>
 
