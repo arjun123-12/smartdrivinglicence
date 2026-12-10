@@ -43,7 +43,12 @@ class Instructor extends Model
         'google_booking_calendar_name',
         'google_selected_calendars',
         'google_calendar_list_cache',
+        'google_busy_cache',
+        'google_availability_cache',
         'google_connection_status',
+        'google_availability_mode',
+        'google_availability_calendar_id',
+        'google_availability_calendar_name',
         'google_last_synced_at',
         'google_sync_error',
         'travel_buffer_minutes',
@@ -71,6 +76,8 @@ class Instructor extends Model
         'google_token_expires_at' => 'datetime',
         'google_selected_calendars' => 'array',
         'google_calendar_list_cache' => 'array',
+        'google_busy_cache' => 'array',
+        'google_availability_cache' => 'array',
         'google_last_synced_at' => 'datetime',
         'google_channel_expires_at' => 'datetime',
         'travel_buffer_minutes' => 'integer',
@@ -149,6 +156,18 @@ class Instructor extends Model
         return $this->is_examiner
             ? config('google_calendar.booking_calendar_names.vort', 'A1 Smart Driving - VORT Tests')
             : config('google_calendar.booking_calendar_names.lesson', 'A1 Smart Driving - Driving Lessons');
+    }
+
+    public function availabilityCalendarTitle(): string
+    {
+        return config('google_calendar.availability_calendar_name', 'A1 Smart Driving - Availability');
+    }
+
+    public function usesGoogleAvailabilityCalendar(): bool
+    {
+        return $this->hasGoogleCalendarConnected()
+            && $this->google_availability_mode === 'google_calendar'
+            && filled($this->google_availability_calendar_id);
     }
 }
 

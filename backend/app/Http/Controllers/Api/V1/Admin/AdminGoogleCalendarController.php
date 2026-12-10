@@ -7,8 +7,10 @@ use App\Models\Booking;
 use App\Models\GoogleCalendarConflict;
 use App\Models\Instructor;
 use App\Services\CalendarSyncService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -20,12 +22,13 @@ class AdminGoogleCalendarController extends Controller
      */
     public function overview(Request $request): JsonResponse
     {
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
         $providers = Instructor::whereNull('admin_deleted_at')
             ->withCount([
                 'calendarConflicts as open_conflicts_count' => fn ($q) => $q->where('status', 'open'),
                 'bookings as upcoming_bookings_count' => fn ($q) => $q
                     ->whereIn('booking_status', ['confirmed', 'in_progress'])
-                    ->where('end_time', '>=', now()),
+                    ->where('end_time', '>=', Carbon::now($tz)),
                 'bookings as failed_sync_bookings_count' => fn ($q) => $q
                     ->where('booking_status', 'confirmed')
                     ->where('payment_status', 'paid')
@@ -76,6 +79,7 @@ class AdminGoogleCalendarController extends Controller
             'open_conflicts' => $conflicts,
             'failed_bookings' => $failedBookings,
             'failed_jobs_count' => $failedJobsCount,
+            'cron_status' => Cache::get('google-calendar:last-cron-run'),
         ]);
     }
 

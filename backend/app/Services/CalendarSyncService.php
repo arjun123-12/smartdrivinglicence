@@ -58,6 +58,7 @@ class CalendarSyncService
                 'access_role' => (string) $item->getAccessRole(),
                 'time_zone' => (string) ($item->getTimeZone() ?: 'Australia/Adelaide'),
                 'is_booking_calendar' => $id === $instructor->google_booking_calendar_id,
+                'is_availability_calendar' => $id === $instructor->google_availability_calendar_id,
             ];
         }
 
@@ -65,12 +66,73 @@ class CalendarSyncService
             $instructor->google_account_email = $primaryEmail;
         }
         $instructor->google_calendar_list_cache = $calendars;
+        $validIds = array_column($calendars, 'id');
         if (empty($instructor->google_selected_calendars)) {
             $instructor->google_selected_calendars = ['primary'];
+        } elseif (!empty($validIds)) {
+            $pruned = array_values(array_filter(
+                $instructor->google_selected_calendars,
+                fn ($id) => $id === 'primary' || in_array((string) $id, $validIds, true)
+            ));
+            $instructor->google_selected_calendars = count($pruned) > 0 ? $pruned : ['primary'];
         }
         $instructor->save();
 
         return $calendars;
+    }
+
+    /**
+     * Create or reuse the dedicated app-created availability calendar for Google-managed working hours.
+     */
+    public function ensureDedicatedAvailabilityCalendar(Instructor $instructor): string
+    {
+        $targetTitle = $instructor->availabilityCalendarTitle();
+        $calendars = $this->fetchCalendars($instructor);
+
+        if (!empty($instructor->google_availability_calendar_id)) {
+            foreach ($calendars as $cal) {
+                if ($cal['id'] === $instructor->google_availability_calendar_id) {
+                    if ($instructor->google_availability_calendar_name !== $targetTitle) {
+                        $instructor->google_availability_calendar_name = $targetTitle;
+                        $instructor->save();
+                    }
+                    return $instructor->google_availability_calendar_id;
+                }
+            }
+        }
+
+        foreach ($calendars as $cal) {
+            if (strcasecmp(trim($cal['summary']), trim($targetTitle)) === 0 && ($cal['access_role'] ?? '') === 'owner') {
+                $instructor->google_availability_calendar_id = $cal['id'];
+                $instructor->google_availability_calendar_name = $targetTitle;
+                $instructor->save();
+                return $cal['id'];
+            }
+        }
+
+        $client = $this->oauth->getAuthorizedClient($instructor);
+        $service = new GoogleServiceCalendar($client);
+
+        $calendar = new GoogleCalendarResource();
+        $calendar->setSummary($targetTitle);
+        $calendar->setTimeZone(config('google_calendar.timezone', 'Australia/Adelaide'));
+        $calendar->setDescription('Explicit bookable working hours managed by the instructor/examiner for A1 Smart Driving.');
+
+        try {
+            $created = $service->calendars->insert($calendar);
+        } catch (GoogleServiceException $e) {
+            $this->handleGoogleApiException($instructor, $e, 'Unable to create dedicated availability calendar.');
+            throw new RuntimeException('Could not create A1 Smart Driving availability calendar in Google.');
+        }
+
+        $createdId = (string) $created->getId();
+        $instructor->google_availability_calendar_id = $createdId;
+        $instructor->google_availability_calendar_name = $targetTitle;
+        $instructor->save();
+
+        $this->fetchCalendars($instructor);
+
+        return $createdId;
     }
 
     /**
@@ -247,6 +309,8 @@ class CalendarSyncService
 
         $this->fetchCalendars($instructor);
 
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+
         // 1. Retry any confirmed bookings needing sync
         $pendingBookings = Booking::where('instructor_id', $instructor->id)
             ->where('booking_status', 'confirmed')
@@ -256,7 +320,7 @@ class CalendarSyncService
                   ->orWhere('google_sync_status', 'failed')
                   ->orWhere('google_sync_status', 'pending');
             })
-            ->where('end_time', '>=', Carbon::now()->subHour())
+            ->where('end_time', '>=', Carbon::now($tz)->subHour())
             ->get();
 
         $syncedCount = 0;
@@ -267,15 +331,31 @@ class CalendarSyncService
             }
         }
 
-        // 2. Refresh 14-day FreeBusy availability (verifies access & warms health state)
-        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        // 2. Refresh 14-day FreeBusy availability & update cached busy blocks (and availability blocks if Google-managed)
         $windowStart = Carbon::now($tz);
         $windowEnd = $windowStart->copy()->addDays(14);
         $busyPeriods = $this->calendar->busyPeriods($instructor, $windowStart, $windowEnd);
+        $busyCache = array_map(fn (array $pair) => [
+            'start' => $pair[0]->utc()->toIso8601String(),
+            'end' => $pair[1]->utc()->toIso8601String(),
+        ], $busyPeriods);
+
+        $availabilityCache = null;
+        if ($instructor->usesGoogleAvailabilityCalendar()) {
+            $windows = $this->calendar->availabilityWindows($instructor, $windowStart, $windowEnd);
+            $availabilityCache = array_map(fn (array $pair) => [
+                'start' => $pair[0]->utc()->toIso8601String(),
+                'end' => $pair[1]->utc()->toIso8601String(),
+            ], $windows);
+        }
 
         // 3. Reconcile confirmed future bookings that already have Google Event IDs inside the dedicated calendar
         $conflictsDetected = $this->reconcileBookingEvents($instructor, $calendarId, $windowStart, $windowEnd);
 
+        $instructor->google_busy_cache = $busyCache;
+        if ($availabilityCache !== null) {
+            $instructor->google_availability_cache = $availabilityCache;
+        }
         $instructor->google_last_synced_at = now();
         $instructor->google_connection_status = 'connected';
         $instructor->google_sync_error = null;
@@ -537,13 +617,23 @@ class CalendarSyncService
 
     private function handleGoogleApiException(Instructor $instructor, GoogleServiceException $e, string $fallbackMessage): void
     {
-        if ((int) $e->getCode() === 401) {
+        $code = (int) $e->getCode();
+        $msgLower = strtolower($e->getMessage());
+
+        if (
+            $code === 401
+            || ($code === 403 && (str_contains($msgLower, 'insufficient') || str_contains($msgLower, 'invalid_grant')))
+        ) {
             $this->oauth->markReconnectRequired($instructor, 'Google Calendar credentials expired or revoked. Please reconnect.');
             return;
         }
 
+        // Rate limits & transient 5xx preserve 'connected' state while recording diagnostics
+        $isTransient = in_array($code, [429, 500, 502, 503, 504], true)
+            || str_contains($msgLower, 'ratelimit');
+
         $instructor->update([
-            'google_connection_status' => 'error',
+            'google_connection_status' => $isTransient ? ($instructor->google_connection_status ?: 'connected') : 'error',
             'google_sync_error' => mb_substr($fallbackMessage, 0, 500),
         ]);
     }

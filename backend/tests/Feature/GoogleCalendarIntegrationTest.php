@@ -470,4 +470,350 @@ class GoogleCalendarIntegrationTest extends TestCase
         $this->getJson('/api/v1/google-calendar/status')->assertStatus(403);
         $this->postJson('/api/v1/google-calendar/connect')->assertStatus(403);
     }
+
+    public function test_event_reschedule_delete_all_day_and_multiple_calendars_update_availability(): void
+    {
+        [, $instructor] = $this->createProvider(false, 'multical');
+        $instructor->google_access_token = 'multi-token';
+        $instructor->google_token_expires_at = now()->addHour();
+        $instructor->google_calendar_refresh_token = 'multi-refresh';
+        $instructor->google_selected_calendars = ['primary', 'personal2@group.calendar.google.com'];
+        $instructor->google_connection_status = 'connected';
+        $instructor->travel_buffer_minutes = 0;
+        $instructor->save();
+
+        $targetDate = Carbon::parse('next thursday', 'Australia/Adelaide')->toDateString();
+        $slot10Start = Carbon::parse($targetDate . ' 10:00:00', 'Australia/Adelaide')->utc()->toIso8601String();
+        $slot10End = Carbon::parse($targetDate . ' 11:00:00', 'Australia/Adelaide')->utc()->toIso8601String();
+        $slot14Start = Carbon::parse($targetDate . ' 14:00:00', 'Australia/Adelaide')->utc()->toIso8601String();
+        $slot14End = Carbon::parse($targetDate . ' 15:00:00', 'Australia/Adelaide')->utc()->toIso8601String();
+        $allDayStart = Carbon::parse($targetDate . ' 00:00:00', 'Australia/Adelaide')->utc()->toIso8601String();
+        $allDayEnd = Carbon::parse($targetDate . ' 00:00:00', 'Australia/Adelaide')->addDay()->utc()->toIso8601String();
+
+        Http::fake([
+            'www.googleapis.com/calendar/v3/freeBusy' => Http::sequence()
+                // 1. Personal 10:00 busy on calendar 1 + 15:00 on calendar 2 (combined)
+                ->push([
+                    'calendars' => [
+                        'primary' => ['busy' => [['start' => $slot10Start, 'end' => $slot10End]]],
+                        'personal2@group.calendar.google.com' => ['busy' => []],
+                    ],
+                ])
+                // 2. Event rescheduled from 10:00 to 14:00
+                ->push([
+                    'calendars' => [
+                        'primary' => ['busy' => [['start' => $slot14Start, 'end' => $slot14End]]],
+                        'personal2@group.calendar.google.com' => ['busy' => []],
+                    ],
+                ])
+                // 3. Event deleted (also simulates Free/transparent event omitted by Google FreeBusy)
+                ->push([
+                    'calendars' => [
+                        'primary' => ['busy' => []],
+                        'personal2@group.calendar.google.com' => ['busy' => []],
+                    ],
+                ])
+                // 4. All-day busy event on second selected calendar blocks whole day
+                ->push([
+                    'calendars' => [
+                        'primary' => ['busy' => []],
+                        'personal2@group.calendar.google.com' => ['busy' => [['start' => $allDayStart, 'end' => $allDayEnd]]],
+                    ],
+                ]),
+        ]);
+
+        $url = "/api/v1/availability/search?service_type_id={$this->lessonService->id}&location_id={$this->location->id}&date={$targetDate}&instructor_id={$instructor->id}";
+
+        $res1 = $this->getJson($url)->assertStatus(200);
+        $times1 = collect($res1->json('slots'))->pluck('display_time')->all();
+        $this->assertNotContains('10:00 AM', $times1);
+        $this->assertContains('2:00 PM', $times1);
+
+        // Rescheduled 10:00 -> 14:00 restores 10:00 AM and blocks 2:00 PM
+        $res2 = $this->getJson($url)->assertStatus(200);
+        $times2 = collect($res2->json('slots'))->pluck('display_time')->all();
+        $this->assertContains('10:00 AM', $times2);
+        $this->assertNotContains('2:00 PM', $times2);
+
+        // Deleted / Free event restores 2:00 PM
+        $res3 = $this->getJson($url)->assertStatus(200);
+        $times3 = collect($res3->json('slots'))->pluck('display_time')->all();
+        $this->assertContains('10:00 AM', $times3);
+        $this->assertContains('2:00 PM', $times3);
+
+        // All-day event on secondary calendar blocks entire day
+        $res4 = $this->getJson($url)->assertStatus(200);
+        $this->assertSame([], $res4->json('slots'));
+    }
+
+    public function test_google_managed_availability_calendar_and_direct_booking_guards(): void
+    {
+        [, $instructor] = $this->createProvider(false, 'gavail');
+        $instructor->google_access_token = 'gavail-token';
+        $instructor->google_token_expires_at = now()->addHour();
+        $instructor->google_calendar_refresh_token = 'gavail-refresh';
+        $instructor->google_availability_mode = 'google_calendar';
+        $instructor->google_availability_calendar_id = 'cal_avail_111';
+        $instructor->google_availability_calendar_name = 'A1 Smart Driving - Availability';
+        $instructor->google_connection_status = 'connected';
+        $instructor->travel_buffer_minutes = 15;
+        $instructor->save();
+
+        // Remove DB schedules to verify empty Google availability calendar never falls back to 24h or 08:30-17:30
+        InstructorAvailability::where('instructor_id', $instructor->id)->delete();
+
+        $targetDate = Carbon::parse('next friday', 'Australia/Adelaide')->toDateString();
+        $shiftStart = Carbon::parse($targetDate . ' 10:00:00', 'Australia/Adelaide')->toIso8601String();
+        $shiftEnd = Carbon::parse($targetDate . ' 14:00:00', 'Australia/Adelaide')->toIso8601String();
+        $busyStart = Carbon::parse($targetDate . ' 12:00:00', 'Australia/Adelaide')->utc()->toIso8601String();
+        $busyEnd = Carbon::parse($targetDate . ' 13:00:00', 'Australia/Adelaide')->utc()->toIso8601String();
+
+        Http::fake([
+            'www.googleapis.com/calendar/v3/freeBusy*' => Http::sequence()
+                ->push(['calendars' => ['primary' => ['busy' => []]]])
+                ->push(['calendars' => ['primary' => ['busy' => [['start' => $busyStart, 'end' => $busyEnd]]]]])
+                ->push(['calendars' => ['primary' => ['busy' => []]]])
+                ->push(['calendars' => ['primary' => ['busy' => []]]]),
+            'www.googleapis.com/calendar/v3/calendars/cal_avail_111/events*' => Http::sequence()
+                // 1. Empty availability calendar -> zero bookable slots
+                ->push(['items' => []])
+                // 2. Shift 10:00-14:00 defined in Google Calendar
+                ->push(['items' => [[
+                    'id' => 'shift_1',
+                    'status' => 'confirmed',
+                    'start' => ['dateTime' => $shiftStart],
+                    'end' => ['dateTime' => $shiftEnd],
+                ]]])
+                // 3. Direct API out-of-hours booking check (08:30)
+                ->push(['items' => [[
+                    'id' => 'shift_1',
+                    'status' => 'confirmed',
+                    'start' => ['dateTime' => $shiftStart],
+                    'end' => ['dateTime' => $shiftEnd],
+                ]]])
+                // 4. Valid in-shift booking check (10:00-11:00)
+                ->push(['items' => [[
+                    'id' => 'shift_1',
+                    'status' => 'confirmed',
+                    'start' => ['dateTime' => $shiftStart],
+                    'end' => ['dateTime' => $shiftEnd],
+                ]]]),
+        ]);
+
+        // Empty Google Availability Calendar must return 0 slots (never 24h)
+        $emptyRes = $this->getJson("/api/v1/availability/search?service_type_id={$this->lessonService->id}&location_id={$this->location->id}&date={$targetDate}&instructor_id={$instructor->id}")
+            ->assertStatus(200);
+        $this->assertSame([], $emptyRes->json('slots'));
+
+        // Explicit 10:00-14:00 availability minus 12:00-13:00 personal busy (+ 15m buffer) exposes 10:00 AM, 10:30 AM, 1:00 PM? No: 12:00-13:00+15m blocks until 13:15 so 1:30 PM too late for 60m -> only 10:00 AM & 10:30 AM!
+        $shiftRes = $this->getJson("/api/v1/availability/search?service_type_id={$this->lessonService->id}&location_id={$this->location->id}&date={$targetDate}&instructor_id={$instructor->id}")
+            ->assertStatus(200);
+        $times = collect($shiftRes->json('slots'))->pluck('display_time')->all();
+        $this->assertContains('10:00 AM', $times);
+        $this->assertNotContains('9:00 AM', $times);
+        $this->assertNotContains('12:00 PM', $times);
+        $this->assertNotContains('3:00 PM', $times);
+
+        // Direct API booking outside Google working hours (08:30 AM) must be rejected cleanly
+        $this->postJson('/api/v1/bookings', [
+            'service_type_id' => $this->lessonService->id,
+            'instructor_id' => $instructor->id,
+            'location_id' => $this->location->id,
+            'start_time' => $targetDate . ' 08:30:00',
+            'end_time' => $targetDate . ' 09:30:00',
+            'customer_name' => 'Out Of Hours',
+            'customer_email' => 'ooh@example.com',
+            'customer_phone' => '0433333333',
+        ])->assertStatus(422);
+
+        // Direct API booking matching role mismatch (VORT test with lesson instructor) rejected
+        $this->postJson('/api/v1/bookings', [
+            'service_type_id' => $this->vortService->id,
+            'instructor_id' => $instructor->id,
+            'location_id' => $this->location->id,
+            'start_time' => $targetDate . ' 10:00:00',
+            'end_time' => $targetDate . ' 11:00:00',
+            'customer_name' => 'Wrong Role',
+            'customer_email' => 'role@example.com',
+            'customer_phone' => '0433333334',
+        ])->assertStatus(422);
+
+        // Direct API booking inside valid window succeeds
+        $this->postJson('/api/v1/bookings', [
+            'service_type_id' => $this->lessonService->id,
+            'instructor_id' => $instructor->id,
+            'location_id' => $this->location->id,
+            'start_time' => $targetDate . ' 10:00:00',
+            'end_time' => $targetDate . ' 11:00:00',
+            'customer_name' => 'Valid Shift Student',
+            'customer_email' => 'validshift@example.com',
+            'customer_phone' => '0433333335',
+        ])->assertStatus(201);
+    }
+
+    public function test_cron_sync_command_updates_cache_refreshes_tokens_detects_conflicts_and_isolates_failures(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+
+        // Provider 1 (healthy instructor with expired access token & external conflict on confirmed booking)
+        [, $inst] = $this->createProvider(false, 'cron1');
+        $inst->google_access_token = 'expired-cron-token';
+        $inst->google_token_expires_at = now()->subMinutes(15);
+        $inst->google_calendar_refresh_token = 'cron-refresh-1';
+        $inst->google_booking_calendar_id = 'cal_cron_lessons';
+        $inst->google_booking_calendar_name = 'A1 Smart Driving - Driving Lessons';
+        $inst->google_connection_status = 'connected';
+        $inst->save();
+
+        // Provider 2 (examiner whose API fails -> must NOT stop provider 1 or other providers)
+        [, $exam] = $this->createProvider(true, 'cron2');
+        $exam->google_access_token = 'exam-cron-token';
+        $exam->google_token_expires_at = now()->addHour();
+        $exam->google_calendar_refresh_token = 'cron-refresh-2';
+        $exam->google_booking_calendar_id = 'cal_cron_vort';
+        $exam->google_booking_calendar_name = 'A1 Smart Driving - VORT Tests';
+        $exam->google_connection_status = 'connected';
+        $exam->save();
+
+        $bookingStart = Carbon::parse('next monday 10:00:00', 'Australia/Adelaide');
+        $booking = Booking::create([
+            'booking_reference' => 'SMD-CRON-001',
+            'customer_id' => $customer->id,
+            'instructor_id' => $inst->id,
+            'service_type_id' => $this->lessonService->id,
+            'location_id' => $this->location->id,
+            'start_time' => $bookingStart,
+            'end_time' => $bookingStart->copy()->addHour(),
+            'timezone' => 'Australia/Adelaide',
+            'booking_status' => 'confirmed',
+            'payment_status' => 'paid',
+            'price_snapshot' => 85.00,
+            'currency' => 'AUD',
+            'google_event_id' => 'evt_cron_conflict',
+            'google_calendar_id' => 'cal_cron_lessons',
+            'google_sync_status' => 'synced',
+        ]);
+
+        $busyStart = $bookingStart->copy()->addHours(3)->utc()->toIso8601String();
+        $busyEnd = $bookingStart->copy()->addHours(4)->utc()->toIso8601String();
+
+        Http::fake(function ($request) use ($busyStart, $busyEnd) {
+            $url = $request->url();
+            $auth = implode(' ', $request->header('Authorization') ?: $request->header('authorization') ?: []);
+
+            if (str_contains($url, 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'refreshed-cron-token', 'expires_in' => 3600]);
+            }
+
+            // Fail provider 2 (examiner) on calendarList to prove per-provider isolation
+            if (str_contains($auth, 'exam-cron-token')) {
+                return Http::response(['error' => ['code' => 429, 'message' => 'Rate Limit Exceeded']], 429);
+            }
+
+            if (str_contains($url, 'calendarList')) {
+                return Http::response(['items' => [
+                    ['id' => 'cron1@gmail.com', 'summary' => 'Personal', 'primary' => true, 'accessRole' => 'owner'],
+                    ['id' => 'cal_cron_lessons', 'summary' => 'A1 Smart Driving - Driving Lessons', 'accessRole' => 'owner'],
+                ]]);
+            }
+
+            if (str_contains($url, 'freeBusy')) {
+                return Http::response(['calendars' => ['primary' => ['busy' => [['start' => $busyStart, 'end' => $busyEnd]]]]]);
+            }
+
+            if (str_contains($url, '/calendars/cal_cron_lessons/events')) {
+                // Booking event evt_cron_conflict missing/deleted externally -> must create conflict without cancelling paid booking
+                return Http::response(['items' => []]);
+            }
+
+            return Http::response([], 404);
+        });
+
+        $this->artisan('google-calendar:sync')->assertExitCode(0);
+
+        $inst->refresh();
+        $this->assertNotNull($inst->google_last_synced_at);
+        $this->assertSame('cron1@gmail.com', $inst->google_account_email);
+        $this->assertCount(1, $inst->google_busy_cache);
+        $this->assertSame('confirmed', $booking->fresh()->booking_status);
+        $this->assertDatabaseHas('google_calendar_conflicts', [
+            'instructor_id' => $inst->id,
+            'booking_id' => $booking->id,
+            'conflict_type' => 'booking_deleted',
+            'status' => 'open',
+        ]);
+        $this->assertNotNull(\Illuminate\Support\Facades\Cache::get('google-calendar:last-cron-run'));
+
+        // Examiner error must be logged without clearing their connection
+        $exam->refresh();
+        $this->assertNotNull($exam->google_sync_error);
+        $this->assertSame('connected', $exam->google_connection_status);
+
+        // Overlapping execution lock prevents duplicate concurrent cron runs cleanly
+        $lock = \Illuminate\Support\Facades\Cache::lock('google-calendar:sync-command', 60);
+        $this->assertTrue($lock->get());
+        try {
+            $this->artisan('google-calendar:sync')
+                ->expectsOutputToContain('already running')
+                ->assertExitCode(0);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    public function test_multiple_examiners_isolation_and_adelaide_acst_winter_and_aedt_summer_dst(): void
+    {
+        [, $examinerA] = $this->createProvider(true, 'exA');
+        [, $examinerB] = $this->createProvider(true, 'exB');
+
+        $examinerA->google_access_token = 'tok-exa';
+        $examinerA->google_token_expires_at = now()->addHour();
+        $examinerA->google_calendar_refresh_token = 'ref-exa';
+        $examinerA->google_connection_status = 'connected';
+        $examinerA->travel_buffer_minutes = 0;
+        $examinerA->save();
+
+        $examinerB->google_access_token = 'tok-exb';
+        $examinerB->google_token_expires_at = now()->addHour();
+        $examinerB->google_calendar_refresh_token = 'ref-exb';
+        $examinerB->google_connection_status = 'connected';
+        $examinerB->travel_buffer_minutes = 0;
+        $examinerB->save();
+
+        // Pick winter ACST (+09:30) and summer AEDT (+10:30) future dates
+        $winterDate = '2027-07-12';
+        $summerDate = '2027-01-18';
+        $winterUtcStart = Carbon::parse($winterDate . ' 10:00:00', 'Australia/Adelaide')->utc()->toIso8601String(); // 00:30Z
+        $winterUtcEnd = Carbon::parse($winterDate . ' 11:00:00', 'Australia/Adelaide')->utc()->toIso8601String();   // 01:30Z
+        $summerUtcStart = Carbon::parse($summerDate . ' 10:00:00', 'Australia/Adelaide')->utc()->toIso8601String(); // 23:30Z prev day
+        $summerUtcEnd = Carbon::parse($summerDate . ' 11:00:00', 'Australia/Adelaide')->utc()->toIso8601String();   // 00:30Z
+
+        Http::fake(function ($request) use ($winterUtcStart, $winterUtcEnd, $summerUtcStart, $summerUtcEnd) {
+            $auth = implode(' ', $request->header('Authorization') ?: $request->header('authorization') ?: []);
+            $body = $request->body();
+
+            // Examiner A has 10:00 AM Adelaide busy in both ACST and AEDT; Examiner B is completely free
+            if (str_contains($auth, 'tok-exb')) {
+                return Http::response(['calendars' => ['primary' => ['busy' => []]]]);
+            }
+
+            if (str_contains($body, '2027-07')) {
+                return Http::response(['calendars' => ['primary' => ['busy' => [['start' => $winterUtcStart, 'end' => $winterUtcEnd]]]]]);
+            }
+
+            return Http::response(['calendars' => ['primary' => ['busy' => [['start' => $summerUtcStart, 'end' => $summerUtcEnd]]]]]);
+        });
+
+        foreach ([$winterDate, $summerDate] as $testDate) {
+            $res = $this->getJson("/api/v1/availability/search?service_type_id={$this->vortService->id}&location_id={$this->location->id}&date={$testDate}")
+                ->assertStatus(200);
+            $slots = collect($res->json('slots'));
+
+            $timesExA = $slots->where('instructor_id', $examinerA->id)->pluck('display_time')->all();
+            $timesExB = $slots->where('instructor_id', $examinerB->id)->pluck('display_time')->all();
+
+            $this->assertNotContains('10:00 AM', $timesExA);
+            $this->assertContains('10:00 AM', $timesExB);
+        }
+    }
 }

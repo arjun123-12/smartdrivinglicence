@@ -5,7 +5,7 @@ import { safeArray } from '../../utils/apiHelpers';
 import '../../styles/team-inspired-sections.css';
 
 export default function AreasWeServeGrid({ locations = [] }) {
-  const displayAreas = safeArray(locations).slice(0, 12);
+  const displayAreas = safeArray(locations).slice(0, 2);
   if (!displayAreas.length) return null;
 
   return (
@@ -40,7 +40,10 @@ export default function AreasWeServeGrid({ locations = [] }) {
           </p>
         </div>
 
-        <div className="sd-tr-areas-grid">
+        <div
+          className="sd-tr-areas-grid"
+          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', maxWidth: '640px', marginInline: 'auto' }}
+        >
           {displayAreas.map((loc) => {
             const targetPath = loc.is_test_centre ? '/book-test' : '/book-lesson';
             return (

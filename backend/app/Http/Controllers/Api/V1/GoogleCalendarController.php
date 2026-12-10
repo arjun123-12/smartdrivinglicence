@@ -152,7 +152,10 @@ class GoogleCalendarController extends Controller
         $validated = $request->validate([
             'selected_calendars' => 'sometimes|array|min:1|max:25',
             'selected_calendars.*' => 'required|string|max:255',
+            'google_availability_mode' => 'sometimes|in:weekly_hours,google_calendar',
+            'google_availability_calendar_id' => 'sometimes|nullable|string|max:255',
             'create_booking_calendar' => 'sometimes|boolean',
+            'create_availability_calendar' => 'sometimes|boolean',
             'travel_buffer_minutes' => 'sometimes|integer|min:0|max:120',
             'min_booking_notice_hours' => 'sometimes|nullable|integer|min:0|max:168',
             'schedules' => 'sometimes|array',
@@ -167,6 +170,12 @@ class GoogleCalendarController extends Controller
 
             if (array_key_exists('selected_calendars', $validated)) {
                 $locked->google_selected_calendars = array_values(array_unique($validated['selected_calendars']));
+            }
+            if (array_key_exists('google_availability_mode', $validated)) {
+                $locked->google_availability_mode = $validated['google_availability_mode'];
+            }
+            if (array_key_exists('google_availability_calendar_id', $validated)) {
+                $locked->google_availability_calendar_id = $validated['google_availability_calendar_id'] ?: null;
             }
             if (array_key_exists('travel_buffer_minutes', $validated)) {
                 $locked->travel_buffer_minutes = $validated['travel_buffer_minutes'];
@@ -200,6 +209,18 @@ class GoogleCalendarController extends Controller
                 $fresh = $fresh->fresh();
             } catch (\Throwable $e) {
                 abort(422, $e->getMessage() ?: 'Could not create dedicated Google booking calendar.');
+            }
+        }
+        if (
+            $fresh->hasGoogleCalendarConnected()
+            && (!empty($validated['create_availability_calendar'])
+                || ($fresh->google_availability_mode === 'google_calendar' && empty($fresh->google_availability_calendar_id)))
+        ) {
+            try {
+                $sync->ensureDedicatedAvailabilityCalendar($fresh);
+                $fresh = $fresh->fresh();
+            } catch (\Throwable $e) {
+                abort(422, $e->getMessage() ?: 'Could not create dedicated Google availability calendar.');
             }
         }
 
@@ -360,12 +381,13 @@ class GoogleCalendarController extends Controller
             ->limit(20)
             ->get();
 
-        // Only expose sanitised start/end busy intervals (no personal calendar event titles or descriptions)
+        // Only expose sanitised start/end busy & availability intervals (no personal calendar titles or descriptions)
         $busyBlocks = [];
+        $availabilityBlocks = [];
         if ($connected && $status === 'connected') {
+            $rangeStart = Carbon::now($tz)->startOfDay();
+            $rangeEnd = $rangeStart->copy()->addDays(14);
             try {
-                $rangeStart = Carbon::now($tz)->startOfDay();
-                $rangeEnd = $rangeStart->copy()->addDays(14);
                 foreach ($calendar->busyPeriods($instructor, $rangeStart, $rangeEnd) as [$bStart, $bEnd]) {
                     $busyBlocks[] = [
                         'start' => $bStart->setTimezone($tz)->toIso8601String(),
@@ -373,7 +395,34 @@ class GoogleCalendarController extends Controller
                     ];
                 }
             } catch (\Throwable) {
-                $busyBlocks = [];
+                foreach ($instructor->google_busy_cache ?: [] as $cached) {
+                    if (!empty($cached['start']) && !empty($cached['end'])) {
+                        $busyBlocks[] = [
+                            'start' => Carbon::parse($cached['start'])->setTimezone($tz)->toIso8601String(),
+                            'end' => Carbon::parse($cached['end'])->setTimezone($tz)->toIso8601String(),
+                        ];
+                    }
+                }
+            }
+
+            if ($instructor->usesGoogleAvailabilityCalendar()) {
+                try {
+                    foreach ($calendar->availabilityWindows($instructor, $rangeStart, $rangeEnd) as [$aStart, $aEnd]) {
+                        $availabilityBlocks[] = [
+                            'start' => $aStart->setTimezone($tz)->toIso8601String(),
+                            'end' => $aEnd->setTimezone($tz)->toIso8601String(),
+                        ];
+                    }
+                } catch (\Throwable) {
+                    foreach ($instructor->google_availability_cache ?: [] as $cached) {
+                        if (!empty($cached['start']) && !empty($cached['end'])) {
+                            $availabilityBlocks[] = [
+                                'start' => Carbon::parse($cached['start'])->setTimezone($tz)->toIso8601String(),
+                                'end' => Carbon::parse($cached['end'])->setTimezone($tz)->toIso8601String(),
+                            ];
+                        }
+                    }
+                }
             }
         }
 
@@ -392,6 +441,10 @@ class GoogleCalendarController extends Controller
             'account_email' => $instructor->google_account_email,
             'booking_calendar_id' => $instructor->google_booking_calendar_id,
             'booking_calendar_name' => $instructor->google_booking_calendar_name ?: $instructor->bookingCalendarTitle(),
+            'google_availability_mode' => $instructor->google_availability_mode ?: 'weekly_hours',
+            'google_availability_calendar_id' => $instructor->google_availability_calendar_id,
+            'google_availability_calendar_name' => $instructor->google_availability_calendar_name ?: $instructor->availabilityCalendarTitle(),
+            'availability_calendar_title' => $instructor->availabilityCalendarTitle(),
             'selected_calendars' => $instructor->google_selected_calendars ?: ['primary'],
             'calendars' => $instructor->google_calendar_list_cache ?: [],
             'last_synced_at' => $instructor->google_last_synced_at?->toIso8601String(),
@@ -404,6 +457,7 @@ class GoogleCalendarController extends Controller
             'exceptions' => $exceptions,
             'upcoming_bookings' => $upcomingBookings,
             'busy_blocks' => $busyBlocks,
+            'availability_blocks' => $availabilityBlocks,
             'conflicts' => $conflicts,
             'service_durations' => $serviceDurations,
         ];

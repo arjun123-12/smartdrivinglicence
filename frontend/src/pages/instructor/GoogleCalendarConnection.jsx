@@ -61,6 +61,8 @@ export default function GoogleCalendarConnection() {
 
   // Local editable settings state
   const [selectedCalendars, setSelectedCalendars] = useState(['primary']);
+  const [availabilityMode, setAvailabilityMode] = useState('weekly_hours');
+  const [availabilityCalendarId, setAvailabilityCalendarId] = useState('');
   const [travelBuffer, setTravelBuffer] = useState(15);
   const [minNotice, setMinNotice] = useState('');
   const [schedules, setSchedules] = useState([]);
@@ -81,6 +83,8 @@ export default function GoogleCalendarConnection() {
         ? data.selected_calendars
         : ['primary']
     );
+    setAvailabilityMode(data?.google_availability_mode || 'weekly_hours');
+    setAvailabilityCalendarId(data?.google_availability_calendar_id || '');
     setTravelBuffer(data?.travel_buffer_minutes ?? 15);
     setMinNotice(
       data?.min_booking_notice_hours !== null && data?.min_booking_notice_hours !== undefined
@@ -240,6 +244,8 @@ export default function GoogleCalendarConnection() {
     try {
       const payload = {
         selected_calendars: selectedCalendars,
+        google_availability_mode: availabilityMode,
+        google_availability_calendar_id: availabilityCalendarId || null,
         travel_buffer_minutes: Number(travelBuffer) || 0,
         min_booking_notice_hours: minNotice === '' ? null : Number(minNotice),
         ...extra,
@@ -341,6 +347,18 @@ export default function GoogleCalendarConnection() {
         backgroundColor: b.google_sync_status === 'conflict' ? '#dc2626' : '#1B6C31',
         borderColor: b.google_sync_status === 'conflict' ? '#b91c1c' : '#145326',
         textColor: '#ffffff',
+      });
+    });
+
+    // 1b. Google-Managed Availability Windows (when schedule mode = google_calendar)
+    (status?.availability_blocks || []).forEach((win, idx) => {
+      items.push({
+        id: `avail-${idx}`,
+        title: 'Available Shift (Google)',
+        start: win.start,
+        end: win.end,
+        display: 'background',
+        backgroundColor: '#bbf7d0',
       });
     });
 
@@ -610,9 +628,98 @@ export default function GoogleCalendarConnection() {
           </div>
         )}
 
-        {/* TAB 2: WEEKLY WORKING HOURS */}
+        {/* TAB 2: WEEKLY WORKING HOURS & GOOGLE AVAILABILITY CALENDAR */}
         {activeTab === 'hours' && (
           <form onSubmit={handleSaveWorkingHours} style={{ marginTop: '1rem' }}>
+            {status?.connected && (
+              <div style={{ marginBottom: '1rem', padding: '0.9rem 1rem', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '0.9rem', color: '#0D2645' }}>
+                      Availability Schedule Source
+                    </strong>
+                    <span style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                      Choose website weekly hours or manage your bookable working shifts directly in Google Calendar.
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`button button-xs ${availabilityMode === 'weekly_hours' ? 'button-primary' : 'button-outline'}`}
+                      disabled={saving}
+                      onClick={() => {
+                        setAvailabilityMode('weekly_hours');
+                        handleSaveSettings({ google_availability_mode: 'weekly_hours' });
+                      }}
+                    >
+                      Website Weekly Hours
+                    </button>
+                    <button
+                      type="button"
+                      className={`button button-xs ${availabilityMode === 'google_calendar' ? 'button-primary' : 'button-outline'}`}
+                      disabled={saving}
+                      onClick={() => {
+                        setAvailabilityMode('google_calendar');
+                        handleSaveSettings({
+                          google_availability_mode: 'google_calendar',
+                          create_availability_calendar: !status?.google_availability_calendar_id,
+                        });
+                      }}
+                    >
+                      Google Calendar Working Hours
+                    </button>
+                  </div>
+                </div>
+
+                {availabilityMode === 'google_calendar' && (
+                  <div style={{ marginTop: '0.85rem', paddingTop: '0.85rem', borderTop: '1px solid #e2e8f0', fontSize: '0.83rem', color: '#334155' }}>
+                    <p style={{ margin: '0 0 0.5rem' }}>
+                      <strong>How Google-managed availability works:</strong> Explicit events added in{' '}
+                      <strong>{status?.google_availability_calendar_name || 'A1 Smart Driving - Availability'}</strong>{' '}
+                      define bookable working windows. Busy events from your selected personal calendars, website bookings, holidays, and travel buffers are automatically subtracted. Days with no availability events show zero bookable slots.
+                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                      <select
+                        className="form-select"
+                        style={{ maxWidth: '340px' }}
+                        aria-label="Availability calendar"
+                        value={availabilityCalendarId}
+                        onChange={(e) => setAvailabilityCalendarId(e.target.value)}
+                      >
+                        <option value="">
+                          {status?.google_availability_calendar_id
+                            ? `Dedicated: ${status.google_availability_calendar_name}`
+                            : 'Create dedicated A1 Smart Driving - Availability'}
+                        </option>
+                        {(status?.calendars || [])
+                          .filter((c) => !c.is_booking_calendar)
+                          .map((cal) => (
+                            <option key={cal.id} value={cal.id}>
+                              {cal.summary} {cal.is_availability_calendar ? '(A1 Availability)' : ''}
+                            </option>
+                          ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="button button-primary button-sm"
+                        disabled={saving}
+                        onClick={() =>
+                          handleSaveSettings({
+                            google_availability_mode: 'google_calendar',
+                            create_availability_calendar: !availabilityCalendarId,
+                          })
+                        }
+                      >
+                        {saving ? 'Saving…' : 'Apply Google Availability'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {availabilityMode === 'weekly_hours' && (
+              <>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
               <p style={{ margin: 0, fontSize: '0.85rem', color: '#475569' }}>
                 Set your regular Adelaide weekly hours. Customers can only book slots within active hours minus bookings, holidays, and Google Busy times.
@@ -702,6 +809,8 @@ export default function GoogleCalendarConnection() {
                 {saving ? 'Saving…' : 'Save Working Hours'}
               </button>
             </div>
+              </>
+            )}
           </form>
         )}
 
@@ -835,7 +944,9 @@ export default function GoogleCalendarConnection() {
                 </div>
 
                 <div className="sd-gc-calendar-list">
-                  {(status?.calendars?.length > 0 ? status.calendars : [{ id: 'primary', summary: 'Primary Calendar', primary: true }]).map((cal) => {
+                  {(status?.calendars?.length > 0 ? status.calendars : [{ id: 'primary', summary: 'Primary Calendar', primary: true }])
+                    .filter((cal) => !cal.is_availability_calendar && cal.id !== status?.google_availability_calendar_id)
+                    .map((cal) => {
                     const isChecked = selectedCalendars.includes(cal.id);
                     return (
                       <label key={cal.id} className={`sd-gc-calendar-item ${isChecked ? 'is-selected' : ''}`}>

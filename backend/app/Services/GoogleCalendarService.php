@@ -38,6 +38,7 @@ class GoogleCalendarService
 
     /**
      * Resolve calendars to check FreeBusy against for an instructor/examiner.
+     * Excludes the dedicated Google Availability Calendar so working blocks are never treated as busy conflicts.
      */
     public function calendarIdsForFreeBusy(Instructor $instructor): array
     {
@@ -49,7 +50,14 @@ class GoogleCalendarService
             $selected[] = $instructor->google_booking_calendar_id;
         }
 
-        return $selected;
+        if (!empty($instructor->google_availability_calendar_id)) {
+            $selected = array_values(array_filter(
+                $selected,
+                fn (string $id) => $id !== $instructor->google_availability_calendar_id
+            ));
+        }
+
+        return count($selected) > 0 ? $selected : ['primary'];
     }
 
     /**
@@ -81,10 +89,17 @@ class GoogleCalendarService
 
         $calendars = $response->json('calendars');
         if (!$response->successful() || !is_array($calendars) || count($calendars) === 0) {
-            $this->oauth->invalidateAccessCache($instructor);
-            if ($response->status() === 401) {
-                $this->oauth->markReconnectRequired($instructor, 'Google Calendar session unauthorized (HTTP 401). Please reconnect.');
+            $status = $response->status();
+            $errMsg = strtolower((string) ($response->json('error.message') ?? ''));
+            $errReason = strtolower((string) ($response->json('error.errors.0.reason') ?? ''));
+
+            if ($status === 401 || ($status === 403 && (str_contains($errReason, 'insufficient') || str_contains($errMsg, 'insufficient')))) {
+                $this->oauth->invalidateAccessCache($instructor);
+                $this->oauth->markReconnectRequired($instructor, "Google Calendar session unauthorized (HTTP {$status}). Please reconnect.");
+            } elseif ($status !== 429 && $status < 500) {
+                $this->oauth->invalidateAccessCache($instructor);
             }
+
             throw new RuntimeException('Google Calendar availability could not be verified.');
         }
 
@@ -107,6 +122,79 @@ class GoogleCalendarService
         }
 
         return $periods;
+    }
+
+    /**
+     * Fetch explicit working-hour availability windows from an instructor's dedicated Google Availability Calendar.
+     *
+     * @return array<int, array{0: CarbonImmutable, 1: CarbonImmutable}>
+     */
+    public function availabilityWindows(Instructor $instructor, DateTimeInterface $start, DateTimeInterface $end): array
+    {
+        if (!$instructor->usesGoogleAvailabilityCalendar()) {
+            return [];
+        }
+
+        if ($instructor->google_connection_status === 'reconnect_required') {
+            throw new RuntimeException('Google Calendar needs reconnection.');
+        }
+
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $token = $this->oauth->getValidAccessToken($instructor);
+        $calendarId = rawurlencode((string) $instructor->google_availability_calendar_id);
+
+        $response = Http::withToken($token)->connectTimeout(3)->timeout(6)
+            ->get("https://www.googleapis.com/calendar/v3/calendars/{$calendarId}/events", [
+                'timeMin' => CarbonImmutable::instance($start)->utc()->format(DATE_RFC3339),
+                'timeMax' => CarbonImmutable::instance($end)->utc()->format(DATE_RFC3339),
+                'singleEvents' => 'true',
+                'orderBy' => 'startTime',
+                'timeZone' => $tz,
+                'maxResults' => 250,
+            ]);
+
+        if (!$response->successful()) {
+            $status = $response->status();
+            $errReason = strtolower((string) ($response->json('error.errors.0.reason') ?? ''));
+            if ($status === 401 || ($status === 403 && str_contains($errReason, 'insufficient'))) {
+                $this->oauth->invalidateAccessCache($instructor);
+                $this->oauth->markReconnectRequired($instructor, "Google Availability Calendar unauthorized (HTTP {$status}). Please reconnect.");
+            } elseif ($status !== 429 && $status < 500) {
+                $this->oauth->invalidateAccessCache($instructor);
+            }
+            throw new RuntimeException('Google Calendar working hours could not be verified.');
+        }
+
+        $items = $response->json('items');
+        if (!is_array($items)) {
+            return [];
+        }
+
+        $windows = [];
+        foreach ($items as $item) {
+            if (($item['status'] ?? '') === 'cancelled') {
+                continue;
+            }
+
+            $rawStart = $item['start']['dateTime'] ?? null;
+            $rawEnd = $item['end']['dateTime'] ?? null;
+
+            if ($rawStart && $rawEnd) {
+                $winStart = CarbonImmutable::parse($rawStart)->setTimezone($tz);
+                $winEnd = CarbonImmutable::parse($rawEnd)->setTimezone($tz);
+            } elseif (!empty($item['start']['date']) && !empty($item['end']['date'])) {
+                $winStart = CarbonImmutable::parse($item['start']['date'], $tz)->startOfDay();
+                $winEnd = CarbonImmutable::parse($item['end']['date'], $tz)->startOfDay();
+            } else {
+                continue;
+            }
+
+            if ($winEnd->gt($winStart)) {
+                $windows[] = [$winStart, $winEnd];
+            }
+        }
+
+        return $windows;
     }
 
     public function overlaps(array $periods, DateTimeInterface $start, DateTimeInterface $end, int $bufferMinutes = 0): bool

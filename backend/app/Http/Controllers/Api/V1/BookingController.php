@@ -85,7 +85,7 @@ class BookingController extends Controller
             'instructor_id' => 'required|exists:instructors,id',
             'location_id' => ['required', 'bail', 'integer', Location::activeRule()],
             'package_id' => ['nullable', 'bail', 'integer', LessonPackage::bookableRule()],
-            'start_time' => 'required|date|after:now',
+            'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
             'pickup_address' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:1000',
@@ -97,28 +97,47 @@ class BookingController extends Controller
             'licence_type' => 'nullable|string|in:learner,provisional_1,provisional_2,full,international',
         ]);
 
-        $startTime = Carbon::parse($validated['start_time'], 'Australia/Adelaide');
-        $endTime = Carbon::parse($validated['end_time'], 'Australia/Adelaide');
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $startTime = Carbon::parse($validated['start_time'], $tz);
+        $endTime = Carbon::parse($validated['end_time'], $tz);
+
+        abort_if($startTime->lte(Carbon::now($tz)), 422, 'Appointment start time must be in the future.');
 
         // Execute in database transaction with row locking
-        $booking = DB::transaction(function () use ($request, $validated, $startTime, $endTime) {
+        $booking = DB::transaction(function () use ($request, $validated, $startTime, $endTime, $tz) {
             $instructor = Instructor::whereKey($validated['instructor_id'])->lockForUpdate()->firstOrFail();
-            app(GoogleCalendarService::class)->ensureFree($instructor, $startTime, $endTime);
+            abort_unless($instructor->isApproved(), 422, 'The selected instructor or examiner is currently unavailable.');
+
+            $service = ServiceType::findOrFail($validated['service_type_id']);
+            abort_unless((bool) $service->is_active, 422, 'The selected service is currently unavailable.');
+            abort_if((bool) $instructor->is_examiner !== (bool) $service->is_test, 422, 'Selected provider does not conduct this service type.');
+            abort_unless(
+                $instructor->locations()->where('locations.id', $validated['location_id'])->exists(),
+                422,
+                'Selected instructor or examiner does not service this location.'
+            );
+
+            $requiredMinutes = max(15, (int) ($service->default_duration_minutes ?? 60));
+            abort_if(
+                $startTime->diffInMinutes($endTime) < $requiredMinutes,
+                422,
+                "Selected slot duration must be at least {$requiredMinutes} minutes."
+            );
 
             $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking($instructor, $startTime, $endTime);
             if (!$availabilityCheck['available']) {
-                abort(422, $availabilityCheck['message'] ?: 'The selected appointment slot is no longer available.');
+                abort($availabilityCheck['http_status'] ?? 422, $availabilityCheck['message'] ?: 'The selected appointment slot is no longer available.');
             }
 
             // 1. Double booking lock & verification
             $conflictingBooking = Booking::where('instructor_id', $validated['instructor_id'])
-                ->where(function ($q) {
+                ->where(function ($q) use ($tz) {
                     $q->whereIn('booking_status', ['confirmed', 'in_progress'])
-                      ->orWhere(function ($pendingQ) {
+                      ->orWhere(function ($pendingQ) use ($tz) {
                           $pendingQ->where('booking_status', 'pending')
-                                   ->where(function ($expQ) {
+                                   ->where(function ($expQ) use ($tz) {
                                        $expQ->whereNull('expires_at')
-                                            ->orWhere('expires_at', '>', Carbon::now('Australia/Adelaide'));
+                                            ->orWhere('expires_at', '>', Carbon::now($tz));
                                    });
                       });
                 })
@@ -162,8 +181,6 @@ class BookingController extends Controller
             }
 
             // 3. Compute price snapshot
-            $service = ServiceType::findOrFail($validated['service_type_id']);
-
             $package = !empty($validated['package_id']) ? LessonPackage::find($validated['package_id']) : null;
 
             if ($package) {

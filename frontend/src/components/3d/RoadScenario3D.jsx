@@ -1,4 +1,4 @@
-import React, { useRef, useState, Suspense } from 'react';
+import React, { useRef, useState, useEffect, Suspense } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows, Float } from '@react-three/drei';
 import * as THREE from 'three';
@@ -14,10 +14,22 @@ import { Compass, CheckCircle2 } from 'lucide-react';
  */
 function ScenarioVehicle({ scenario = 'parallel' }) {
   const carRef = useRef();
+  const timerRef = useRef(null);
 
-  useFrame(({ clock }) => {
-    if (!carRef.current) return;
-    const t = clock.getElapsedTime() * 0.75;
+  useEffect(() => {
+    const timer = new THREE.Timer();
+    timer.connect(document);
+    timerRef.current = timer;
+    return () => {
+      timer.dispose();
+      timerRef.current = null;
+    };
+  }, []);
+
+  useFrame(() => {
+    if (!carRef.current || !timerRef.current) return;
+    timerRef.current.update();
+    const t = timerRef.current.getElapsed() * 0.75;
 
     if (scenario === 'threepoint') {
       // 3-Point Turn: drive forward-right, reverse-left, drive away

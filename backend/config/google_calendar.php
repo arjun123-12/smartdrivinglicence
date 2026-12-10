@@ -39,4 +39,6 @@ return [
         'lesson' => 'A1 Smart Driving - Driving Lessons',
         'vort' => 'A1 Smart Driving - VORT Tests',
     ],
+
+    'availability_calendar_name' => 'A1 Smart Driving - Availability',
 ];

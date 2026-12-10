@@ -45,7 +45,7 @@ export default function AdminInstructors({ examinerModule = false }) {
   const [locationLoadError, setLocationLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [calendarOverview, setCalendarOverview] = useState({ open_conflicts: [], failed_bookings: [], failed_jobs_count: 0 });
+  const [calendarOverview, setCalendarOverview] = useState({ open_conflicts: [], failed_bookings: [], failed_jobs_count: 0, cron_status: null });
   const [syncingProviderId, setSyncingProviderId] = useState(null);
   const [calendarActionMsg, setCalendarActionMsg] = useState('');
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'pending_review', 'approved', 'changes_requested'
@@ -107,6 +107,7 @@ export default function AdminInstructors({ examinerModule = false }) {
           open_conflicts: safeArray(calData.open_conflicts),
           failed_bookings: safeArray(calData.failed_bookings),
           failed_jobs_count: Number(calData.failed_jobs_count || 0),
+          cron_status: calData.cron_status || null,
         });
       }
       if (results[0].status === 'rejected') {
@@ -678,17 +679,26 @@ export default function AdminInstructors({ examinerModule = false }) {
       {(calendarActionMsg ||
         calendarOverview.open_conflicts.length > 0 ||
         calendarOverview.failed_bookings.length > 0 ||
-        calendarOverview.failed_jobs_count > 0) && (
+        calendarOverview.failed_jobs_count > 0 ||
+        calendarOverview.cron_status?.ran_at) && (
         <div className="card" style={{ marginTop: '1.5rem', padding: '1.35rem' }}>
           <div className="flex-between" style={{ marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h3 style={{ margin: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <CalendarDays size={18} color="var(--color-primary)" /> Google Calendar Health &amp; Conflicts
             </h3>
-            {calendarOverview.failed_jobs_count > 0 && (
-              <span className="badge badge-danger">
-                {calendarOverview.failed_jobs_count} Failed Queue Job(s)
-              </span>
-            )}
+            <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              {calendarOverview.cron_status?.ran_at && (
+                <span className="badge badge-info">
+                  Last cron sync: {new Date(calendarOverview.cron_status.ran_at).toLocaleString('en-AU', { timeZone: 'Australia/Adelaide', dateStyle: 'short', timeStyle: 'short' })}
+                  {' '}({calendarOverview.cron_status.synced ?? 0} synced)
+                </span>
+              )}
+              {calendarOverview.failed_jobs_count > 0 && (
+                <span className="badge badge-danger">
+                  {calendarOverview.failed_jobs_count} Failed Queue Job(s)
+                </span>
+              )}
+            </div>
           </div>
 
           {calendarActionMsg && (

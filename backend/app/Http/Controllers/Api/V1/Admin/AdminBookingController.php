@@ -192,13 +192,16 @@ class AdminBookingController extends Controller
         $booking = Booking::findOrFail($id);
 
         $validated = $request->validate([
-            'start_time' => 'required|date|after:now',
+            'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
             'instructor_id' => 'nullable|exists:instructors,id',
         ]);
 
-        $startTime = Carbon::parse($validated['start_time'], 'Australia/Adelaide');
-        $endTime = Carbon::parse($validated['end_time'], 'Australia/Adelaide');
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $startTime = Carbon::parse($validated['start_time'], $tz);
+        $endTime = Carbon::parse($validated['end_time'], $tz);
+        abort_if($startTime->lte(Carbon::now($tz)), 422, 'Rescheduled start time must be in the future.');
+
         $previousInstructorId = $booking->instructor_id ? (int) $booking->instructor_id : null;
         $instructorId = $validated['instructor_id'] ?? $booking->instructor_id;
         abort_if($instructorId === null, 422, 'Select an instructor or examiner before rescheduling this booking.');
@@ -210,9 +213,10 @@ class AdminBookingController extends Controller
                 $instructor,
                 $startTime,
                 $endTime,
-                $booking->id
+                $booking->id,
+                false
             );
-            abort_if(!$availabilityCheck['available'], 422, $availabilityCheck['message'] ?: 'Cannot reschedule: selected slot conflicts.');
+            abort_if(!$availabilityCheck['available'], $availabilityCheck['http_status'] ?? 422, $availabilityCheck['message'] ?: 'Cannot reschedule: selected slot conflicts.');
 
             // Check conflicts
             $conflict = Booking::where('instructor_id', $instructorId)

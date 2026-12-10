@@ -7,6 +7,7 @@ use App\Models\Instructor;
 use App\Models\Location;
 use App\Models\ServiceType;
 use App\Services\CalendarAvailabilityService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,13 +18,21 @@ class AvailabilityController extends Controller
      */
     public function searchSlots(Request $request, CalendarAvailabilityService $availability): JsonResponse
     {
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
         $validated = $request->validate([
             'service_type_id' => 'required|exists:service_types,id',
             'location_id' => ['required', 'bail', 'integer', Location::activeRule()],
-            'date' => 'required|date|after_or_equal:today',
+            'date' => 'required|date',
             'instructor_id' => 'nullable|exists:instructors,id',
             'transmission' => 'nullable|string',
         ]);
+
+        if (Carbon::parse($validated['date'], $tz)->startOfDay()->lt(Carbon::now($tz)->startOfDay())) {
+            return response()->json([
+                'message' => 'The date field must be a date equal to or after today in Adelaide.',
+                'errors' => ['date' => ['Selected date cannot be in the past.']],
+            ], 422);
+        }
 
         $service = ServiceType::findOrFail($validated['service_type_id']);
         $location = Location::whereNull('admin_deleted_at')->findOrFail($validated['location_id']);

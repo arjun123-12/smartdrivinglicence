@@ -51,10 +51,14 @@ const demoBookingProvider = {
 };
 
 const toIsoDate = (dateObj) => {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const d = String(dateObj.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  try {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Australia/Adelaide' }).format(dateObj);
+  } catch {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
 };
 
 const parseIsoDate = (dateStr) => {

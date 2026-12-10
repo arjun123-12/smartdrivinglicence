@@ -255,6 +255,9 @@ class GoogleOAuthService
         $instructor->google_calendar_refresh_token = null;
         $instructor->google_token_expires_at = null;
         $instructor->google_connection_status = 'disconnected';
+        $instructor->google_availability_mode = 'weekly_hours';
+        $instructor->google_busy_cache = null;
+        $instructor->google_availability_cache = null;
         $instructor->google_sync_error = null;
         $instructor->google_channel_id = null;
         $instructor->google_channel_resource_id = null;

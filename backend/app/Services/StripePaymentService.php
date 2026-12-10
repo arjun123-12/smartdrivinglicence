@@ -90,8 +90,11 @@ class StripePaymentService
     {
         $client = $this->getClient();
 
-        $startTime = Carbon::parse($validated['start_time'], 'Australia/Adelaide');
-        $endTime = Carbon::parse($validated['end_time'], 'Australia/Adelaide');
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $startTime = Carbon::parse($validated['start_time'], $tz);
+        $endTime = Carbon::parse($validated['end_time'], $tz);
+
+        abort_if($startTime->lte(Carbon::now($tz)), 422, 'Appointment start time must be in the future.');
 
         // Check if reusing an existing pending booking passed by reference
         if (!empty($validated['booking_reference'])) {
@@ -100,24 +103,40 @@ class StripePaymentService
         }
 
         // 1. Transaction to atomically reserve slot and calculate server-side price
-        $booking = DB::transaction(function () use ($validated, $startTime, $endTime, $authenticatedUser, $clientIp, $userAgent) {
+        $booking = DB::transaction(function () use ($validated, $startTime, $endTime, $authenticatedUser, $tz) {
             $instructor = Instructor::whereKey($validated['instructor_id'])->lockForUpdate()->firstOrFail();
-            app(GoogleCalendarService::class)->ensureFree($instructor, $startTime, $endTime);
+            abort_unless($instructor->isApproved(), 422, 'The selected instructor or examiner is currently unavailable.');
+
+            $service = ServiceType::findOrFail($validated['service_type_id']);
+            abort_unless((bool) $service->is_active, 422, 'The selected service is currently unavailable.');
+            abort_if((bool) $instructor->is_examiner !== (bool) $service->is_test, 422, 'Selected provider does not conduct this service type.');
+            abort_unless(
+                $instructor->locations()->where('locations.id', $validated['location_id'])->exists(),
+                422,
+                'Selected instructor or examiner does not service this location.'
+            );
+
+            $requiredMinutes = max(15, (int) ($service->default_duration_minutes ?? 60));
+            abort_if(
+                $startTime->diffInMinutes($endTime) < $requiredMinutes,
+                422,
+                "Selected slot duration must be at least {$requiredMinutes} minutes."
+            );
 
             $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking($instructor, $startTime, $endTime);
             if (!$availabilityCheck['available']) {
-                abort(422, $availabilityCheck['message'] ?: 'The selected appointment slot is no longer available.');
+                abort($availabilityCheck['http_status'] ?? 422, $availabilityCheck['message'] ?: 'The selected appointment slot is no longer available.');
             }
 
             // Check double-booking conflicts (active or unexpired pending holds)
             $conflictingBooking = Booking::where('instructor_id', $validated['instructor_id'])
-                ->where(function ($q) {
+                ->where(function ($q) use ($tz) {
                     $q->whereIn('booking_status', ['confirmed', 'in_progress'])
-                      ->orWhere(function ($pendingQ) {
+                      ->orWhere(function ($pendingQ) use ($tz) {
                           $pendingQ->where('booking_status', 'pending')
-                                   ->where(function ($expQ) {
+                                   ->where(function ($expQ) use ($tz) {
                                        $expQ->whereNull('expires_at')
-                                            ->orWhere('expires_at', '>', Carbon::now('Australia/Adelaide'));
+                                            ->orWhere('expires_at', '>', Carbon::now($tz));
                                    });
                       });
                 })
@@ -158,7 +177,6 @@ class StripePaymentService
             }
 
             // Calculate price strictly from server-side database models
-            $service = ServiceType::findOrFail($validated['service_type_id']);
             $addOnKeys = $validated['vort_add_ons'] ?? [];
             abort_if($service->is_test && $addOnKeys !== [], 422, 'These add-ons are available with a driving lesson booking.');
             $catalog = config('booking.vort_add_ons', []);
@@ -305,7 +323,7 @@ class StripePaymentService
                 'booking_status' => 'cancelled',
                 'payment_status' => 'failed',
                 'cancellation_reason' => 'Stripe session creation failed: ' . $e->getMessage(),
-                'expires_at' => now(),
+                'expires_at' => Carbon::now('Australia/Adelaide'),
             ]);
 
             Log::error('Stripe Checkout Session Creation Error: ' . $e->getMessage(), [
@@ -337,8 +355,9 @@ class StripePaymentService
             ];
         }
 
-        // Check if current slot has expired
-        if ($booking->expires_at && $booking->expires_at->isPast()) {
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $rawExpiry = $booking->getRawOriginal('expires_at');
+        if ($rawExpiry && Carbon::parse($rawExpiry, $tz)->lte(Carbon::now($tz))) {
             $booking->update([
                 'booking_status' => 'cancelled',
                 'payment_status' => 'failed',
@@ -349,19 +368,21 @@ class StripePaymentService
 
         abort_if($booking->instructor === null, 422, 'This booking has no assigned instructor. Please select a fresh appointment slot.');
 
-        app(GoogleCalendarService::class)->ensureFree(
-            $booking->instructor,
-            $booking->start_time,
-            $booking->end_time
-        );
+        $bookingStart = Carbon::parse($booking->getRawOriginal('start_time') ?: $booking->start_time, $tz);
+        $bookingEnd = Carbon::parse($booking->getRawOriginal('end_time') ?: $booking->end_time, $tz);
 
         $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking(
             $booking->instructor,
-            Carbon::parse($booking->start_time, 'Australia/Adelaide'),
-            Carbon::parse($booking->end_time, 'Australia/Adelaide'),
-            $booking->id
+            $bookingStart,
+            $bookingEnd,
+            $booking->id,
+            true
         );
-        abort_if(!$availabilityCheck['available'], 422, $availabilityCheck['message'] ?: 'This slot is no longer available.');
+        abort_if(
+            !$availabilityCheck['available'],
+            $availabilityCheck['http_status'] ?? 422,
+            $availabilityCheck['message'] ?: 'This slot is no longer available.'
+        );
 
         // Check latest payment record
         $latestPayment = Payment::where('booking_id', $booking->id)->latest()->first();
@@ -726,7 +747,8 @@ class StripePaymentService
                         $confirmedBooking->instructor,
                         Carbon::parse($confirmedBooking->getRawOriginal('start_time') ?: $confirmedBooking->start_time, $tz),
                         Carbon::parse($confirmedBooking->getRawOriginal('end_time') ?: $confirmedBooking->end_time, $tz),
-                        $confirmedBooking->id
+                        $confirmedBooking->id,
+                        false
                     );
 
                     if (!$check['available'] && $check['reason'] === 'google_calendar_busy') {

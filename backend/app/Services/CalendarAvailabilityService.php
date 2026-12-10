@@ -82,29 +82,14 @@ class CalendarAvailabilityService
 
             try {
                 $busyPeriods = $this->calendar->busyPeriods($instructor, $rangeStart, $rangeEnd);
+                $schedules = $this->resolveWorkingWindowsForDate($instructor, $targetDate, $tz);
             } catch (\Throwable) {
                 // If a connected calendar fails, never falsely expose unchecked time slots
                 $unavailableCalendarInstructors[] = $instructor->name;
                 continue;
             }
 
-            $schedules = InstructorAvailability::where('instructor_id', $instructor->id)
-                ->where('day_of_week', $dayOfWeek)
-                ->get();
-
-            if ($schedules->isEmpty()) {
-                $schedules = collect([
-                    (object) [
-                        'start_time' => '08:30:00',
-                        'end_time' => '17:30:00',
-                        'is_active' => true,
-                    ],
-                ]);
-            } else {
-                $schedules = $schedules->where('is_active', true);
-            }
-
-            if ($schedules->isEmpty()) {
+            if (count($schedules) === 0) {
                 continue;
             }
 
@@ -120,10 +105,7 @@ class CalendarAvailabilityService
 
             $existingBookings = $this->activeBookingsForDate($instructor->id, $targetDate);
 
-            foreach ($schedules as $sched) {
-                $schedStart = Carbon::parse($targetDate->toDateString() . ' ' . $sched->start_time, $tz);
-                $schedEnd = Carbon::parse($targetDate->toDateString() . ' ' . $sched->end_time, $tz);
-
+            foreach ($schedules as [$schedStart, $schedEnd]) {
                 $slotCursor = $schedStart->copy();
 
                 while ($slotCursor->copy()->addMinutes($durationMinutes)->lte($schedEnd)) {
@@ -190,28 +172,74 @@ class CalendarAvailabilityService
     }
 
     /**
-     * Validate an exact slot for checkout / confirmation (website bookings + travel buffer + notice + Google FreeBusy).
+     * Validate an exact slot for checkout / confirmation (working hours + notice + website bookings + travel buffer + Google FreeBusy).
      */
     public function isSlotAvailableForBooking(
         Instructor $instructor,
         Carbon $startTime,
         Carbon $endTime,
-        ?int $ignoreBookingId = null
+        ?int $ignoreBookingId = null,
+        bool $enforceScheduleAndNotice = true
     ): array {
         $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $localStart = $startTime->copy()->setTimezone($tz);
+        $localEnd = $endTime->copy()->setTimezone($tz);
+
+        if ($enforceScheduleAndNotice) {
+            $globalLeadHours = (int) Setting::get('booking_lead_time_hours', 12);
+            $noticeHours = $instructor->min_booking_notice_hours !== null
+                ? max(0, (int) $instructor->min_booking_notice_hours)
+                : $globalLeadHours;
+            $minimumStartTime = Carbon::now($tz)->addHours($noticeHours);
+
+            if ($localStart->lt($minimumStartTime)) {
+                return [
+                    'available' => false,
+                    'http_status' => 422,
+                    'reason' => 'minimum_notice_not_met',
+                    'message' => 'This time does not meet the minimum advance notice requirement. Please choose a later slot.',
+                ];
+            }
+
+            try {
+                $workingWindows = $this->resolveWorkingWindowsForDate($instructor, $localStart->copy()->startOfDay(), $tz);
+            } catch (\Throwable) {
+                return [
+                    'available' => false,
+                    'http_status' => 503,
+                    'reason' => 'google_calendar_unreachable',
+                    'message' => 'Live Google Calendar availability could not be verified right now.',
+                ];
+            }
+
+            $fitsSchedule = collect($workingWindows)->contains(function (array $window) use ($localStart, $localEnd) {
+                [$winStart, $winEnd] = $window;
+                return $localStart->gte($winStart) && $localEnd->lte($winEnd);
+            });
+
+            if (!$fitsSchedule) {
+                return [
+                    'available' => false,
+                    'http_status' => 422,
+                    'reason' => 'outside_working_hours',
+                    'message' => 'The selected time is outside this instructor or examiner\'s available working hours.',
+                ];
+            }
+        }
+
         $bufferMinutes = max(0, (int) ($instructor->travel_buffer_minutes ?? 15));
-        $bufferedStart = $startTime->copy()->subMinutes($bufferMinutes);
-        $bufferedEnd = $endTime->copy()->addMinutes($bufferMinutes);
+        $bufferedStart = $localStart->copy()->subMinutes($bufferMinutes);
+        $bufferedEnd = $localEnd->copy()->addMinutes($bufferMinutes);
 
         $overlappingBooking = Booking::where('instructor_id', $instructor->id)
             ->when($ignoreBookingId !== null, fn ($q) => $q->where('id', '!=', $ignoreBookingId))
-            ->where(function ($q) {
+            ->where(function ($q) use ($tz) {
                 $q->whereIn('booking_status', ['confirmed', 'in_progress'])
-                  ->orWhere(function ($pendingQ) use ($q) {
+                  ->orWhere(function ($pendingQ) use ($tz) {
                       $pendingQ->where('booking_status', 'pending')
-                               ->where(function ($expQ) {
+                               ->where(function ($expQ) use ($tz) {
                                    $expQ->whereNull('expires_at')
-                                        ->orWhere('expires_at', '>', Carbon::now('Australia/Adelaide'));
+                                        ->orWhere('expires_at', '>', Carbon::now($tz));
                                });
                   });
             })
@@ -222,20 +250,22 @@ class CalendarAvailabilityService
         if ($overlappingBooking) {
             return [
                 'available' => false,
+                'http_status' => 422,
                 'reason' => 'overlapping_website_booking',
                 'message' => 'The selected appointment slot overlaps another booking or travel buffer.',
             ];
         }
 
-        $targetDate = Carbon::parse($startTime->format('Y-m-d'), $tz);
+        $targetDate = Carbon::parse($localStart->format('Y-m-d'), $tz);
         $exceptions = AvailabilityException::where('instructor_id', $instructor->id)
             ->whereDate('date', $targetDate->toDateString())
             ->where('is_unavailable', true)
             ->get();
 
-        if ($this->hasExceptionOverlap($exceptions, $targetDate, $startTime, $endTime, 0, $tz)) {
+        if ($this->hasExceptionOverlap($exceptions, $targetDate, $localStart, $localEnd, 0, $tz)) {
             return [
                 'available' => false,
+                'http_status' => 422,
                 'reason' => 'leave_or_holiday',
                 'message' => 'This date or time is marked unavailable by the instructor.',
             ];
@@ -244,9 +274,10 @@ class CalendarAvailabilityService
         if ($instructor->hasGoogleCalendarConnected()) {
             try {
                 $periods = $this->calendar->busyPeriods($instructor, $bufferedStart, $bufferedEnd);
-                if ($this->calendar->overlaps($periods, $startTime, $endTime, $bufferMinutes)) {
+                if ($this->calendar->overlaps($periods, $localStart, $localEnd, $bufferMinutes)) {
                     return [
                         'available' => false,
+                        'http_status' => 422,
                         'reason' => 'google_calendar_busy',
                         'message' => 'This time conflicts with an external event or travel buffer in Google Calendar.',
                     ];
@@ -254,13 +285,76 @@ class CalendarAvailabilityService
             } catch (\Throwable) {
                 return [
                     'available' => false,
+                    'http_status' => 503,
                     'reason' => 'google_calendar_unreachable',
                     'message' => 'Live Google Calendar availability could not be verified right now.',
                 ];
             }
         }
 
-        return ['available' => true, 'reason' => null, 'message' => null];
+        return ['available' => true, 'http_status' => 200, 'reason' => null, 'message' => null];
+    }
+
+    /**
+     * Resolve bookable working periods for a date from either the dedicated Google Availability Calendar
+     * (never assuming 24h when empty) or the database weekly schedule.
+     *
+     * @return array<int, array{0: Carbon, 1: Carbon}>
+     */
+    public function resolveWorkingWindowsForDate(Instructor $instructor, Carbon $targetDate, string $tz): array
+    {
+        $dayStart = $targetDate->copy()->setTimezone($tz)->startOfDay();
+        $dayEnd = $dayStart->copy()->addDay();
+
+        if ($instructor->google_availability_mode === 'google_calendar') {
+            if (!$instructor->usesGoogleAvailabilityCalendar()) {
+                return [];
+            }
+
+            $rawWindows = $this->calendar->availabilityWindows($instructor, $dayStart, $dayEnd);
+            $clamped = [];
+
+            foreach ($rawWindows as [$rawStart, $rawEnd]) {
+                $wStart = Carbon::instance($rawStart)->setTimezone($tz);
+                $wEnd = Carbon::instance($rawEnd)->setTimezone($tz);
+
+                if ($wStart->lt($dayStart)) {
+                    $wStart = $dayStart->copy();
+                }
+                if ($wEnd->gt($dayEnd)) {
+                    $wEnd = $dayEnd->copy();
+                }
+
+                if ($wEnd->gt($wStart)) {
+                    $clamped[] = [$wStart, $wEnd];
+                }
+            }
+
+            return $clamped;
+        }
+
+        $allSchedules = InstructorAvailability::where('instructor_id', $instructor->id)->get();
+        if ($allSchedules->isEmpty()) {
+            return [[
+                Carbon::parse($dayStart->toDateString() . ' 08:30:00', $tz),
+                Carbon::parse($dayStart->toDateString() . ' 17:30:00', $tz),
+            ]];
+        }
+
+        $daySchedules = $allSchedules
+            ->where('day_of_week', $dayStart->dayOfWeek)
+            ->where('is_active', true);
+
+        $windows = [];
+        foreach ($daySchedules as $sched) {
+            $wStart = Carbon::parse($dayStart->toDateString() . ' ' . $sched->start_time, $tz);
+            $wEnd = Carbon::parse($dayStart->toDateString() . ' ' . $sched->end_time, $tz);
+            if ($wEnd->gt($wStart)) {
+                $windows[] = [$wStart, $wEnd];
+            }
+        }
+
+        return $windows;
     }
 
     private function activeBookingsForDate(int $instructorId, Carbon $targetDate): Collection

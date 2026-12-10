@@ -41,7 +41,7 @@ class PaymentController extends Controller
             'package_id' => ['nullable', 'bail', 'integer', LessonPackage::bookableRule()],
             'vort_add_ons' => 'sometimes|array|list|max:3',
             'vort_add_ons.*' => ['required', 'string', 'distinct', \Illuminate\Validation\Rule::in(array_keys(config('booking.vort_add_ons', [])))],
-            'start_time' => 'required|date|after:now',
+            'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
             'pickup_address' => 'nullable|string|max:255',
             'notes' => 'nullable|string|max:1000',

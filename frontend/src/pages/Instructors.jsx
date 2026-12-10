@@ -138,7 +138,8 @@ function providerLanguages(provider) {
 
 function ProviderCard({ provider, examiner, filterLocationId }) {
   const [panel, setPanel] = useState('');
-  const [date, setDate] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Australia/Adelaide' }).format(new Date()));
+  const todayAdelaide = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Australia/Adelaide' }).format(new Date());
+  const [date, setDate] = useState(() => todayAdelaide);
   const [result, setResult] = useState(null);
   const locations = safeArray(provider.locations);
   const location = locations.find((item) => String(item.id) === filterLocationId)
@@ -156,7 +157,7 @@ function ProviderCard({ provider, examiner, filterLocationId }) {
     const query = { date, locationId: location.id };
     setResult({ ...query, loading: true });
     try {
-      const services = safeArray(await bookingService.getServices()).filter((service) =>
+      const services = safeArray(await bookingService.getServices({ allowMock: false })).filter((service) =>
         [true, 1, '1', 'true'].includes(service.is_test) === examiner
       );
       const service = services.find((item) => item.slug === (examiner ? 'vort-test' : 'first-lesson-assessment')) || services[0];
@@ -165,7 +166,9 @@ function ProviderCard({ provider, examiner, filterLocationId }) {
         service_type_id: service.id, location_id: location.id, transmission: 'auto', date,
       }, { allowMock: false });
       const slots = safeArray(response.slots).filter((slot) => String(slot.instructor_id) === String(provider.id));
-      setResult((current) => current?.date === date && current.locationId === location.id ? { ...query, slots } : current);
+      setResult((current) => current?.date === date && current.locationId === location.id
+        ? { ...query, slots, warning: response.calendarWarning || '' }
+        : current);
     } catch {
       setResult((current) => current?.date === date && current.locationId === location.id ? { ...query, error: true } : current);
     }
@@ -215,7 +218,7 @@ function ProviderCard({ provider, examiner, filterLocationId }) {
             <>
               <p>{location.name}</p>
               <label>Choose a date
-                <input type="date" className="form-control" value={date} onChange={(event) => {
+                <input type="date" className="form-control" min={todayAdelaide} value={date} onChange={(event) => {
                   setDate(event.target.value);
                   setResult(null);
                 }} />
@@ -226,7 +229,8 @@ function ProviderCard({ provider, examiner, filterLocationId }) {
               </button>
               <div role="status">
                 {availability?.error && <p>Availability could not be loaded. Please try again.</p>}
-                {availability?.slots?.length === 0 && <p>No times available on this date.</p>}
+                {availability?.warning && <p style={{ color: '#92400e', fontSize: '0.84rem' }}>{availability.warning}</p>}
+                {availability?.slots?.length === 0 && !availability?.warning && <p>No times available on this date.</p>}
                 {availability?.slots?.length > 0 && (
                   <ul className="provider-directory-times">
                     {availability.slots.map((slot) => (
