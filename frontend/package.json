@@ -9,10 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fullcalendar/daygrid": "^6.1.22",
-    "@fullcalendar/interaction": "^6.1.22",
     "@fullcalendar/react": "^7.1.5",
-    "@fullcalendar/timegrid": "^6.1.22",
     "@gsap/react": "^2.1.2",
     "@hookform/resolvers": "^6.0.1",
     "@react-three/drei": "^10.7.9",
@@ -30,6 +27,7 @@
     "react-hook-form": "^7.91.0",
     "react-router-dom": "^7.18.5",
     "tailwindcss": "^4.3.3",
+    "temporal-polyfill": "^1.0.9",
     "three": "^0.187.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"

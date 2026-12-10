@@ -17,6 +17,33 @@ import {
   ChevronRight
 } from 'lucide-react';
 
+class CalendarErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('GoogleCalendarConnection render error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="alert alert-warning" style={{ marginBottom: '1.5rem' }}>
+          <AlertTriangle size={18} />
+          <span>Calendar view could not be loaded right now. Please refresh the page.</span>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function InstructorStatus() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
@@ -163,7 +190,10 @@ export default function InstructorStatus() {
               {data?.is_examiner ? 'Examiner Portal' : 'Instructor Portal'}
             </h1>
             <p style={{ color: '#64748b', fontSize: '0.875rem', margin: '0.25rem 0 0 0' }}>
-              Welcome back, {data?.name || user?.name} ({data?.phone || user?.phone})
+              Welcome back, {data?.name || user?.name}
+              {(data?.email || user?.email || data?.phone || user?.phone)
+                ? ` (${data?.email || user?.email || data?.phone || user?.phone})`
+                : ''}
             </p>
           </div>
           <button
@@ -192,7 +222,11 @@ export default function InstructorStatus() {
 
         {/* STATUS CARDS */}
 
-        {isApproved && <GoogleCalendarConnection />}
+        {isApproved && (
+          <CalendarErrorBoundary>
+            <GoogleCalendarConnection />
+          </CalendarErrorBoundary>
+        )}
 
         {/* 1. APPROVED */}
         {isApproved && (
