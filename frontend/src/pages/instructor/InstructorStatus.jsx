@@ -160,7 +160,7 @@ export default function InstructorStatus() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
           <div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              Instructor Application Portal
+              {data?.is_examiner ? 'Examiner Portal' : 'Instructor Portal'}
             </h1>
             <p style={{ color: '#64748b', fontSize: '0.875rem', margin: '0.25rem 0 0 0' }}>
               Welcome back, {data?.name || user?.name} ({data?.phone || user?.phone})
@@ -206,10 +206,12 @@ export default function InstructorStatus() {
                   <span className="badge badge-success" style={{ fontSize: '12px', padding: '4px 8px' }}>
                     Accredited & Active
                   </span>
-                  <span style={{ fontSize: '13px', color: '#64748b' }}>Verified Driving Instructor</span>
+                  <span style={{ fontSize: '13px', color: '#64748b' }}>
+                    {data?.is_examiner ? 'Authorised VORT Examiner' : 'Verified Driving Instructor'}
+                  </span>
                 </div>
                 <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#166534', margin: '0.25rem 0 0.5rem 0' }}>
-                  Congratulations! Your Instructor Account is Approved
+                  Congratulations! Your {data?.is_examiner ? 'Examiner' : 'Instructor'} Account is Approved
                 </h2>
                 <p style={{ color: '#334155', fontSize: '0.925rem', lineHeight: 1.5, margin: 0 }}>
                   Your WWCC, driving licence, and instructor permit have been thoroughly verified by our compliance team. Your profile is live in the public instructor directory and Adelaide learners can now book lessons and VORT tests with you.

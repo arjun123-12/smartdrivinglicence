@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminCustomerController;
 use App\Http\Controllers\Api\V1\Admin\AdminDashboardController;
 use App\Http\Controllers\Api\V1\Admin\AdminEnquiryController;
 use App\Http\Controllers\Api\V1\Admin\AdminFaqController;
+use App\Http\Controllers\Api\V1\Admin\AdminGoogleCalendarController;
 use App\Http\Controllers\Api\V1\Admin\AdminInstructorController;
 use App\Http\Controllers\Api\V1\Admin\AdminLocationController;
 use App\Http\Controllers\Api\V1\Admin\AdminPackageController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminTestimonialController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AvailabilityController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\GoogleCalendarController;
 use App\Http\Controllers\Api\V1\InstructorAuthController;
 use App\Http\Controllers\Api\V1\InstructorController;
 use App\Http\Controllers\Api\V1\LocationController;
@@ -67,6 +69,9 @@ Route::prefix('v1')->group(function () {
     Route::post('/payments/stripe/cancel', [PaymentController::class, 'cancelStripeCheckoutSession']);
     Route::post('/webhooks/stripe', [PaymentController::class, 'stripeWebhook']);
 
+    // Google Calendar OAuth2 callback (public browser redirect identified by expiring single-use state)
+    Route::get('/google-calendar/callback', [GoogleCalendarController::class, 'callback']);
+
     // Legacy simulation endpoints
     Route::post('/payments/process', [PaymentController::class, 'processPayment']);
     Route::post('/payments/webhook', [PaymentController::class, 'webhook']);
@@ -85,11 +90,22 @@ Route::prefix('v1')->group(function () {
         Route::put('/auth/password', [AuthController::class, 'changePassword']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
-        // Instructor private application & document routes
-        Route::get('/instructors/me/calendar', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'status']);
-        Route::post('/instructors/me/calendar/connect', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'connect'])->middleware('throttle:10,1');
-        Route::post('/instructors/me/calendar/complete', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'complete'])->middleware('throttle:10,1');
-        Route::delete('/instructors/me/calendar', [\App\Http\Controllers\Api\V1\GoogleCalendarController::class, 'disconnect']);
+        // Google Calendar & Instructor Availability endpoints
+        Route::post('/google-calendar/connect', [GoogleCalendarController::class, 'connect'])->middleware('throttle:10,1');
+        Route::get('/google-calendar/status', [GoogleCalendarController::class, 'status']);
+        Route::get('/google-calendar/calendars', [GoogleCalendarController::class, 'calendars']);
+        Route::put('/google-calendar/settings', [GoogleCalendarController::class, 'updateSettings']);
+        Route::post('/google-calendar/sync', [GoogleCalendarController::class, 'sync'])->middleware('throttle:10,1');
+        Route::post('/google-calendar/disconnect', [GoogleCalendarController::class, 'disconnect']);
+        Route::post('/google-calendar/exceptions', [GoogleCalendarController::class, 'storeException']);
+        Route::delete('/google-calendar/exceptions/{id}', [GoogleCalendarController::class, 'destroyException']);
+        Route::post('/google-calendar/conflicts/{conflictId}/resolve', [GoogleCalendarController::class, 'resolveConflict']);
+
+        // Backward-compatible instructor calendar aliases
+        Route::get('/instructors/me/calendar', [GoogleCalendarController::class, 'status']);
+        Route::post('/instructors/me/calendar/connect', [GoogleCalendarController::class, 'connect'])->middleware('throttle:10,1');
+        Route::post('/instructors/me/calendar/complete', [GoogleCalendarController::class, 'complete'])->middleware('throttle:10,1');
+        Route::delete('/instructors/me/calendar', [GoogleCalendarController::class, 'disconnect']);
         Route::get('/instructors/me/application', [InstructorAuthController::class, 'getApplicationStatus']);
         Route::post('/instructors/me/resubmit', [InstructorAuthController::class, 'resubmitApplication']);
         Route::get('/instructors/{id}/documents/{type}', [InstructorAuthController::class, 'viewDocument']);
@@ -149,6 +165,11 @@ Route::prefix('v1')->group(function () {
         Route::post('/availability/assign-locations', [AdminAvailabilityController::class, 'assignLocations']);
         Route::post('/availability/exceptions', [AdminAvailabilityController::class, 'storeException']);
         Route::delete('/availability/exceptions/{id}', [AdminAvailabilityController::class, 'destroyException']);
+
+        Route::get('/google-calendar/overview', [AdminGoogleCalendarController::class, 'overview']);
+        Route::post('/google-calendar/{instructorId}/sync', [AdminGoogleCalendarController::class, 'syncProvider']);
+        Route::post('/google-calendar/conflicts/{conflictId}/resolve', [AdminGoogleCalendarController::class, 'resolveConflict']);
+        Route::post('/google-calendar/bookings/{bookingId}/retry-sync', [AdminGoogleCalendarController::class, 'retryBookingSync']);
 
         Route::get('/payments', [AdminPaymentController::class, 'index']);
         Route::delete('/payments/{id}', [AdminPaymentController::class, 'destroy']);

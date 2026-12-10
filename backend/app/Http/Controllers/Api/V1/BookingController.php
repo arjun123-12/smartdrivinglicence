@@ -15,6 +15,8 @@ use App\Models\Payment;
 use App\Models\ServiceType;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\CalendarAvailabilityService;
+use App\Services\CalendarSyncService;
 use App\Services\GoogleCalendarService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -103,9 +105,23 @@ class BookingController extends Controller
             $instructor = Instructor::whereKey($validated['instructor_id'])->lockForUpdate()->firstOrFail();
             app(GoogleCalendarService::class)->ensureFree($instructor, $startTime, $endTime);
 
+            $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking($instructor, $startTime, $endTime);
+            if (!$availabilityCheck['available']) {
+                abort(422, $availabilityCheck['message'] ?: 'The selected appointment slot is no longer available.');
+            }
+
             // 1. Double booking lock & verification
             $conflictingBooking = Booking::where('instructor_id', $validated['instructor_id'])
-                ->whereIn('booking_status', ['confirmed', 'pending', 'in_progress'])
+                ->where(function ($q) {
+                    $q->whereIn('booking_status', ['confirmed', 'in_progress'])
+                      ->orWhere(function ($pendingQ) {
+                          $pendingQ->where('booking_status', 'pending')
+                                   ->where(function ($expQ) {
+                                       $expQ->whereNull('expires_at')
+                                            ->orWhere('expires_at', '>', Carbon::now('Australia/Adelaide'));
+                                   });
+                      });
+                })
                 ->where(function ($query) use ($startTime, $endTime) {
                     $query->where(function ($q) use ($startTime, $endTime) {
                         $q->where('start_time', '<', $endTime)
@@ -307,10 +323,12 @@ class BookingController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
+        app(CalendarSyncService::class)->cancelBookingEvent($booking->fresh());
+
         return response()->json([
             'status' => 'success',
             'message' => 'Booking has been cancelled.',
-            'booking' => $booking,
+            'booking' => $booking->fresh(),
         ]);
     }
 }

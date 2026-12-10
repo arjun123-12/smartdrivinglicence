@@ -1,0 +1,257 @@
+/* ==========================================================================
+   GOOGLE CALENDAR & AVAILABILITY PORTAL STYLES
+   Follows A1 Smart Driving design palette (#1B6C31 green, #0D2645 navy)
+   ========================================================================== */
+
+.sd-gc-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.sd-gc-card {
+  background: #ffffff;
+  border: 1px solid var(--color-border, #dce5de);
+  border-radius: 16px;
+  padding: clamp(1.1rem, 2.5vw, 1.65rem);
+  box-shadow: 0 8px 24px rgba(13, 38, 69, 0.05);
+}
+
+.sd-gc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.sd-gc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sd-gc-google-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.sd-gc-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.sd-gc-status-badge.is-connected {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.sd-gc-status-badge.is-reconnect {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.sd-gc-status-badge.is-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.sd-gc-status-badge.is-disconnected {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.sd-gc-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.sd-gc-google-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1.15rem;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0D2645;
+  border: 1px solid #cbd5e1;
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(13, 38, 69, 0.07);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.sd-gc-google-btn:hover:not(:disabled) {
+  border-color: #1B6C31;
+  box-shadow: 0 6px 14px rgba(27, 108, 49, 0.14);
+  transform: translateY(-1px);
+}
+
+.sd-gc-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.85rem;
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.sd-gc-meta-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+}
+
+.sd-gc-meta-label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  font-weight: 700;
+  margin-bottom: 0.2rem;
+}
+
+.sd-gc-meta-value {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0D2645;
+  word-break: break-word;
+}
+
+.sd-gc-tabs {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 0.75rem;
+  margin-top: 1.15rem;
+}
+
+.sd-gc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #475569;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sd-gc-tab.is-active {
+  background: #ebf5ee;
+  color: #1B6C31;
+  border-color: rgba(27, 108, 49, 0.25);
+}
+
+.sd-gc-calendar-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0.65rem;
+  margin: 0.85rem 0 1.25rem;
+}
+
+.sd-gc-calendar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #dce5de;
+  border-radius: 10px;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.sd-gc-calendar-item.is-selected {
+  background: #ebf5ee;
+  border-color: #1B6C31;
+}
+
+.sd-gc-schedule-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.sd-gc-schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.sd-gc-schedule-row.is-off {
+  opacity: 0.68;
+  border-style: dashed;
+}
+
+.sd-gc-fc-wrap {
+  margin-top: 1rem;
+}
+
+.sd-gc-fc-wrap .fc {
+  font-family: inherit;
+  font-size: 0.85rem;
+}
+
+.sd-gc-fc-wrap .fc .fc-button-primary {
+  background: #1B6C31;
+  border-color: #1B6C31;
+}
+
+.sd-gc-fc-wrap .fc .fc-button-primary:hover,
+.sd-gc-fc-wrap .fc .fc-button-primary.fc-button-active {
+  background: #0D2645;
+  border-color: #0D2645;
+}
+
+.sd-gc-conflict-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+}
+
+.sd-gc-conflict-card.is-critical {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+@media (max-width: 640px) {
+  .sd-gc-fc-wrap .fc .fc-toolbar {
+    flex-direction: column;
+    gap: 0.5rem;
+    align-items: stretch;
+  }
+}

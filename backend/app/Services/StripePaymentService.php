@@ -104,6 +104,11 @@ class StripePaymentService
             $instructor = Instructor::whereKey($validated['instructor_id'])->lockForUpdate()->firstOrFail();
             app(GoogleCalendarService::class)->ensureFree($instructor, $startTime, $endTime);
 
+            $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking($instructor, $startTime, $endTime);
+            if (!$availabilityCheck['available']) {
+                abort(422, $availabilityCheck['message'] ?: 'The selected appointment slot is no longer available.');
+            }
+
             // Check double-booking conflicts (active or unexpired pending holds)
             $conflictingBooking = Booking::where('instructor_id', $validated['instructor_id'])
                 ->where(function ($q) {
@@ -349,6 +354,14 @@ class StripePaymentService
             $booking->start_time,
             $booking->end_time
         );
+
+        $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking(
+            $booking->instructor,
+            Carbon::parse($booking->start_time, 'Australia/Adelaide'),
+            Carbon::parse($booking->end_time, 'Australia/Adelaide'),
+            $booking->id
+        );
+        abort_if(!$availabilityCheck['available'], 422, $availabilityCheck['message'] ?: 'This slot is no longer available.');
 
         // Check latest payment record
         $latestPayment = Payment::where('booking_id', $booking->id)->latest()->first();
@@ -623,7 +636,7 @@ class StripePaymentService
         string $sessionId,
         string $auditAction = 'stripe_payment_confirmed'
     ): array {
-        return DB::transaction(function () use ($payment, $session, $sessionId, $auditAction) {
+        $txResult = DB::transaction(function () use ($payment, $session, $sessionId, $auditAction) {
             $booking = Booking::where('id', $payment->booking_id)->lockForUpdate()->first();
             if (!$booking) {
                 return ['status' => 'error', 'message' => 'Associated booking not found'];
@@ -632,6 +645,18 @@ class StripePaymentService
             // Check if already paid (idempotency: avoid duplicate confirmations or reverting)
             if ($booking->payment_status === 'paid' && $booking->booking_status === 'confirmed') {
                 return ['status' => 'already_confirmed'];
+            }
+
+            // Revalidate against other confirmed bookings before confirming
+            $overlappingConfirmed = null;
+            if ($booking->instructor_id !== null) {
+                $overlappingConfirmed = Booking::where('instructor_id', $booking->instructor_id)
+                    ->where('id', '!=', $booking->id)
+                    ->whereIn('booking_status', ['confirmed', 'in_progress'])
+                    ->where('start_time', '<', $booking->end_time)
+                    ->where('end_time', '>', $booking->start_time)
+                    ->lockForUpdate()
+                    ->first();
             }
 
             $txId = $session->payment_intent ?: $sessionId;
@@ -679,8 +704,47 @@ class StripePaymentService
                 'user_agent' => request()->userAgent(),
             ]);
 
-            return ['status' => 'confirmed'];
+            return [
+                'status' => 'confirmed',
+                'booking_id' => $booking->id,
+                'overlapping_db_conflict' => (bool) $overlappingConfirmed,
+            ];
         });
+
+        if (($txResult['status'] ?? '') === 'confirmed' && !empty($txResult['booking_id'])) {
+            $confirmedBooking = Booking::with(['instructor', 'serviceType', 'location'])->find($txResult['booking_id']);
+            if ($confirmedBooking) {
+                $sync = app(CalendarSyncService::class);
+                if (!empty($txResult['overlapping_db_conflict'])) {
+                    $sync->recordPostPaymentConflict(
+                        $confirmedBooking,
+                        'Another confirmed booking overlapped this slot before payment completed. Admin review required.'
+                    );
+                } elseif ($confirmedBooking->instructor?->hasGoogleCalendarConnected()) {
+                    $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+                    $check = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking(
+                        $confirmedBooking->instructor,
+                        Carbon::parse($confirmedBooking->getRawOriginal('start_time') ?: $confirmedBooking->start_time, $tz),
+                        Carbon::parse($confirmedBooking->getRawOriginal('end_time') ?: $confirmedBooking->end_time, $tz),
+                        $confirmedBooking->id
+                    );
+
+                    if (!$check['available'] && $check['reason'] === 'google_calendar_busy') {
+                        $sync->recordPostPaymentConflict(
+                            $confirmedBooking,
+                            'A personal Google Calendar event was added during checkout. Paid booking preserved; coordinator review required.'
+                        );
+                    } else {
+                        $sync->syncConfirmedBooking($confirmedBooking);
+                        if ($confirmedBooking->fresh()?->google_sync_status === 'failed') {
+                            \App\Jobs\SyncBookingToGoogleCalendarJob::dispatch($confirmedBooking->id);
+                        }
+                    }
+                }
+            }
+        }
+
+        return ['status' => $txResult['status'], ...(!empty($txResult['message']) ? ['message' => $txResult['message']] : [])];
     }
 
     /**

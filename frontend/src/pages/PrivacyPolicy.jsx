@@ -36,6 +36,18 @@ export default function PrivacyPolicy() {
         </section>
 
         <section className="card legal-section-card">
+          <h2 className="legal-section-title">Google Calendar integration (Instructors and Examiners)</h2>
+          <p className="legal-text">
+            [Subject to business approval] Where driving instructors or examiners choose to connect their Google Calendar account, A1 Smart Driving uses Google OAuth 2.0 with the minimum required permissions:
+          </p>
+          <ul className="legal-text" style={{ paddingInlineStart: '1.5rem', listStyleType: 'disc' }}>
+            <li><strong>Availability checking:</strong> We read Free/Busy time intervals only for selected calendars to prevent double bookings and calculate real-time lesson or VORT availability in <code>Australia/Adelaide</code> time. We do not access, read, or store personal calendar event titles, descriptions, attendees, or private notes.</li>
+            <li><strong>Booking synchronisation:</strong> A1 Smart Driving creates a dedicated booking calendar (<em>A1 Smart Driving - Driving Lessons</em> or <em>A1 Smart Driving - VORT Tests</em>) and writes only essential booking event details (booking reference, service type, suburb/hub, date, time, and duration). Payment amounts, licence records, and customer contact credentials are never stored inside Google Calendar events.</li>
+            <li><strong>Token security &amp; revocation:</strong> OAuth access and refresh tokens are encrypted at rest and never exposed in customer API responses or browser storage. Instructors and examiners may disconnect at any time to revoke tokens and stop synchronisation.</li>
+          </ul>
+        </section>
+
+        <section className="card legal-section-card">
           <h2 className="legal-section-title">Website data and overseas disclosure</h2>
           <p className="legal-text">[Replace with verified website details. State which cookies or similar tools run, what they collect and why, which providers receive the information, and how visitors can manage optional tracking. Include analytics, advertising pixels or embedded services only if used.]</p>
           <p className="legal-text">[State whether personal information is likely to be disclosed to overseas recipients. If so, identify the types of recipients and list the likely countries where practicable. Verify this against the website, form, email, booking, payment and analytics setup.]</p>

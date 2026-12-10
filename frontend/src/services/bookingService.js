@@ -46,7 +46,13 @@ export const bookingService = {
       if (allowMock && slots.length === 0) {
         slots = this.generateFallbackSlots(params);
       }
-      return { status: 'success', slots, count: slots.length, instructors: extractArray(res.data?.instructors, []) };
+      return {
+        status: 'success',
+        slots,
+        count: slots.length,
+        instructors: extractArray(res.data?.instructors, []),
+        calendarWarning: res.data?.calendar_warning || null,
+      };
     } catch (error) {
       if (!allowMock) throw error;
       const fallback = this.generateFallbackSlots(params);

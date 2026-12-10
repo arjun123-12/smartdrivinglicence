@@ -16,6 +16,16 @@ class AdminInstructorController extends Controller
     public function index(): JsonResponse
     {
         $instructors = Instructor::with(['locations', 'examinerCredentials'])
+            ->withCount([
+                'calendarConflicts as open_conflicts_count' => fn ($q) => $q->where('status', 'open'),
+                'bookings as upcoming_bookings_count' => fn ($q) => $q
+                    ->whereIn('booking_status', ['confirmed', 'in_progress'])
+                    ->where('end_time', '>=', now()),
+                'bookings as failed_syncs_count' => fn ($q) => $q
+                    ->where('booking_status', 'confirmed')
+                    ->where('payment_status', 'paid')
+                    ->where('google_sync_status', 'failed'),
+            ])
             ->whereNull('admin_deleted_at')
             ->orderBy('display_order', 'asc')
             ->orderBy('name', 'asc')

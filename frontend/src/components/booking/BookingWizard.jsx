@@ -209,6 +209,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [processingPayment, setProcessingPayment] = useState(false);
   const [confirmedBooking] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
+  const [calendarWarning, setCalendarWarning] = useState('');
 
   // Sync user login details
   useEffect(() => {
@@ -329,6 +330,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     setBookingInstructors([]);
     setLoadingSlots(true);
     setErrorMessage('');
+    setCalendarWarning('');
     setSelectedSlot(null);
     try {
       const res = await bookingService.searchAvailability(
@@ -345,6 +347,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       const instructors = extractArray(res.instructors, []).filter((instructor) => Boolean(instructor.is_examiner) === isTestService);
       setAvailableSlots(slots);
       setBookingInstructors(instructors);
+      setCalendarWarning(res.calendarWarning || '');
       setPreferredInstructorId((id) =>
         mapFirstBooking || !id ||
         id === linkedInstructorId ||
@@ -1153,6 +1156,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
             <div className="bw-alert-banner" role="alert">
               <AlertCircle size={18} style={{ flexShrink: 0 }} />
               <span>{errorMessage}</span>
+            </div>
+          )}
+          {calendarWarning && !errorMessage && (
+            <div className="alert alert-warning" role="status" style={{ marginBottom: '1rem' }}>
+              <AlertCircle size={16} style={{ flexShrink: 0 }} />
+              <span>{calendarWarning}</span>
             </div>
           )}
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import adminService from '../../services/adminService';
 import bookingService from '../../services/bookingService';
+import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -47,6 +48,7 @@ export default function AdminAvailability() {
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [assigningLocations, setAssigningLocations] = useState(false);
   const [seedingSchedules, setSeedingSchedules] = useState(false);
+  const [syncingGoogle, setSyncingGoogle] = useState(false);
   const [alertMsg, setAlertMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -259,6 +261,22 @@ export default function AdminAvailability() {
     }
   };
 
+  const handleAdminCalendarSync = async () => {
+    if (!selectedInstructorId) return;
+    setSyncingGoogle(true);
+    setAlertMsg('');
+    setErrorMsg('');
+    try {
+      const { data } = await api.post(`/admin/google-calendar/${selectedInstructorId}/sync`, {}, { skipDemoAuth: true });
+      setAlertMsg(data?.message || 'Google Calendar synchronised.');
+      await loadAvailability(selectedInstructorId);
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Google Calendar sync failed.');
+    } finally {
+      setSyncingGoogle(false);
+    }
+  };
+
   const handleRunLiveTest = async () => {
     if (!testDate || !testLocation || !testService) return;
     setTestingSlots(true);
@@ -369,6 +387,60 @@ export default function AdminAvailability() {
       ) : (
       <fieldset disabled={busy} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
       <legend style={{ marginBottom: '0.75rem', fontWeight: 700 }}>{selectedInstructor.name}</legend>
+
+      {/* Google Calendar Status Card */}
+      <div
+        className="card"
+        style={{
+          padding: '1rem 1.35rem',
+          marginBottom: '1rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+        }}
+      >
+        <div>
+          <div style={{ fontWeight: 700, fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span>Google Calendar:</span>
+            <span
+              className={`badge ${
+                selectedInstructor.google_connection_status === 'connected'
+                  ? 'badge-success'
+                  : selectedInstructor.google_connection_status === 'reconnect_required'
+                  ? 'badge-warning'
+                  : 'badge-danger'
+              }`}
+            >
+              {selectedInstructor.google_connection_status || 'disconnected'}
+            </span>
+            {selectedInstructor.google_account_email && (
+              <span style={{ fontSize: '0.82rem', color: '#475569' }}>
+                ({selectedInstructor.google_account_email})
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
+            Booking calendar: <strong>{selectedInstructor.google_booking_calendar_name || (selectedInstructor.is_examiner ? 'A1 Smart Driving - VORT Tests' : 'A1 Smart Driving - Driving Lessons')}</strong>
+            {' · '}Buffer: <strong>{selectedInstructor.travel_buffer_minutes ?? 15} mins</strong>
+            {selectedInstructor.google_last_synced_at && (
+              <> · Last synced: {new Date(selectedInstructor.google_last_synced_at).toLocaleString('en-AU', { timeZone: 'Australia/Adelaide' })}</>
+            )}
+          </div>
+        </div>
+        {selectedInstructor.google_connection_status === 'connected' && (
+          <button
+            type="button"
+            className="button button-sm button-primary"
+            disabled={syncingGoogle}
+            onClick={handleAdminCalendarSync}
+          >
+            <RefreshCw size={14} /> {syncingGoogle ? 'Syncing…' : 'Sync Google Calendar'}
+          </button>
+        )}
+      </div>
+
       {/* Suburb Coverage & Fast Preset Banner */}
       <div
         className="card"

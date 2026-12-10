@@ -20,7 +20,8 @@ import {
   Eye,
   Check,
   X,
-  Car
+  Car,
+  CalendarDays,
 } from 'lucide-react';
 
 const providerUploads = [
@@ -44,6 +45,9 @@ export default function AdminInstructors({ examinerModule = false }) {
   const [locationLoadError, setLocationLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [calendarOverview, setCalendarOverview] = useState({ open_conflicts: [], failed_bookings: [], failed_jobs_count: 0 });
+  const [syncingProviderId, setSyncingProviderId] = useState(null);
+  const [calendarActionMsg, setCalendarActionMsg] = useState('');
   const [activeTab, setActiveTab] = useState('all'); // 'all', 'pending_review', 'approved', 'changes_requested'
 
   // Add / Edit Modal
@@ -88,19 +92,64 @@ export default function AdminInstructors({ examinerModule = false }) {
       const results = await Promise.allSettled([
         adminService.getInstructors(),
         api.get('/admin/locations', { skipDemoAuth: true }),
+        api.get('/admin/google-calendar/overview', { skipDemoAuth: true }),
       ]);
 
       const insts = results[0].status === 'fulfilled' ? results[0].value : [];
       const locationData = results[1].status === 'fulfilled' ? results[1].value.data : null;
+      const calData = results[2].status === 'fulfilled' ? results[2].value.data : null;
 
       setInstructors(insts);
       setLocations(extractArray(locationData));
       setLocationLoadError(!Array.isArray(locationData?.data));
+      if (calData) {
+        setCalendarOverview({
+          open_conflicts: safeArray(calData.open_conflicts),
+          failed_bookings: safeArray(calData.failed_bookings),
+          failed_jobs_count: Number(calData.failed_jobs_count || 0),
+        });
+      }
       if (results[0].status === 'rejected') {
         setLoadError('Could not load instructors. Refresh the page to try again.');
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleTriggerCalendarSync = async (inst) => {
+    setSyncingProviderId(inst.id);
+    setCalendarActionMsg('');
+    try {
+      const { data } = await api.post(`/admin/google-calendar/${inst.id}/sync`, {}, { skipDemoAuth: true });
+      setCalendarActionMsg(data?.message || `Synchronised calendar for ${inst.name}.`);
+      loadData();
+    } catch (err) {
+      setCalendarActionMsg(err.response?.data?.message || `Calendar sync failed for ${inst.name}.`);
+      loadData();
+    } finally {
+      setSyncingProviderId(null);
+    }
+  };
+
+  const handleResolveConflict = async (conflictId) => {
+    try {
+      await api.post(`/admin/google-calendar/conflicts/${conflictId}/resolve`, {}, { skipDemoAuth: true });
+      setCalendarActionMsg('Calendar conflict marked as resolved.');
+      loadData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to resolve conflict.');
+    }
+  };
+
+  const handleRetryBookingSync = async (bookingId) => {
+    try {
+      const { data } = await api.post(`/admin/google-calendar/bookings/${bookingId}/retry-sync`, {}, { skipDemoAuth: true });
+      setCalendarActionMsg(data?.message || 'Retried booking calendar sync.');
+      loadData();
+    } catch (err) {
+      setCalendarActionMsg(err.response?.data?.message || 'Retry sync failed.');
+      loadData();
     }
   };
 
@@ -449,6 +498,7 @@ export default function AdminInstructors({ examinerModule = false }) {
                 <th>Accreditation & Role</th>
                 <th>Compliance Status</th>
                 <th>Vehicle & Rego</th>
+                <th>Google Calendar</th>
                 <th>Active</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
@@ -456,15 +506,15 @@ export default function AdminInstructors({ examinerModule = false }) {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem' }}>
                     <div className="loading-spinner" style={{ margin: '0 auto' }} />
                   </td>
                 </tr>
               ) : loadError ? (
-                <tr><td colSpan="7" role="alert">{loadError}</td></tr>
+                <tr><td colSpan="8" role="alert">{loadError}</td></tr>
               ) : filteredInstructors.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
                     No {roleLabel.toLowerCase()}s found for this filter.
                   </td>
                 </tr>
@@ -529,12 +579,54 @@ export default function AdminInstructors({ examinerModule = false }) {
                         </div>
                       </td>
                       <td>
+                        {inst.google_connection_status === 'connected' ? (
+                          <span className="badge badge-success">Connected</span>
+                        ) : inst.google_connection_status === 'reconnect_required' ? (
+                          <span className="badge" style={{ background: '#fef3c7', color: '#92400e', fontWeight: 700 }}>
+                            Reconnect Required
+                          </span>
+                        ) : inst.google_connection_status === 'error' ? (
+                          <span className="badge badge-danger">Sync Error</span>
+                        ) : (
+                          <span className="badge" style={{ background: '#f1f5f9', color: '#475569' }}>Not Connected</span>
+                        )}
+                        {inst.google_account_email && (
+                          <div style={{ fontSize: '11px', color: '#475569', marginTop: '3px' }}>
+                            {inst.google_account_email}
+                          </div>
+                        )}
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
+                          {inst.upcoming_bookings_count ?? 0} upcoming
+                          {inst.google_last_synced_at
+                            ? ` · Synced ${new Date(inst.google_last_synced_at).toLocaleDateString('en-AU')}`
+                            : ''}
+                        </div>
+                        {(inst.open_conflicts_count > 0 || inst.failed_syncs_count > 0) && (
+                          <div style={{ fontSize: '11px', color: '#b91c1c', fontWeight: 700, marginTop: '2px' }}>
+                            {inst.open_conflicts_count > 0 ? `${inst.open_conflicts_count} conflict(s)` : ''}
+                            {inst.open_conflicts_count > 0 && inst.failed_syncs_count > 0 ? ' · ' : ''}
+                            {inst.failed_syncs_count > 0 ? `${inst.failed_syncs_count} failed sync` : ''}
+                          </div>
+                        )}
+                      </td>
+                      <td>
                         <span className={`badge ${inst.is_active ? 'badge-success' : 'badge-danger'}`}>
                           {inst.is_active ? 'Active' : 'Disabled'}
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'nowrap' }}>
+                          {inst.google_connection_status === 'connected' && (
+                            <button
+                              type="button"
+                              onClick={() => handleTriggerCalendarSync(inst)}
+                              disabled={syncingProviderId === inst.id}
+                              className="button button-sm button-outline"
+                              title="Trigger Google Calendar synchronisation now"
+                            >
+                              <RefreshCw size={14} /> {syncingProviderId === inst.id ? 'Syncing…' : 'Sync'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => openReviewModal(inst)}
@@ -581,6 +673,114 @@ export default function AdminInstructors({ examinerModule = false }) {
           </table>
         </div>
       </div>
+
+      {/* GOOGLE CALENDAR CONFLICTS & FAILED SYNC JOBS REVIEW */}
+      {(calendarActionMsg ||
+        calendarOverview.open_conflicts.length > 0 ||
+        calendarOverview.failed_bookings.length > 0 ||
+        calendarOverview.failed_jobs_count > 0) && (
+        <div className="card" style={{ marginTop: '1.5rem', padding: '1.35rem' }}>
+          <div className="flex-between" style={{ marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+            <h3 style={{ margin: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <CalendarDays size={18} color="var(--color-primary)" /> Google Calendar Health &amp; Conflicts
+            </h3>
+            {calendarOverview.failed_jobs_count > 0 && (
+              <span className="badge badge-danger">
+                {calendarOverview.failed_jobs_count} Failed Queue Job(s)
+              </span>
+            )}
+          </div>
+
+          {calendarActionMsg && (
+            <div className="alert alert-info" role="status" style={{ marginBottom: '0.85rem' }}>
+              <span>{calendarActionMsg}</span>
+            </div>
+          )}
+
+          {calendarOverview.open_conflicts.length > 0 && (
+            <div style={{ marginBottom: '1rem' }}>
+              <strong style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.5rem', color: '#92400e' }}>
+                Open Calendar Conflicts ({calendarOverview.open_conflicts.length})
+              </strong>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {calendarOverview.open_conflicts.map((conflict) => (
+                  <div
+                    key={conflict.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.75rem',
+                      flexWrap: 'wrap',
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '8px',
+                      border: '1px solid #fde68a',
+                      background: '#fffbeb',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+                        {conflict.instructor?.name ? `${conflict.instructor.name}: ` : ''}
+                        {conflict.title}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#475569' }}>{conflict.details}</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="button button-sm button-outline"
+                      onClick={() => handleResolveConflict(conflict.id)}
+                    >
+                      Mark Resolved
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {calendarOverview.failed_bookings.length > 0 && (
+            <div>
+              <strong style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.5rem', color: '#991b1b' }}>
+                Failed Event Synchronisations ({calendarOverview.failed_bookings.length})
+              </strong>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {calendarOverview.failed_bookings.map((fb) => (
+                  <div
+                    key={fb.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.75rem',
+                      flexWrap: 'wrap',
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '8px',
+                      border: '1px solid #fecaca',
+                      background: '#fef2f2',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>
+                        {fb.booking_reference} · {fb.instructor?.name || 'Provider'}
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: '#7f1d1d' }}>
+                        {fb.google_sync_error || 'Booking event sync failed.'} (Attempts: {fb.google_sync_attempts || 1})
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="button button-sm button-primary"
+                      onClick={() => handleRetryBookingSync(fb.id)}
+                    >
+                      <RefreshCw size={13} /> Retry Sync
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* APPLICATION REVIEW MODAL */}
       {reviewModalOpen && (

@@ -44,8 +44,12 @@ class EnforceDevelopmentMode
      */
     protected function isWhitelisted(Request $request): bool
     {
-        // 1. Stripe Sandbox Webhook & Payment Callbacks - must preserve signature verification
-        if ($request->is('api/v1/webhooks/stripe') || $request->is('api/v1/payments/webhook')) {
+        // 1. Stripe Sandbox Webhook & Payment Callbacks + Google OAuth callback
+        if (
+            $request->is('api/v1/webhooks/stripe') ||
+            $request->is('api/v1/payments/webhook') ||
+            $request->is('api/v1/google-calendar/callback')
+        ) {
             return true;
         }
 

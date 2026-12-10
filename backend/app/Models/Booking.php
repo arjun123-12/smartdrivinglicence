@@ -27,6 +27,12 @@ class Booking extends Model
         'cancellation_reason',
         'cancelled_at',
         'rescheduled_from_id',
+        'google_event_id',
+        'google_calendar_id',
+        'google_sync_status',
+        'google_synced_at',
+        'google_sync_error',
+        'google_sync_attempts',
     ];
 
     protected $casts = [
@@ -34,6 +40,8 @@ class Booking extends Model
         'end_time' => 'datetime',
         'cancelled_at' => 'datetime',
         'expires_at' => 'datetime',
+        'google_synced_at' => 'datetime',
+        'google_sync_attempts' => 'integer',
         'price_snapshot' => 'decimal:2',
         'vort_add_ons' => 'array',
     ];

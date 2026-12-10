@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Api\V1\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\Instructor;
 use App\Models\Location;
+use App\Services\CalendarAvailabilityService;
+use App\Services\CalendarSyncService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -171,6 +174,12 @@ class AdminBookingController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
+        if ($booking->booking_status === 'cancelled') {
+            app(CalendarSyncService::class)->cancelBookingEvent($booking->fresh());
+        } elseif ($oldStatus !== 'confirmed' && $booking->booking_status === 'confirmed' && $booking->payment_status === 'paid') {
+            app(CalendarSyncService::class)->syncConfirmedBooking($booking->fresh());
+        }
+
         return response()->json([
             'status' => 'success',
             'message' => 'Booking status updated successfully.',
@@ -188,12 +197,23 @@ class AdminBookingController extends Controller
             'instructor_id' => 'nullable|exists:instructors,id',
         ]);
 
-        $startTime = Carbon::parse($validated['start_time']);
-        $endTime = Carbon::parse($validated['end_time']);
+        $startTime = Carbon::parse($validated['start_time'], 'Australia/Adelaide');
+        $endTime = Carbon::parse($validated['end_time'], 'Australia/Adelaide');
+        $previousInstructorId = $booking->instructor_id ? (int) $booking->instructor_id : null;
         $instructorId = $validated['instructor_id'] ?? $booking->instructor_id;
         abort_if($instructorId === null, 422, 'Select an instructor or examiner before rescheduling this booking.');
 
         DB::transaction(function () use ($booking, $instructorId, $startTime, $endTime) {
+            $instructor = Instructor::whereKey($instructorId)->lockForUpdate()->firstOrFail();
+
+            $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking(
+                $instructor,
+                $startTime,
+                $endTime,
+                $booking->id
+            );
+            abort_if(!$availabilityCheck['available'], 422, $availabilityCheck['message'] ?: 'Cannot reschedule: selected slot conflicts.');
+
             // Check conflicts
             $conflict = Booking::where('instructor_id', $instructorId)
                 ->where('id', '!=', $booking->id)
@@ -215,6 +235,8 @@ class AdminBookingController extends Controller
                 'end_time' => $endTime,
             ]);
         });
+
+        app(CalendarSyncService::class)->updateBookingEvent($booking->fresh(), $previousInstructorId);
 
         return response()->json([
             'status' => 'success',
