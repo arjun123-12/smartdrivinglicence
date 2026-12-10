@@ -22,6 +22,7 @@ export default function AdminLocations() {
   const [formData, setFormData] = useState({
     name: '',
     postcode: '',
+    city: '',
     state: 'SA',
     test_centre_name: '',
     is_test_centre: false,
@@ -76,6 +77,7 @@ export default function AdminLocations() {
     setFormData({
       name: '',
       postcode: '',
+      city: '',
       state: 'SA',
       test_centre_name: '',
       is_test_centre: false,
@@ -90,6 +92,7 @@ export default function AdminLocations() {
     setFormData({
       name: loc.name,
       postcode: loc.postcode,
+      city: loc.city || '',
       state: loc.state || 'SA',
       test_centre_name: loc.test_centre_name || '',
       is_test_centre: Boolean(loc.is_test_centre),
@@ -103,17 +106,14 @@ export default function AdminLocations() {
     setSaving(true);
     setFormError('');
     try {
-      if (editingId) {
-        const res = await adminService.updateLocation(editingId, formData);
-        setAlertMsg(res?.message || 'Location updated successfully.');
-      } else {
-        const res = await adminService.createLocation(formData);
-        if (res?.warning) {
-          setAlertMsg(res.warning);
-        } else {
-          setAlertMsg('New location created successfully.');
-        }
+      const options = { skipDemoAuth: true };
+      const { data } = editingId
+        ? await api.put(`/admin/locations/${editingId}`, formData, options)
+        : await api.post('/admin/locations', formData, options);
+      if (data?.status !== 'success' || !data.data?.id) {
+        throw new Error('The server did not confirm the location was saved.');
       }
+      setAlertMsg(data.message);
       setModalOpen(false);
       await loadLocations();
     } catch (err) {
@@ -145,6 +145,7 @@ export default function AdminLocations() {
     if (!loc) return false;
     const matchesSearch =
       (loc.name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (loc.city || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (loc.postcode || '').toString().includes(searchTerm);
 
     if (filterType === 'test_centres') return matchesSearch && loc.is_test_centre;
@@ -366,6 +367,7 @@ export default function AdminLocations() {
                         ...prev,
                         name: item.suburb || item.formatted,
                         postcode: item.postcode || prev.postcode,
+                        city: item.city || prev.city,
                         state: item.state || prev.state,
                       }))
                     }
@@ -387,6 +389,11 @@ export default function AdminLocations() {
               </div>
 
               <div className="grid grid-2">
+                <label className="form-group">
+                  <span className="form-label">City or town</span>
+                  <input type="text" className="form-control" maxLength={255} value={formData.city}
+                    onChange={(e) => setFormData({ ...formData, city: e.target.value })} />
+                </label>
                 <div className="form-group">
                   <label className="form-label">State</label>
                   <input

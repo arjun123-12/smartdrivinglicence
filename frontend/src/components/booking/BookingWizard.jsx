@@ -11,7 +11,7 @@ import paymentService from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import { resolveAddressSuggestion, searchAustralianAddresses } from '../../utils/addressSearch';
-import { matchBookingLocation } from '../../utils/matchBookingLocation';
+import { matchBookingLocation, matchesBookingLocationQuery } from '../../utils/matchBookingLocation';
 import { mockInstructors } from '../../services/mockData';
 import {
   Calendar,
@@ -498,12 +498,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     const q = locationQuery.trim().toLowerCase();
     const currentLocName = selectedLocation?.name?.toLowerCase() || '';
     if (!q || q === currentLocName) return locations;
-    return locations.filter(
-      (loc) =>
-        loc.name?.toLowerCase().includes(q) ||
-        String(loc.postcode || '').includes(q) ||
-        loc.test_centre_name?.toLowerCase().includes(q)
-    );
+    return locations.filter((loc) => matchesBookingLocationQuery(loc, q));
   }, [locations, locationQuery, selectedLocation]);
 
   // Providers & slots

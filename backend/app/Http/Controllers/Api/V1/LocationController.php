@@ -21,6 +21,7 @@ class LocationController extends Controller
             $term = $request->input('search');
             $query->where(function ($q) use ($term) {
                 $q->where('name', 'like', "%{$term}%")
+                  ->orWhere('city', 'like', "%{$term}%")
                   ->orWhere('postcode', 'like', "%{$term}%")
                   ->orWhere('test_centre_name', 'like', "%{$term}%");
             });
@@ -46,6 +47,7 @@ class LocationController extends Controller
         $locations = Location::publiclyAvailable()
             ->where(function ($q) use ($term) {
                 $q->where('name', 'like', "%{$term}%")
+                  ->orWhere('city', 'like', "%{$term}%")
                   ->orWhere('postcode', 'like', "%{$term}%");
             })
             ->limit(10)

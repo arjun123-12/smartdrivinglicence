@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/booking-wizard.css';
-import { matchBookingLocation } from '../../utils/matchBookingLocation';
+import { matchBookingLocation, matchesBookingLocationQuery } from '../../utils/matchBookingLocation';
 import { MapPin, Navigation, Search, Loader2, Building2 } from 'lucide-react';
 import {
   resolveAddressSuggestion,
@@ -108,6 +108,50 @@ const createBrandPinIcon = () =>
     iconAnchor: [17, 34],
     popupAnchor: [0, -34],
   });
+
+function locationSuggestionsFor(q, bookingLocations) {
+  const locationSuggestions = bookingLocations
+    ? bookingLocations
+      .filter((location) => matchesBookingLocationQuery(location, q))
+      .sort((a, b) => Number(b.id) - Number(a.id))
+      .slice(0, 3)
+      .map((location) => ({ ...location, suburb: location.name }))
+    : searchLocalSuburbs(q, 3);
+  return locationSuggestions.map((loc) => {
+    const preset = ADELAIDE_COORDS[loc.suburb.toLowerCase()];
+    if (bookingLocations) {
+      const locality = [loc.suburb, loc.city && loc.city !== loc.suburb ? loc.city : null,
+        [loc.state, loc.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      return {
+        id: `booking-${loc.id}`,
+        bookingLocationId: loc.id,
+        primaryText: loc.suburb,
+        secondaryText: locality,
+        formatted: locality,
+        suburb: loc.suburb,
+        postcode: loc.postcode,
+        lat: preset?.lat,
+        lng: preset?.lng,
+      };
+    }
+    return preset
+      ? {
+          id: loc.id,
+          place_id: loc.id,
+          display_name: preset.address,
+          primaryText: loc.suburb,
+          secondaryText: `${loc.test_centre_name ? `${loc.test_centre_name} · ` : ''}SA ${loc.postcode}`,
+          formatted: preset.address,
+          lat: preset.lat,
+          lng: preset.lng,
+          suburb: loc.suburb,
+          postcode: loc.postcode,
+          address: { suburb: loc.suburb, postcode: loc.postcode, state_code: 'SA' },
+        }
+      : null;
+  }).filter(Boolean);
+
+}
 
 export default function LocationPickerMap({
   selectedLocation,
@@ -309,31 +353,7 @@ export default function LocationPickerMap({
       return;
     }
 
-    const locationSuggestions = bookingLocations
-      ? bookingLocations
-        .filter((location) => location.name?.toLowerCase().includes(q.toLowerCase()) || String(location.postcode || '').includes(q))
-        .sort((a, b) => Number(b.id) - Number(a.id))
-        .slice(0, 3)
-        .map((location) => ({ ...location, suburb: location.name }))
-      : searchLocalSuburbs(q, 3);
-    const localQuick = locationSuggestions.map((loc) => {
-      const preset = ADELAIDE_COORDS[loc.suburb.toLowerCase()];
-      return preset
-        ? {
-            id: loc.id,
-            place_id: loc.id,
-            display_name: preset.address,
-            primaryText: loc.suburb,
-            secondaryText: `${loc.test_centre_name ? `${loc.test_centre_name} · ` : ''}SA ${loc.postcode}`,
-            formatted: preset.address,
-            lat: preset.lat,
-            lng: preset.lng,
-            suburb: loc.suburb,
-            postcode: loc.postcode,
-            address: { suburb: loc.suburb, postcode: loc.postcode, state_code: 'SA' },
-          }
-        : null;
-    }).filter(Boolean);
+    const localQuick = locationSuggestionsFor(q, bookingLocations);
 
     setSearchResults(localQuick);
 
@@ -353,15 +373,16 @@ export default function LocationPickerMap({
         const merged = bookingLocations
           ? remote.filter((item) => matchBookingLocation(bookingLocations, item, isTestService))
           : [...remote];
-        const seen = new Set(merged.map((m) => (m.formatted || m.display_name || '').toLowerCase()));
-        for (const loc of localQuick) {
+        const results = [...localQuick];
+        const seen = new Set(results.map((m) => (m.formatted || m.display_name || '').toLowerCase()));
+        for (const loc of merged) {
           const key = (loc.formatted || loc.display_name || '').toLowerCase();
           if (!seen.has(key)) {
             seen.add(key);
-            merged.push(loc);
+            results.push(loc);
           }
         }
-        setSearchResults(merged.slice(0, 6));
+        setSearchResults(results.slice(0, 6));
       } catch (err) {
         if (err?.name !== 'AbortError' && localQuick.length === 0) {
           setSearchResults([]);
@@ -385,6 +406,16 @@ export default function LocationPickerMap({
     setSearching(true);
     setMapNotice('');
     try {
+      if (item.bookingLocationId != null) {
+        const meta = { locationId: item.bookingLocationId, suburb: item.suburb, postcode: item.postcode };
+        if (mapInstanceRef.current && markerRef.current && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+          placePinAt(item.lat, item.lng, 15, false, item.formatted, { ...meta, lat: item.lat, lng: item.lng });
+        } else {
+          onSelectAddressRef.current?.(item.formatted, meta);
+        }
+        setSearchTerm(item.formatted);
+        return;
+      }
       const resolved = await resolveAddressSuggestion(item);
       const latNum = Number(resolved?.lat);
       const lngNum = Number(resolved?.lng);
@@ -412,6 +443,16 @@ export default function LocationPickerMap({
     if (e) e.preventDefault();
     const q = searchTerm.trim();
     if (!q) return;
+
+    const savedResults = bookingLocations ? locationSuggestionsFor(q, bookingLocations) : [];
+    if (savedResults.length) {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      searchAbortRef.current?.abort();
+      setSearching(false);
+      setMapNotice('');
+      setSearchResults(savedResults);
+      return;
+    }
 
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     if (searchAbortRef.current) searchAbortRef.current.abort();
