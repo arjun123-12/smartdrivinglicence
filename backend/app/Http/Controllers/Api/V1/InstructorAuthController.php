@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Instructor;
 use App\Models\User;
+use App\Services\EmailOtpService;
 use App\Services\SmsService;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -238,19 +239,29 @@ class InstructorAuthController extends Controller
     }
 
     /**
-     * Resend phone verification code with cooldown restriction.
+     * Resend verification code with cooldown restriction.
      */
-    public function resendOtp(Request $request, SmsService $smsService): JsonResponse
+    public function resendOtp(Request $request, SmsService $smsService, EmailOtpService $emailOtpService): JsonResponse
     {
         $validated = $request->validate([
-            'phone' => 'required|string',
+            'phone' => 'required_without:email|nullable|string',
+            'email' => 'required_without:phone|nullable|email|max:255',
             'purpose' => 'nullable|string|in:instructor_signup,instructor_login',
         ]);
 
-        $purpose = $validated['purpose'] ?? 'instructor_signup';
+        $purpose = $validated['purpose'] ?? ($request->filled('email') ? 'instructor_login' : 'instructor_signup');
+
+        if ($purpose === 'instructor_login' || $request->filled('email')) {
+            $email = $emailOtpService->normalizeEmail($validated['email'] ?? '');
+            $instructor = $this->findInstructorByEmail($email);
+            abort_unless($instructor, 422, 'No matching instructor or examiner account found.');
+
+            return response()->json($emailOtpService->sendOtp($email, 'instructor_login', $instructor->name));
+        }
+
         $phone = $smsService->normalizePhone($validated['phone']);
         $instructor = $this->findInstructorByPhone($phone);
-        abort_unless($instructor && ($purpose !== 'instructor_signup' || !$instructor->phone_verified_at), 422,
+        abort_unless($instructor && !$instructor->phone_verified_at, 422,
             'No matching application is awaiting this verification.');
         $result = $smsService->sendOtp($phone, $purpose);
 
@@ -258,44 +269,44 @@ class InstructorAuthController extends Controller
     }
 
     /**
-     * Request a one-time SMS login code.
+     * Request a one-time Email login code for instructors and examiners.
      */
-    public function sendLoginOtp(Request $request, SmsService $smsService): JsonResponse
+    public function sendLoginOtp(Request $request, EmailOtpService $emailOtpService): JsonResponse
     {
         $validated = $request->validate([
-            'phone' => 'required|string',
+            'email' => 'required|email|max:255',
         ]);
 
-        $normalizedPhone = $smsService->normalizePhone($validated['phone']);
+        $normalizedEmail = $emailOtpService->normalizeEmail($validated['email']);
 
-        // Check if an instructor exists matching this phone
-        $instructor = $this->findInstructorByPhone($normalizedPhone);
+        // Check if an active (non-archived) instructor or examiner exists matching this email
+        $instructor = $this->findInstructorByEmail($normalizedEmail);
 
         if (!$instructor) {
             return response()->json([
                 'status' => 'error',
-                'message' => "No instructor account found with mobile number {$normalizedPhone}. Please sign up as an instructor first.",
+                'message' => "No instructor or examiner account found with email {$normalizedEmail}. Please sign up first.",
             ], 404);
         }
 
-        $result = $smsService->sendOtp($normalizedPhone, 'instructor_login');
+        $result = $emailOtpService->sendOtp($normalizedEmail, 'instructor_login', $instructor->name);
 
         return response()->json([
             'status' => 'success',
-            'message' => "Login code sent to {$normalizedPhone}.",
-            'phone' => $normalizedPhone,
+            'message' => "Login code sent to {$normalizedEmail}.",
+            'email' => $normalizedEmail,
             'cooldown_seconds' => $result['cooldown_seconds'] ?? 60,
             'debug_otp' => $result['debug_otp'] ?? null,
         ]);
     }
 
     /**
-     * Verify SMS OTP code and log the instructor in.
+     * Verify Email OTP code and log the instructor or examiner in.
      */
-    public function verifyLoginOtp(Request $request, SmsService $smsService): JsonResponse
+    public function verifyLoginOtp(Request $request, EmailOtpService $emailOtpService, SmsService $smsService): JsonResponse
     {
         $request->validate([
-            'phone' => 'required|string',
+            'email' => 'required|email|max:255',
         ]);
 
         $rawCode = $request->input('code') ?: $request->input('otp_code');
@@ -305,36 +316,59 @@ class InstructorAuthController extends Controller
             ]);
         }
 
-        $normalizedPhone = $smsService->normalizePhone($request->input('phone'));
+        $normalizedEmail = $emailOtpService->normalizeEmail($request->input('email'));
 
-        $smsService->verifyOtp($normalizedPhone, $rawCode, 'instructor_login');
+        $emailOtpService->verifyOtp($normalizedEmail, $rawCode, 'instructor_login');
 
-        $instructor = $this->findInstructorByPhone($normalizedPhone);
+        $instructor = $this->findInstructorByEmail($normalizedEmail);
         if (!$instructor) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Instructor account not found.',
+                'message' => 'Instructor or examiner account not found.',
             ], 404);
         }
 
-        // Link or create User account if not yet attached (preserves existing seeded approved instructors)
+        // Link or create User account if not yet attached (preserves existing seeded/admin-created instructors & examiners)
         $user = $instructor->user;
         if (!$user) {
-            $user = User::firstOrCreate(
-                ['email' => $instructor->email],
-                [
+            $normalizedPhone = $instructor->phone;
+            if (!empty($normalizedPhone)) {
+                try {
+                    $normalizedPhone = $smsService->normalizePhone($normalizedPhone);
+                } catch (ValidationException) {
+                    $normalizedPhone = $instructor->phone;
+                }
+            }
+
+            $user = User::whereRaw('LOWER(TRIM(email)) = ?', [$normalizedEmail])->first();
+            if (!$user) {
+                $user = User::create([
                     'name' => $instructor->name,
+                    'email' => $normalizedEmail,
                     'phone' => $normalizedPhone,
                     'password' => Hash::make(Str::random(24)),
                     'role' => 'instructor',
                     'is_active' => true,
-                    'phone_verified_at' => Carbon::now(),
-                ]
-            );
+                    'email_verified_at' => Carbon::now(),
+                    'phone_verified_at' => $instructor->phone_verified_at ?: Carbon::now(),
+                ]);
+            }
 
             $instructor->user_id = $user->id;
             $instructor->phone_verified_at = $instructor->phone_verified_at ?: Carbon::now();
             $instructor->save();
+        }
+
+        if (!$user->is_active) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Your account has been deactivated. Please contact support.',
+            ], 403);
+        }
+
+        if (!$user->email_verified_at) {
+            $user->email_verified_at = Carbon::now();
+            $user->save();
         }
 
         $token = $user->createToken('instructor-token', ['instructor'])->plainTextToken;
@@ -353,6 +387,7 @@ class InstructorAuthController extends Controller
             'instructor' => [
                 'id' => $instructor->id,
                 'name' => $instructor->name,
+                'is_examiner' => (bool) $instructor->is_examiner,
                 'verification_status' => $instructor->verification_status,
                 'is_approved' => $instructor->isApproved(),
                 'admin_feedback' => $instructor->admin_feedback,
@@ -369,8 +404,9 @@ class InstructorAuthController extends Controller
         $instructor = $user->instructor;
 
         if (!$instructor) {
-            // Check if phone matches
-            $instructor = $this->findInstructorByPhone($user->phone);
+            // Check if email or phone matches
+            $instructor = $this->findInstructorByEmail(strtolower(trim((string) $user->email)))
+                ?: ($user->phone ? $this->findInstructorByPhone($user->phone) : null);
             if ($instructor && !$instructor->user_id) {
                 $instructor->user_id = $user->id;
                 $instructor->save();
@@ -420,7 +456,9 @@ class InstructorAuthController extends Controller
     public function resubmitApplication(Request $request): JsonResponse
     {
         $user = $request->user();
-        $instructor = $user->instructor ?: $this->findInstructorByPhone($user->phone);
+        $instructor = $user->instructor
+            ?: $this->findInstructorByEmail(strtolower(trim((string) $user->email)))
+            ?: ($user->phone ? $this->findInstructorByPhone($user->phone) : null);
 
         if (!$instructor) {
             return response()->json(['status' => 'error', 'message' => 'Instructor profile not found.'], 404);
@@ -555,6 +593,17 @@ class InstructorAuthController extends Controller
         }
 
         return Storage::disk('local')->response($path);
+    }
+
+    /**
+     * Helper to find active (non-archived) instructor or examiner by normalized email.
+     */
+    protected function findInstructorByEmail(string $normalizedEmail): ?Instructor
+    {
+        return Instructor::whereNull('admin_deleted_at')
+            ->whereRaw('LOWER(TRIM(email)) = ?', [$normalizedEmail])
+            ->orderByDesc('id')
+            ->first();
     }
 
     /**

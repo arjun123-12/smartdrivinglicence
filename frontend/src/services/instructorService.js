@@ -48,7 +48,7 @@ export const instructorService = {
     return res.data;
   },
 
-  // SMS OTP Login
+  // Email OTP Login
   async sendLoginOtp(payload) {
     const res = await api.post('/auth/instructor/send-otp', payload, { skipDemoAuth: true });
     return res.data;

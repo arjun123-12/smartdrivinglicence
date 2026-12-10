@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Mail\InstructorLoginOtpMail;
+use App\Models\EmailOtp;
 use App\Models\Instructor;
 use App\Models\Location;
 use App\Models\SmsOtp;
@@ -9,6 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -168,12 +171,12 @@ class InstructorAuthAndApprovalTest extends TestCase
     }
 
     /**
-     * Test incorrect OTP increments attempts and locks out after max attempts.
+     * Test incorrect Email OTP increments attempts and locks out after max attempts.
      */
     public function test_invalid_otp_increments_attempts_and_locks_out(): void
     {
-        $otp = SmsOtp::create([
-            'phone' => '+61412333444',
+        $otp = EmailOtp::create([
+            'email' => 'lockout.inst@smartdriving.com.au',
             'otp_code' => '112233',
             'purpose' => 'instructor_login',
             'expires_at' => now()->addMinutes(10),
@@ -184,7 +187,7 @@ class InstructorAuthAndApprovalTest extends TestCase
 
         // Wrong code attempt 5
         $response = $this->postJson('/api/v1/auth/instructor/verify-otp', [
-            'phone' => '+61412333444',
+            'email' => 'lockout.inst@smartdriving.com.au',
             'otp_code' => '999999',
         ]);
 
@@ -195,7 +198,7 @@ class InstructorAuthAndApprovalTest extends TestCase
 
         // Attempt 6 should be locked out
         $responseBlocked = $this->postJson('/api/v1/auth/instructor/verify-otp', [
-            'phone' => '+61412333444',
+            'email' => 'lockout.inst@smartdriving.com.au',
             'otp_code' => '112233',
         ]);
 
@@ -204,10 +207,12 @@ class InstructorAuthAndApprovalTest extends TestCase
     }
 
     /**
-     * Test OTP login flow with Australian phone normalization.
+     * Test Email OTP login flow for both instructors and examiners.
      */
-    public function test_instructor_sms_login_send_and_verify_otp(): void
+    public function test_instructor_and_examiner_email_login_send_and_verify_otp(): void
     {
+        Mail::fake();
+
         $user = User::create([
             'name' => 'Existing Instructor User',
             'email' => 'existing.inst@smartdriving.com.au',
@@ -217,7 +222,7 @@ class InstructorAuthAndApprovalTest extends TestCase
             'is_active' => true,
         ]);
 
-        $instructor = Instructor::create([
+        Instructor::create([
             'user_id' => $user->id,
             'name' => 'Existing Instructor User',
             'email' => 'existing.inst@smartdriving.com.au',
@@ -227,27 +232,85 @@ class InstructorAuthAndApprovalTest extends TestCase
             'base_hourly_rate' => 85.00,
             'vort_test_rate' => 240.00,
             'is_active' => true,
+            'is_examiner' => false,
         ]);
 
-        // Send login OTP
+        // Send login OTP via email (mixed case & surrounding spaces)
         $sendResponse = $this->postJson('/api/v1/auth/instructor/send-otp', [
-            'phone' => '0412 555 666',
+            'email' => ' Existing.Inst@SmartDriving.com.au ',
         ]);
 
         $sendResponse->assertStatus(200)
-            ->assertJson(['status' => 'success']);
+            ->assertJson([
+                'status' => 'success',
+                'email' => 'existing.inst@smartdriving.com.au',
+            ]);
 
-        $otp = SmsOtp::where('phone', '+61412555666')->where('purpose', 'instructor_login')->latest()->first();
+        $otp = EmailOtp::where('email', 'existing.inst@smartdriving.com.au')
+            ->where('purpose', 'instructor_login')
+            ->latest()
+            ->first();
         $this->assertNotNull($otp);
+
+        Mail::assertSent(InstructorLoginOtpMail::class, function (InstructorLoginOtpMail $mail) use ($otp) {
+            return $mail->hasTo('existing.inst@smartdriving.com.au')
+                && $mail->otpCode === $otp->otp_code;
+        });
 
         // Verify OTP
         $verifyResponse = $this->postJson('/api/v1/auth/instructor/verify-otp', [
-            'phone' => '0412 555 666',
+            'email' => 'existing.inst@smartdriving.com.au',
             'otp_code' => $otp->otp_code,
         ]);
 
         $verifyResponse->assertStatus(200)
-            ->assertJsonStructure(['status', 'token', 'user', 'instructor']);
+            ->assertJsonStructure(['status', 'token', 'user', 'instructor'])
+            ->assertJson([
+                'instructor' => [
+                    'is_examiner' => false,
+                ],
+            ]);
+
+        // Examiner login without pre-linked User record (e.g. admin-created examiner)
+        Instructor::create([
+            'name' => 'Accredited Examiner',
+            'email' => 'examiner.test@smartdriving.com.au',
+            'phone' => '+61412888999',
+            'verification_status' => 'approved',
+            'car_transmission' => 'auto',
+            'base_hourly_rate' => 85.00,
+            'vort_test_rate' => 240.00,
+            'is_active' => true,
+            'is_examiner' => true,
+            'examiner_accreditation_no' => 'VORT-9988',
+        ]);
+
+        $examinerSend = $this->postJson('/api/v1/auth/instructor/send-otp', [
+            'email' => 'examiner.test@smartdriving.com.au',
+        ]);
+        $examinerSend->assertStatus(200);
+
+        $examinerOtp = EmailOtp::where('email', 'examiner.test@smartdriving.com.au')
+            ->where('purpose', 'instructor_login')
+            ->latest()
+            ->first();
+        $this->assertNotNull($examinerOtp);
+
+        Mail::assertSent(InstructorLoginOtpMail::class, function (InstructorLoginOtpMail $mail) use ($examinerOtp) {
+            return $mail->hasTo('examiner.test@smartdriving.com.au')
+                && $mail->otpCode === $examinerOtp->otp_code;
+        });
+
+        $examinerVerify = $this->postJson('/api/v1/auth/instructor/verify-otp', [
+            'email' => 'examiner.test@smartdriving.com.au',
+            'otp_code' => $examinerOtp->otp_code,
+        ]);
+        $examinerVerify->assertStatus(200)
+            ->assertJson([
+                'instructor' => [
+                    'is_examiner' => true,
+                ],
+            ]);
     }
 
     /**

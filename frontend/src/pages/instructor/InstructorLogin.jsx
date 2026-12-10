@@ -3,8 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import instructorService from '../../services/instructorService';
 import {
-  Smartphone,
-  Lock,
+  Mail,
   ShieldCheck,
   AlertCircle,
   RefreshCw,
@@ -17,8 +16,8 @@ export default function InstructorLogin() {
   const navigate = useNavigate();
   const { setAuthSession } = useAuth();
 
-  const [step, setStep] = useState(1); // 1: Enter phone, 2: Enter OTP
-  const [phone, setPhone] = useState('');
+  const [step, setStep] = useState(1); // 1: Enter email, 2: Enter OTP
+  const [email, setEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [debugOtp, setDebugOtp] = useState(null);
   const [cooldown, setCooldown] = useState(0);
@@ -37,8 +36,9 @@ export default function InstructorLogin() {
 
   const handleSendOtp = async (e) => {
     e.preventDefault();
-    if (!phone.trim()) {
-      setErrorMessage('Please enter your registered mobile number.');
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !trimmedEmail.includes('@')) {
+      setErrorMessage('Please enter your registered email address.');
       return;
     }
 
@@ -47,9 +47,9 @@ export default function InstructorLogin() {
     setSuccessMessage('');
 
     try {
-      const response = await instructorService.sendLoginOtp({ phone: phone.trim() });
-      setSuccessMessage(response.message || 'Verification code sent to your mobile.');
-      setCooldown(60);
+      const response = await instructorService.sendLoginOtp({ email: trimmedEmail });
+      setSuccessMessage(response.message || 'Verification code sent to your email.');
+      setCooldown(response.cooldown_seconds ?? 60);
       if (response.debug_otp) {
         setDebugOtp(response.debug_otp);
         setOtpCode(String(response.debug_otp));
@@ -58,8 +58,8 @@ export default function InstructorLogin() {
     } catch (err) {
       setErrorMessage(
         err.response?.data?.message ||
-        err.response?.data?.errors?.phone?.[0] ||
-        'Could not send OTP. Please check your mobile number or sign up.'
+        err.response?.data?.errors?.email?.[0] ||
+        'Could not send OTP. Please check your email address or sign up.'
       );
     } finally {
       setLoading(false);
@@ -78,7 +78,7 @@ export default function InstructorLogin() {
 
     try {
       const response = await instructorService.verifyLoginOtp({
-        phone: phone.trim(),
+        email: email.trim(),
         otp_code: otpCode.trim(),
       });
 
@@ -95,6 +95,8 @@ export default function InstructorLogin() {
       setErrorMessage(
         err.response?.data?.message ||
         err.response?.data?.errors?.otp_code?.[0] ||
+        err.response?.data?.errors?.code?.[0] ||
+        err.response?.data?.errors?.email?.[0] ||
         'Failed to verify code. Please try again.'
       );
     } finally {
@@ -107,15 +109,19 @@ export default function InstructorLogin() {
     setLoading(true);
     setErrorMessage('');
     try {
-      const response = await instructorService.sendLoginOtp({ phone: phone.trim() });
-      setSuccessMessage(response.message || 'New login code sent.');
-      setCooldown(60);
+      const response = await instructorService.sendLoginOtp({ email: email.trim() });
+      setSuccessMessage(response.message || 'New login code sent to your email.');
+      setCooldown(response.cooldown_seconds ?? 60);
       if (response.debug_otp) {
         setDebugOtp(response.debug_otp);
         setOtpCode(String(response.debug_otp));
       }
     } catch (err) {
-      setErrorMessage(err.response?.data?.message || 'Could not resend code.');
+      setErrorMessage(
+        err.response?.data?.message ||
+        err.response?.data?.errors?.email?.[0] ||
+        'Could not resend code.'
+      );
     } finally {
       setLoading(false);
     }
@@ -168,17 +174,17 @@ export default function InstructorLogin() {
             <Car size={26} />
           </div>
           <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.25rem', color: '#0f172a' }}>
-            Instructor Portal Login
+            Instructor &amp; Examiner Login
           </h2>
           <p style={{ color: '#64748b', fontSize: '0.875rem' }}>
-            Passwordless, secure SMS OTP login for registered driving instructors and examiners
+            Passwordless, secure Email OTP login for registered driving instructors and examiners
           </p>
         </div>
 
         {debugOtp && (
           <div style={{ padding: '0.75rem 1rem', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', marginBottom: '1.25rem', fontSize: '13px', color: '#1e40af' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, marginBottom: '2px' }}>
-              <Info size={16} /> Sandbox Test SMS Code:
+              <Info size={16} /> Local Sandbox Email Code:
             </div>
             <span>Use OTP: <strong style={{ letterSpacing: '2px', fontSize: '15px' }}>{debugOtp}</strong></span>
           </div>
@@ -201,51 +207,66 @@ export default function InstructorLogin() {
         {step === 1 ? (
           <form onSubmit={handleSendOtp}>
             <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-              <label className="form-label">Registered Mobile Number *</label>
+              <label className="form-label">Registered Email Address *</label>
               <div style={{ position: 'relative' }}>
+                <Mail
+                  size={16}
+                  style={{
+                    position: 'absolute',
+                    left: '12px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    color: '#64748b',
+                    pointerEvents: 'none',
+                  }}
+                />
                 <input
-                  type="tel"
+                  type="email"
                   className="form-control"
                   required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0412 345 678"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  style={{ paddingLeft: '36px' }}
                   autoFocus
                 />
               </div>
               <small style={{ color: '#64748b', fontSize: '11px', marginTop: '4px', display: 'block' }}>
-                Use 04xx xxx xxx in Australia, or include the country code.
+                Enter the email address registered with your instructor or examiner profile.
               </small>
             </div>
 
             <button
               type="submit"
-              disabled={loading || !phone.trim()}
-              title={!phone.trim() ? 'Enter your mobile number first' : 'Send Login Code via SMS'}
+              disabled={loading || !email.trim()}
+              title={!email.trim() ? 'Enter your email address first' : 'Send Login Code via Email'}
               className="button button-primary"
               style={{ width: '100%', padding: '0.75rem', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
             >
-              {loading ? 'Sending SMS Code...' : 'Send Login Code via SMS'}
+              {loading ? 'Sending Email Code...' : 'Send Login Code via Email'}
               <ArrowRight size={16} />
             </button>
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp}>
-            <div style={{ marginBottom: '1rem', padding: '0.6rem 0.75rem', background: '#f1f5f9', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px' }}>
-              <span style={{ color: '#475569' }}>Sending code to: <strong>{phone}</strong></span>
+            <div style={{ marginBottom: '1rem', padding: '0.6rem 0.75rem', background: '#f1f5f9', borderRadius: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', gap: '0.5rem' }}>
+              <span style={{ color: '#475569', overflowWrap: 'anywhere' }}>Sending code to: <strong>{email}</strong></span>
               <button
                 type="button"
-                onClick={() => { setStep(1); setOtpCode(''); setDebugOtp(null); }}
-                style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', fontWeight: 600, fontSize: '12px' }}
+                onClick={() => { setStep(1); setOtpCode(''); setDebugOtp(null); setErrorMessage(''); setSuccessMessage(''); }}
+                style={{ background: 'none', border: 'none', color: '#2563eb', cursor: 'pointer', fontWeight: 600, fontSize: '12px', flexShrink: 0 }}
               >
                 Change
               </button>
             </div>
 
             <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-              <label className="form-label">Enter 6-Digit SMS Code *</label>
+              <label className="form-label">Enter 6-Digit Email Code *</label>
               <input
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={6}
                 className="form-control"
                 required
@@ -262,7 +283,7 @@ export default function InstructorLogin() {
                 autoFocus
               />
               <small style={{ color: '#64748b', fontSize: '11px', display: 'block', textAlign: 'center', marginTop: '4px' }}>
-                Valid for 10 minutes (maximum 5 attempts)
+                Check your inbox (and spam folder). Valid for 10 minutes (maximum 5 attempts).
               </small>
             </div>
 
@@ -293,7 +314,7 @@ export default function InstructorLogin() {
                 }}
               >
                 <RefreshCw size={13} className={loading ? 'spin' : ''} />
-                {cooldown > 0 ? `Resend SMS in ${cooldown}s` : 'Resend SMS code'}
+                {cooldown > 0 ? `Resend email in ${cooldown}s` : 'Resend email code'}
               </button>
             </div>
           </form>

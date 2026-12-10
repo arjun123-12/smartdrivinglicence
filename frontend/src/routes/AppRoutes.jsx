@@ -122,6 +122,7 @@ export default function AppRoutes() {
         <Route path="/instructor/signup" element={<InstructorSignup key="instructor" />} />
         <Route path="/examiner/signup" element={<InstructorSignup key="examiner" examiner />} />
         <Route path="/instructor/login" element={<InstructorLogin />} />
+        <Route path="/examiner/login" element={<InstructorLogin />} />
         <Route path="/instructor/verify-phone" element={<InstructorVerifyPhone />} />
         <Route path="/instructor/status" element={<InstructorStatus />} />
       </Route>

@@ -725,7 +725,7 @@ export default function InstructorSignup({ examiner = false }) {
         <div style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '0.875rem', color: '#64748b' }}>
           Already registered?{' '}
           <Link to="/instructor/login" style={{ color: 'var(--color-primary, #1B6C31)', fontWeight: 700 }}>
-            Sign in with SMS OTP
+            Sign in with Email OTP
           </Link>
           {' | '}
           <Link to="/instructor/verify-phone" style={{ color: '#2563eb', fontWeight: 600 }}>

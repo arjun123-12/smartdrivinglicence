@@ -33,7 +33,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::post('/auth/register', [AuthController::class, 'register']);
 
-    // Instructor Signup & SMS OTP Login
+    // Instructor & Examiner Signup & Email OTP Login
     Route::post('/instructors/signup', [InstructorAuthController::class, 'signup']);
     Route::post('/instructors/verify-phone', [InstructorAuthController::class, 'verifyPhone']);
     Route::post('/instructors/resend-otp', [InstructorAuthController::class, 'resendOtp'])->middleware('throttle:5,1');

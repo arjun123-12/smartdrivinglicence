@@ -74,7 +74,7 @@ export default function Footer() {
               <ul className="footer-col-links">
                 <li><Link to="/instructors">Instructor Directory</Link></li>
                 <li><Link to="/instructor/signup">Apply as Instructor</Link></li>
-                <li><Link to="/instructor/login">Instructor SMS Portal</Link></li>
+                <li><Link to="/instructor/login">Instructor &amp; Examiner Login</Link></li>
                 <li><Link to="/about">About A1 Smart Driving</Link></li>
                 <li><Link to="/contact">Contact Support</Link></li>
                 <li><Link to="/privacy">Privacy Policy</Link></li>
