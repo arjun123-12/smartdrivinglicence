@@ -28,7 +28,12 @@ const providerUploads = [
   ['doc_licence_back', 'Driving licence (back)', '.pdf,.jpg,.jpeg,.png,.webp'],
   ['doc_wwcc', 'Working with Children Check (WWCC)', '.pdf,.jpg,.jpeg,.png,.webp'],
   ['doc_permit', 'Driving accreditation / permit', '.pdf,.jpg,.jpeg,.png,.webp'],
-  ['profile_photo', 'Profile photo', '.jpg,.jpeg,.png,.webp'],
+];
+
+const imageAccept = 'image/jpeg,image/png,image/webp';
+const photoUploads = [
+  ['profile_photo', 'Profile photo', 'profile_image'],
+  ['vehicle_photo', 'Vehicle photo', 'vehicle_photo_url'],
 ];
 
 export default function AdminInstructors({ examinerModule = false }) {
@@ -51,7 +56,7 @@ export default function AdminInstructors({ examinerModule = false }) {
     bio: '',
     profile_image: '',
     vehicle_photo_url: '',
-    booking_gallery: '',
+    booking_gallery: [],
     languages: 'English',
     is_examiner: examinerModule,
     wwcc_verified: false,
@@ -117,7 +122,7 @@ export default function AdminInstructors({ examinerModule = false }) {
       bio: '',
       profile_image: '',
       vehicle_photo_url: '',
-      booking_gallery: '',
+      booking_gallery: [],
       languages: 'English',
       is_examiner: examinerModule,
       wwcc_verified: false,
@@ -139,7 +144,7 @@ export default function AdminInstructors({ examinerModule = false }) {
       bio: inst.bio || '',
       profile_image: inst.profile_image || '',
       vehicle_photo_url: inst.vehicle_photo_url || '',
-      booking_gallery: safeArray(inst.booking_gallery).join('\n'),
+      booking_gallery: safeArray(inst.booking_gallery),
       languages: safeArray(inst.languages).join(', '),
       is_examiner: inst.is_examiner,
       wwcc_verified: Boolean(inst.wwcc_verified),
@@ -188,15 +193,15 @@ export default function AdminInstructors({ examinerModule = false }) {
         ...formData,
         profile_image: formData.profile_image.trim() || null,
         vehicle_photo_url: formData.vehicle_photo_url.trim() || null,
-        booking_gallery: formData.booking_gallery.split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
         languages: formData.languages.split(',').map((language) => language.trim()).filter(Boolean),
       };
       if (editingId && formData.profile_image === (instructors.find((instructor) => instructor.id === editingId)?.profile_image || '')) {
         delete payload.profile_image;
       }
+      if (editingId) delete payload.vehicle_photo_url;
 
       const uploads = new FormData();
-      for (const [field, label] of providerUploads) {
+      for (const [field, label] of [...providerUploads, ...photoUploads]) {
         const file = form.get(field);
         if (!file?.name) continue;
         if (file.size > 50 * 1024 * 1024) {
@@ -204,6 +209,18 @@ export default function AdminInstructors({ examinerModule = false }) {
           return;
         }
         uploads.append(field, file);
+      }
+      const galleryFiles = form.getAll('gallery_photos[]').filter((file) => file?.name);
+      if (payload.booking_gallery.length + galleryFiles.length > 6) {
+        alert('Keep up to six learner pass photos in total.');
+        return;
+      }
+      for (const photo of galleryFiles) {
+        if (photo.size > 50 * 1024 * 1024) {
+          alert('Learner pass photos must be 50 MB or smaller per file.');
+          return;
+        }
+        uploads.append('gallery_photos[]', photo);
       }
       const data = uploads.keys().next().done ? payload : uploads;
       if (data === uploads) uploads.append('payload', JSON.stringify(payload));
@@ -964,9 +981,9 @@ export default function AdminInstructors({ examinerModule = false }) {
               )}
 
               <fieldset className="card" style={{ padding: '1rem', marginBottom: '1rem' }}>
-                <legend style={{ fontWeight: 700 }}>Documents & profile photo</legend>
+                <legend style={{ fontWeight: 700 }}>Documents</legend>
                 <p className="form-hint">
-                  Documents accept PDF, JPG, PNG or WebP. Profile photos accept JPG, PNG or WebP. Maximum 50 MB per file.
+                  PDF, JPG, PNG or WebP. Maximum 50 MB per file.
                   {editingId && ' Leave a file field blank to keep the existing upload.'}
                 </p>
                 <div className="grid grid-2">
@@ -979,24 +996,38 @@ export default function AdminInstructors({ examinerModule = false }) {
                 </div>
               </fieldset>
 
-              <div className="grid grid-2">
+              <fieldset className="card" style={{ padding: '1rem', marginBottom: '1rem', minWidth: 0 }}>
+                <legend style={{ fontWeight: 700 }}>Photos</legend>
+                <p className="form-hint">JPG, PNG or WebP. Maximum 50 MB per file.</p>
+                <div className="grid grid-2">
+                  {photoUploads.map(([field, label, valueKey]) => (
+                    <label className="form-group" key={field}>
+                      <span className="form-label">{label}</span>
+                      {formData[valueKey] && <img src={formData[valueKey]} alt={`Current ${label.toLowerCase()}`} style={{ display: 'block', width: 96, height: 72, objectFit: 'cover', marginBottom: '0.5rem', borderRadius: 8 }} />}
+                      <input name={field} type="file" className="form-control" accept={imageAccept} />
+                    </label>
+                  ))}
+                </div>
                 <label className="form-group">
-                  <span className="form-label">Profile photo URL</span>
-                  <input className="form-control" value={formData.profile_image} onChange={(e) => setFormData({ ...formData, profile_image: e.target.value })} />
+                  <span className="form-label">Learner pass photos (up to six)</span>
+                  <input name="gallery_photos[]" type="file" multiple className="form-control" accept={imageAccept} />
                 </label>
-                <label className="form-group">
-                  <span className="form-label">Vehicle photo URL</span>
-                  <input type="url" className="form-control" value={formData.vehicle_photo_url} onChange={(e) => setFormData({ ...formData, vehicle_photo_url: e.target.value })} />
-                </label>
-                <label className="form-group">
-                  <span className="form-label">Languages (comma-separated)</span>
-                  <input className="form-control" value={formData.languages} onChange={(e) => setFormData({ ...formData, languages: e.target.value })} />
-                </label>
-                <label className="form-group">
-                  <span className="form-label">Learner pass photos (one URL per line, up to six)</span>
-                  <textarea className="form-control" rows={3} value={formData.booking_gallery} onChange={(e) => setFormData({ ...formData, booking_gallery: e.target.value })} />
-                </label>
-              </div>
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  {formData.booking_gallery.map((photo, index) => (
+                    <div key={`${photo}-${index}`}>
+                      <img src={photo} alt={`Learner pass photo ${index + 1}`} style={{ display: 'block', width: 96, height: 72, objectFit: 'cover', borderRadius: 8 }} />
+                      <button type="button" className="button button-sm button-outline" aria-label={`Remove learner pass photo ${index + 1}`}
+                        onClick={() => setFormData((current) => ({ ...current, booking_gallery: current.booking_gallery.filter((_, i) => i !== index) }))}>
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="form-group">
+                <span className="form-label">Languages (comma-separated)</span>
+                <input className="form-control" value={formData.languages} onChange={(e) => setFormData({ ...formData, languages: e.target.value })} />
+              </label>
               <label className="form-group">
                 <span className="form-label">
                   <input type="checkbox" checked={formData.wwcc_verified}

@@ -35,10 +35,10 @@ class AdminInstructorController extends Controller
             'email' => ['bail', 'required', 'email', 'max:255', $this->uniqueProviderEmail()],
             'phone' => 'required|string|max:25',
             'bio' => 'nullable|string',
-            'profile_image' => 'nullable|url:http,https|max:2048',
-            'vehicle_photo_url' => 'nullable|url:http,https|max:2048',
+            'profile_image' => ['nullable', 'string', 'max:2048', $this->photoReference()],
+            'vehicle_photo_url' => ['nullable', 'string', 'max:2048', $this->photoReference()],
             'booking_gallery' => 'nullable|array|max:6',
-            'booking_gallery.*' => 'required|url:http,https|max:2048',
+            'booking_gallery.*' => ['required', 'string', 'max:2048', $this->photoReference()],
             'languages.*' => 'string|max:80',
             'qualifications' => 'nullable|string',
             'is_examiner' => 'required|boolean',
@@ -113,10 +113,10 @@ class AdminInstructorController extends Controller
             'email' => ['bail', 'required', 'email', 'max:255', $this->uniqueProviderEmail($id)],
             'phone' => 'required|string|max:25',
             'bio' => 'nullable|string',
-            'profile_image' => 'nullable|url:http,https|max:2048',
-            'vehicle_photo_url' => 'nullable|url:http,https|max:2048',
+            'profile_image' => ['nullable', 'string', 'max:2048', $this->photoReference()],
+            'vehicle_photo_url' => ['nullable', 'string', 'max:2048', $this->photoReference()],
             'booking_gallery' => 'nullable|array|max:6',
-            'booking_gallery.*' => 'required|url:http,https|max:2048',
+            'booking_gallery.*' => ['required', 'string', 'max:2048', $this->photoReference()],
             'languages.*' => 'string|max:80',
             'qualifications' => 'nullable|string',
             'is_examiner' => 'required|boolean',
@@ -248,7 +248,20 @@ class AdminInstructorController extends Controller
             'doc_wwcc' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
             'doc_permit' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp|max:51200',
             'profile_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:51200',
+            'vehicle_photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:51200',
+            'gallery_photos' => 'sometimes|array|max:6',
+            'gallery_photos.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:51200',
         ];
+    }
+
+    private function photoReference(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (!is_string($value) || !(preg_match('~^/storage/instructors/[a-z0-9_-]+\.(jpe?g|png|webp)$~iD', $value)
+                || (preg_match('~^https?://~i', $value) && filter_var($value, FILTER_VALIDATE_URL)))) {
+                $fail('The photo reference is invalid. Select a new image to replace it.');
+            }
+        };
     }
 
     private function saveWithUploads(Request $request, \Closure $save): JsonResponse
@@ -259,9 +272,13 @@ class AdminInstructorController extends Controller
             'doc_wwcc' => 'doc_wwcc_path',
             'doc_permit' => 'doc_permit_path',
             'profile_photo' => 'profile_image',
+            'vehicle_photo' => 'vehicle_photo_url',
         ];
         $stored = [];
         $uploads = [];
+        $galleryPhotos = $request->file('gallery_photos', []);
+        $gallery = $request->input('booking_gallery') ?? [];
+        abort_if(count($gallery) + count($galleryPhotos) > 6, 422, 'Keep up to six learner pass photos in total.');
 
         try {
             foreach ($files as $field => $column) {
@@ -269,13 +286,23 @@ class AdminInstructorController extends Controller
                     continue;
                 }
 
-                $public = $field === 'profile_photo';
+                $public = in_array($field, ['profile_photo', 'vehicle_photo'], true);
                 $disk = $public ? 'public' : 'local';
                 $path = $request->file($field)->store($public ? 'instructors' : 'instructor-documents', $disk);
                 abort_if($path === false, 500, 'The upload could not be saved.');
 
                 $stored[] = [$disk, $path];
                 $uploads[$column] = $public ? '/storage/'.$path : $path;
+            }
+
+            foreach ($galleryPhotos as $photo) {
+                $path = $photo->store('instructors', 'public');
+                abort_if($path === false, 500, 'The learner photo could not be saved.');
+                $stored[] = ['public', $path];
+                $gallery[] = '/storage/'.$path;
+            }
+            if ($galleryPhotos !== []) {
+                $uploads['booking_gallery'] = $gallery;
             }
 
             return DB::transaction(fn () => $save($uploads));
