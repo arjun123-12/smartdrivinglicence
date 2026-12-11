@@ -12,20 +12,20 @@ export const paymentService = {
   /**
    * Resume an existing pending Checkout Session.
    */
-  async resumeStripeCheckoutSession(bookingReference) {
-    const res = await api.post('/payments/stripe/resume', {
-      booking_reference: bookingReference,
-    });
+  async resumeStripeCheckoutSession(bookingReference, sessionId = null) {
+    const payload = { booking_reference: bookingReference };
+    if (sessionId) payload.session_id = sessionId;
+    const res = await api.post('/payments/stripe/resume', payload);
     return res.data;
   },
 
   /**
    * Cancel and release a held slot if customer returns via cancel URL.
    */
-  async cancelStripeCheckoutSession(bookingReference) {
-    const res = await api.post('/payments/stripe/cancel', {
-      booking_reference: bookingReference,
-    });
+  async cancelStripeCheckoutSession(bookingReference, sessionId = null) {
+    const payload = { booking_reference: bookingReference };
+    if (sessionId) payload.session_id = sessionId;
+    const res = await api.post('/payments/stripe/cancel', payload);
     return res.data;
   },
 

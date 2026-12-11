@@ -210,4 +210,81 @@ class BookingPaymentStatusTest extends TestCase
             'transaction_id' => 'pi_test_synced_01',
         ]);
     }
+
+    /**
+     * Test payment-status API allows verification with matching Stripe session_id
+     * even when a different user (e.g. an instructor) is authenticated in the browser.
+     */
+    public function test_payment_status_allows_valid_session_id_even_when_logged_in_as_another_user(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer']);
+        $loggedInInstructorUser = User::factory()->create(['role' => 'instructor', 'name' => 'Sarah Connor']);
+        $instructor = Instructor::create([
+            'user_id' => $loggedInInstructorUser->id,
+            'name' => 'Sarah Connor',
+            'email' => 'sarah.connor.auth@test.com',
+            'phone' => '+61 400 111 222',
+            'is_active' => true,
+            'verification_status' => 'verified',
+            'base_hourly_rate' => 85.00,
+            'vort_test_rate' => 240.00,
+        ]);
+        $service = ServiceType::first() ?? ServiceType::create([
+            'name' => 'Standard Driving Lesson',
+            'slug' => 'standard-lesson-auth-test',
+            'default_price' => 85.00,
+            'is_test' => false,
+        ]);
+
+        $booking = Booking::create([
+            'booking_reference' => 'SMD-TEST-SESS-AUTH-01',
+            'customer_id' => $customer->id,
+            'instructor_id' => $instructor->id,
+            'service_type_id' => $service->id,
+            'location_id' => 1,
+            'start_time' => Carbon::parse('2026-12-15 10:00:00', 'Australia/Adelaide'),
+            'end_time' => Carbon::parse('2026-12-15 11:00:00', 'Australia/Adelaide'),
+            'timezone' => 'Australia/Adelaide',
+            'booking_status' => 'confirmed',
+            'payment_status' => 'paid',
+            'price_snapshot' => '85.00',
+            'currency' => 'AUD',
+            'pickup_address' => '100 King William St, Adelaide',
+        ]);
+
+        $sessionId = 'cs_live_matching_session_for_instructor_browser';
+        Payment::create([
+            'booking_id' => $booking->id,
+            'payment_reference' => 'PAY-AUTH-001',
+            'gateway' => 'stripe',
+            'transaction_id' => 'pi_auth_test_01',
+            'stripe_session_id' => $sessionId,
+            'idempotency_key' => 'idemp_auth_test_01',
+            'amount' => '85.00',
+            'currency' => 'AUD',
+            'payment_status' => 'succeeded',
+            'payment_method' => 'card',
+            'paid_at' => Carbon::now('Australia/Adelaide'),
+        ]);
+
+        // Logged in as another user, but carrying the exact Stripe session_id -> allowed
+        $okResponse = $this->actingAs($loggedInInstructorUser, 'sanctum')
+            ->getJson("/api/v1/bookings/{$booking->booking_reference}/payment-status?session_id={$sessionId}");
+
+        $okResponse->assertStatus(200)
+            ->assertJson([
+                'status' => 'success',
+                'booking_reference' => 'SMD-TEST-SESS-AUTH-01',
+                'is_paid' => true,
+            ]);
+
+        // Logged in as another user WITHOUT a matching session_id -> still rejected
+        $badSessionResponse = $this->actingAs($loggedInInstructorUser, 'sanctum')
+            ->getJson("/api/v1/bookings/{$booking->booking_reference}/payment-status?session_id=cs_live_wrong_session");
+        $badSessionResponse->assertStatus(403);
+
+        $noSessionResponse = $this->actingAs($loggedInInstructorUser, 'sanctum')
+            ->getJson("/api/v1/bookings/{$booking->booking_reference}/payment-status");
+        $noSessionResponse->assertStatus(403);
+    }
 }

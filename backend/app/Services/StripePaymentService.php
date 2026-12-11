@@ -151,8 +151,13 @@ class StripePaymentService
                 abort(422, 'The selected appointment slot has just been reserved by another customer. Please choose another time slot.');
             }
 
-            // Resolve customer user
-            $user = $authenticatedUser;
+            // Reuse the authenticated user only when it is the matching customer account;
+            // otherwise resolve or create the customer from the booking form email.
+            $user = ($authenticatedUser
+                && $authenticatedUser->role === 'customer'
+                && strcasecmp((string) $authenticatedUser->email, (string) $validated['customer_email']) === 0)
+                ? $authenticatedUser
+                : null;
             if (!$user) {
                 $user = User::firstOrCreate(
                     ['email' => $validated['customer_email']],
@@ -338,12 +343,12 @@ class StripePaymentService
     /**
      * Resume an existing pending booking Checkout Session or create a new active one.
      */
-    public function resumeBookingSession(Booking $booking, ?User $authenticatedUser = null): array
+    public function resumeBookingSession(Booking $booking, ?User $authenticatedUser = null, bool $authorizedBySession = false): array
     {
         $client = $this->getClient();
 
         // Customer access authorization
-        if ($authenticatedUser && !$authenticatedUser->isAdmin() && $booking->customer_id !== $authenticatedUser->id) {
+        if (!$authorizedBySession && $authenticatedUser && !$authenticatedUser->isAdmin() && (int) $booking->customer_id !== (int) $authenticatedUser->id) {
             abort(403, 'Unauthorized access to this booking.');
         }
 

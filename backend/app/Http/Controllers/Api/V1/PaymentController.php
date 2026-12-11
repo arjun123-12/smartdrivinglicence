@@ -9,6 +9,8 @@ use App\Models\LessonPackage;
 use App\Models\Location;
 use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\ServiceType;
+use App\Models\User;
 use App\Services\StripePaymentService;
 use Carbon\Carbon;
 use Exception;
@@ -18,19 +20,51 @@ use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
+    private function resolveSanctumUser(Request $request): ?User
+    {
+        return $request->user('sanctum') ?? $request->user();
+    }
+
+    private function bookingMatchesSession(Booking $booking, ?string $sessionId): bool
+    {
+        if (empty($sessionId)) {
+            return false;
+        }
+
+        return Payment::where('booking_id', $booking->id)
+            ->where(function ($q) use ($sessionId) {
+                $q->where('stripe_session_id', $sessionId)
+                  ->orWhere('transaction_id', $sessionId);
+            })
+            ->exists();
+    }
+
+    private function canAccessBooking(Booking $booking, ?User $user, ?string $sessionId): bool
+    {
+        if ($this->bookingMatchesSession($booking, $sessionId)) {
+            return true;
+        }
+
+        return $user !== null && ($user->isAdmin() || (int) $booking->customer_id === (int) $user->id);
+    }
+
     /**
      * Create or reuse a Stripe-hosted Checkout Session.
      * Atomically holds slot and calculates server-side price snapshot.
      */
     public function createStripeCheckoutSession(Request $request, StripePaymentService $stripeService): JsonResponse
     {
+        $authUser = $this->resolveSanctumUser($request);
+
         // If passing an existing booking reference to pay for / resume
         if ($request->has('booking_reference') && !$request->has('start_time')) {
             $validated = $request->validate([
                 'booking_reference' => 'required|string|exists:bookings,booking_reference',
+                'session_id' => 'nullable|string',
             ]);
             $booking = Booking::where('booking_reference', $validated['booking_reference'])->firstOrFail();
-            $result = $stripeService->resumeBookingSession($booking, $request->user());
+            $authorizedBySession = $this->bookingMatchesSession($booking, $validated['session_id'] ?? null);
+            $result = $stripeService->resumeBookingSession($booking, $authUser, $authorizedBySession);
             return response()->json($result);
         }
 
@@ -56,7 +90,7 @@ class PaymentController extends Controller
         try {
             $result = $stripeService->createOrReuseCheckoutSession(
                 $validated,
-                $request->user(),
+                $authUser,
                 $request->ip(),
                 $request->userAgent()
             );
@@ -77,12 +111,14 @@ class PaymentController extends Controller
     {
         $validated = $request->validate([
             'booking_reference' => 'required|string|exists:bookings,booking_reference',
+            'session_id' => 'nullable|string',
         ]);
 
         $booking = Booking::where('booking_reference', $validated['booking_reference'])->firstOrFail();
+        $authorizedBySession = $this->bookingMatchesSession($booking, $validated['session_id'] ?? null);
 
         try {
-            $result = $stripeService->resumeBookingSession($booking, $request->user());
+            $result = $stripeService->resumeBookingSession($booking, $this->resolveSanctumUser($request), $authorizedBySession);
             return response()->json($result);
         } catch (Exception $e) {
             return response()->json([
@@ -99,12 +135,14 @@ class PaymentController extends Controller
     {
         $validated = $request->validate([
             'booking_reference' => 'required|string|exists:bookings,booking_reference',
+            'session_id' => 'nullable|string',
         ]);
 
         $booking = Booking::where('booking_reference', $validated['booking_reference'])->firstOrFail();
-        $user = $request->user();
+        $user = $this->resolveSanctumUser($request);
+        $sessionId = $validated['session_id'] ?? null;
 
-        if ($user && !$user->isAdmin() && $booking->customer_id !== $user->id) {
+        if (!$this->bookingMatchesSession($booking, $sessionId) && (!$user || (!$user->isAdmin() && (int) $booking->customer_id !== (int) $user->id))) {
             return response()->json(['status' => 'error', 'message' => 'Unauthorized'], 403);
         }
 
@@ -150,27 +188,20 @@ class PaymentController extends Controller
             ->with(['customer', 'instructor.user', 'serviceType', 'package', 'location', 'latestPayment', 'payments'])
             ->firstOrFail();
 
-        $user = $request->user('sanctum') ?? $request->user();
+        $user = $this->resolveSanctumUser($request);
         $sessionId = $request->query('session_id');
+        $hasMatchingSession = $this->bookingMatchesSession($booking, $sessionId);
+        $isAuthorizedUser = $this->canAccessBooking($booking, $user, null);
 
-        // Customer access authorization:
-        // 1. Authenticated customer must match booking customer or be admin.
-        // 2. Unauthenticated guest must match session_id associated with this booking's payment attempt.
-        if ($user) {
-            if (!$user->isAdmin() && $booking->customer_id !== $user->id) {
-                return response()->json(['status' => 'error', 'message' => 'Unauthorized access to this booking.'], 403);
-            }
-        } elseif (!empty($sessionId)) {
-            $matchingPayment = Payment::where('booking_id', $booking->id)
-                ->where(function ($q) use ($sessionId) {
-                    $q->where('stripe_session_id', $sessionId)
-                      ->orWhere('transaction_id', $sessionId);
-                })
-                ->exists();
-
-            if (!$matchingPayment) {
+        // Allow verification either when returning from Stripe with the booking's exact
+        // session_id (even if an instructor or different user is logged into this browser)
+        // or when authenticated as the booking owner / an administrator.
+        if (!$hasMatchingSession && !$isAuthorizedUser) {
+            if (!empty($sessionId)) {
                 return response()->json(['status' => 'error', 'message' => 'Invalid session identifier for this booking.'], 403);
             }
+
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized access to this booking.'], 403);
         }
 
         // If webhook hasn't updated the booking yet, verify the Checkout Session directly with Stripe

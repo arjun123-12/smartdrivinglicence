@@ -61,7 +61,7 @@ export default function BookingCancelled() {
     setResuming(true);
     setError(null);
     try {
-      const res = await paymentService.resumeStripeCheckoutSession(reference);
+      const res = await paymentService.resumeStripeCheckoutSession(reference, sessionId);
       if (res && res.checkout_url) {
         window.location.href = res.checkout_url;
       } else {
@@ -82,7 +82,7 @@ export default function BookingCancelled() {
     setReleasing(true);
     setError(null);
     try {
-      await paymentService.cancelStripeCheckoutSession(reference);
+      await paymentService.cancelStripeCheckoutSession(reference, sessionId);
       navigate('/book-lesson');
     } catch (err) {
       // Regardless, go back to booking
