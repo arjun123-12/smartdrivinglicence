@@ -284,6 +284,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         if (!serviceToSelect && defaultServiceSlug) {
           serviceToSelect = safeArray(filteredServices).find((s) => s.slug === defaultServiceSlug);
         }
+        if (!serviceToSelect && defaultServiceSlug === 'first-lesson-assessment') {
+          serviceToSelect = filteredServices.find((service) => /^first lesson\b.*\bassessment\b/i.test(service.name ?? ''));
+        }
         if (!serviceToSelect && safeArray(filteredServices).length > 0) {
           serviceToSelect = filteredServices[0];
         }
@@ -1824,7 +1827,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     <div className="bw-summary-item-sub">
                       {selectedPackage
                         ? `${selectedPackage.lesson_hours} hrs · ${selectedPackage.lesson_count} Lessons`
-                        : `${durationMins} min · ${isTestService ? 'Official VORT Test' : 'Assessment Lesson'}`}
+                        : `${durationMins} min · ${isTestService ? 'Official VORT Test' : 'Driving Lesson'}`}
                     </div>
                   </div>
                   <div className="bw-summary-item-price">${formatCurrencyShort(regularPrice)}</div>

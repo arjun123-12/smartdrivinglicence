@@ -2538,3 +2538,27 @@
   color: #196b35;
   flex-shrink: 0;
 }
+.sdh-map-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  padding-top: 0.875rem;
+  color: var(--color-text);
+}
+
+.sdh-map-next > div {
+  flex: 1 1 16rem;
+  overflow-wrap: anywhere;
+}
+
+.sdh-map-next p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .sdh-map-next-button {
+    width: 100%;
+  }
+}

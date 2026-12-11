@@ -86,7 +86,7 @@ export default function BookLesson() {
       {/* 2. LIVE BOOKING ENGINE WIZARD */}
       <section className="fl-booking-section" id="booking-engine">
         <div className="container" style={{ maxWidth: '1160px' }}>
-          <BookingWizard forcedIsTest={false} />
+          <BookingWizard defaultServiceSlug="first-lesson-assessment" forcedIsTest={false} />
         </div>
       </section>
 

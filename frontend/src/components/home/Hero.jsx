@@ -42,13 +42,15 @@ export default function Hero({
 
   const handleHeroMapSelect = (address, meta) => {
     const location = matchBookingLocation(locations, meta);
-    setPinnedAddress(location ? address : '');
+    setPinnedAddress(address || '');
     setSearchLocation(location ? String(location.id) : '');
   };
 
   const tabQueryParams = new URLSearchParams();
-  if (searchLocation) tabQueryParams.set('location_id', searchLocation);
+  if (selectedLocationObj) tabQueryParams.set('location_id', String(selectedLocationObj.id));
   const tabQueryStr = tabQueryParams.toString() ? `?${tabQueryParams.toString()}` : '';
+  const selectedTestCentre = selectedLocationObj?.is_test_centre;
+  const continuePath = selectedTestCentre ? '/book-test' : '/book-lesson';
 
   const benefits = [
     {
@@ -326,10 +328,30 @@ export default function Hero({
                     compact={true}
                     selectedLocation={selectedLocationObj}
                     bookingLocations={locations}
-                    pickupAddress={pinnedAddress}
+                    pickupAddress={selectedLocationObj ? pinnedAddress : ''}
                     onSelectAddress={handleHeroMapSelect}
                   />
                 </Suspense>
+                <div className="sdh-map-next">
+                  <div role="status" aria-live="polite">
+                    {selectedLocationObj ? (
+                      <>
+                        <strong>Selected location</strong>
+                        <p>{pinnedAddress || selectedLocationObj.name}</p>
+                      </>
+                    ) : (
+                      <p>{pinnedAddress
+                        ? 'This address is outside our listed booking locations. Search for a nearby suburb or test centre.'
+                        : 'Select a suburb or test centre on the map to continue.'}</p>
+                    )}
+                  </div>
+                  {selectedLocationObj && (
+                    <Link to={`${continuePath}${tabQueryStr}`} className="button button-primary sdh-map-next-button">
+                      {selectedTestCentre ? 'Continue to VORT booking' : 'Continue to lesson booking'}
+                      <ArrowRight size={17} aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
 
