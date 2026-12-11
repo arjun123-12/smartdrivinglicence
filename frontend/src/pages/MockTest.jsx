@@ -124,7 +124,7 @@ export default function MockTest() {
             <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '28px' }}>
               <Link
                 to="/book-lesson"
-                className="button button-primary button-lg"
+                className="button button-primary button-lg flash-sweep"
                 style={{ borderRadius: '9999px', padding: '13px 28px', fontWeight: 800 }}
               >
                 Book a Mock Driving Test <ArrowRight size={18} />
@@ -160,7 +160,7 @@ export default function MockTest() {
             {stages.map((stage, idx) => (
               <ScrollReveal key={idx} direction="up" distance={30} delay={idx * 0.12}>
                 <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
-                  <div className="mock-stage-card" style={{ height: '100%', margin: 0 }}>
+                  <div className="mock-stage-card flash-sweep flash-sweep--light" style={{ height: '100%', margin: 0 }}>
                     <span className="mock-stage-badge">{stage.badge}</span>
                     <h3 className="mock-stage-title">{stage.title}</h3>
                     <p className="mock-stage-desc">{stage.desc}</p>
@@ -235,7 +235,7 @@ export default function MockTest() {
             Schedule a full 90-minute mock test with an accredited Adelaide instructor and eliminate common test-day surprises.
           </p>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
-            <Link to="/book-lesson" className="button button-primary button-lg" style={{ borderRadius: '9999px', padding: '13px 30px' }}>
+            <Link to="/book-lesson" className="button button-primary button-lg flash-sweep" style={{ borderRadius: '9999px', padding: '13px 30px' }}>
               Schedule Mock Test Now <ArrowRight size={18} />
             </Link>
             <Link to="/lesson-packages" className="button button-outline button-lg" style={{ borderRadius: '9999px', padding: '13px 26px', color: '#ffffff', borderColor: 'rgba(255,255,255,0.35)' }}>

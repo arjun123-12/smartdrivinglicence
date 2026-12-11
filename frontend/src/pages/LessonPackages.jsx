@@ -117,13 +117,16 @@ export default function LessonPackages() {
                 const confirmDetails = packageNeedsConfirmation(pkg);
                 const hourlyRate = Math.round(Number(pkg.current_price || 0) / Math.max(1, Number(pkg.lesson_hours || 1)));
                 return (
-                  <ScrollReveal key={pkg.id} direction="up" distance={30} delay={idx * 0.08} style={{ height: '100%' }}>
+                  <ScrollReveal key={pkg.id} direction="up" distance={30} delay={idx * 0.08} className="pkg-card-shell" style={{ height: '100%' }}>
+                    {pkg.is_featured && (
+                      <span className="pkg-badge-top">Top Recommendation</span>
+                    )}
                     <div
-                      className={`pkg-card-premium ${pkg.is_featured ? 'featured' : ''}`}
+                      className={`pkg-card-premium flash-sweep flash-sweep--light ${pkg.is_featured ? 'featured' : ''}`}
                       style={{ height: '100%', margin: 0, display: 'flex', flexDirection: 'column' }}
                     >
                       {pkg.is_featured && (
-                        <span className="pkg-badge-top">Top Recommendation</span>
+                        null
                       )}
 
                       <h3 className="pkg-card-title">{pkg.name}</h3>
@@ -156,7 +159,7 @@ export default function LessonPackages() {
 
                       <Link
                         to={confirmDetails ? '/contact' : `/book-lesson?package_id=${pkg.id}`}
-                        className={`pkg-book-btn ${pkg.is_featured ? 'accent' : 'primary'}`}
+                        className={`pkg-book-btn flash-sweep ${pkg.is_featured ? 'accent' : 'primary'}`}
                         style={{ marginTop: 'auto' }}
                       >
                         {confirmDetails ? 'Ask About This Package' : 'Book This Package'}

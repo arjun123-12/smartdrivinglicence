@@ -578,3 +578,134 @@
   background-size: 200% 100%;
   animation: skeleton-pulse 1.6s ease-in-out infinite;
 }
+
+/* ==========================================
+   SITE-WIDE SUBTLE BRAND LIGHT SWEEP (.flash-sweep)
+   ========================================== */
+@keyframes flash-sweep-pass {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) skewX(-16deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(115%, 0, 0) skewX(-16deg);
+  }
+}
+
+@keyframes flash-sweep-select {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) skewX(-16deg);
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(115%, 0, 0) skewX(-16deg);
+  }
+}
+
+@keyframes flash-sweep-hero {
+  0% {
+    opacity: 0;
+    transform: translate3d(-115%, 0, 0) skewX(-16deg);
+  }
+  1.6% {
+    opacity: 1;
+  }
+  7% {
+    opacity: 1;
+  }
+  8.8% {
+    opacity: 0;
+    transform: translate3d(115%, 0, 0) skewX(-16deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(115%, 0, 0) skewX(-16deg);
+  }
+}
+
+.flash-sweep {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.flash-sweep::after {
+  content: '';
+  position: absolute;
+  inset: -35% -75%;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    var(--flash-sweep-edge, rgba(210, 231, 215, 0.14)) 41%,
+    var(--flash-sweep-core, rgba(255, 255, 255, 0.28)) 50%,
+    var(--flash-sweep-edge, rgba(210, 231, 215, 0.12)) 59%,
+    transparent 70%
+  );
+  transform: translate3d(-115%, 0, 0) skewX(-16deg);
+  will-change: transform, opacity;
+}
+
+.flash-sweep--light {
+  --flash-sweep-edge: rgba(27, 108, 49, 0.08);
+  --flash-sweep-core: rgba(13, 38, 69, 0.1);
+}
+
+/* Hover or keyboard focus sweep (single clean pass) */
+.flash-sweep:not(.flash-sweep--hero):not(.bw-slot-pill):not(:disabled):is(:hover, :focus-visible)::after,
+.flash-sweep:not(.flash-sweep--hero):has(> a:focus-visible, > div a:focus-visible)::after {
+  animation: flash-sweep-pass 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Booking time slots: soft hover preview on unselected, dedicated pass on selection */
+.bw-slot-pill.flash-sweep:not(.is-selected):not(:disabled):is(:hover, :focus-visible)::after {
+  --flash-sweep-edge: rgba(27, 108, 49, 0.09);
+  --flash-sweep-core: rgba(27, 108, 49, 0.15);
+  animation: flash-sweep-pass 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bw-slot-pill.flash-sweep.is-selected::after {
+  --flash-sweep-edge: rgba(210, 231, 215, 0.18);
+  --flash-sweep-core: rgba(255, 255, 255, 0.32);
+  animation: flash-sweep-select 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Hero main booking CTA: sweeps on entering view then roughly every 10s while visible */
+.flash-sweep--hero.is-sweeping::after {
+  animation: flash-sweep-hero 10s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.flash-sweep--hero:is(:hover, :focus-visible)::after {
+  animation: flash-sweep-pass 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Form fields and payment controls stay free of sweep animation */
+:is(input, select, textarea, [data-no-sweep]).flash-sweep::after {
+  display: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-sweep::after {
+    display: none !important;
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}

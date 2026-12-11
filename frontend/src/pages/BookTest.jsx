@@ -44,7 +44,7 @@ export default function BookTest() {
               className="vort-booking-heading"
             />
             <nav className="vort-booking-hero__actions" aria-label="Booking page shortcuts">
-              <a href="#vort-booking" className="vort-booking-start">Start booking <ArrowDown size={17} aria-hidden="true" /></a>
+              <a href="#vort-booking" className="vort-booking-start flash-sweep">Start booking <ArrowDown size={17} aria-hidden="true" /></a>
             </nav>
           </div>
 
@@ -89,7 +89,7 @@ export default function BookTest() {
             {testDetails.map(({ Icon, title, description }, index) => (
               <ScrollReveal key={title} direction="up" distance={20} delay={index * 0.08}>
                 <TiltCard className="vort-booking-detail" maxTilt={6} scale={1.015}>
-                  <div className="vort-booking-detail__body">
+                  <div className="vort-booking-detail__body flash-sweep flash-sweep--light">
                     <span className="vort-booking-icon"><Icon size={23} aria-hidden="true" /></span>
                     <h3>{title}</h3>
                     <p>{description}</p>

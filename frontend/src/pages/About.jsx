@@ -33,7 +33,7 @@ export default function About() {
         highlightWord="Smart Driving"
         subtitle="A1 Smart Driving helps Adelaide learners and overseas licence holders build the skills and confidence they need for everyday driving. We work with people taking their first lesson, practising for a test, or getting familiar with South Australian roads."
       >
-        <Link to="/book-lesson" className="button button-accent" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+        <Link to="/book-lesson" className="button button-accent flash-sweep" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
           Book a Lesson <ArrowRight size={16} />
         </Link>
         <Link to="/lesson-packages" className="button button-outline" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
@@ -227,7 +227,7 @@ export default function About() {
             Choose a driving lesson, explore our discounted packages, or get in touch if you're unsure where to start.
           </p>
           <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link to="/book-lesson" className="button button-accent" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
+            <Link to="/book-lesson" className="button button-accent flash-sweep" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
               Book a Lesson Now <ArrowRight size={16} />
             </Link>
             <Link to="/contact" className="button" style={{ background: '#ffffff', color: 'var(--color-primary)', fontWeight: 700 }}>

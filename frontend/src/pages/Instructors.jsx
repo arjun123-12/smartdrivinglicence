@@ -190,7 +190,7 @@ function ProviderCard({ provider, examiner, filterLocationId }) {
           {provider.experience_years > 0 && <p>{provider.experience_years}+ years of experience</p>}
         </div>
       </div>
-      <Link to={bookingUrl} className="button button-primary provider-directory-book">
+      <Link to={bookingUrl} className="button button-primary provider-directory-book flash-sweep">
         {examiner ? 'Book VORT Test' : 'Book Driving Lesson'} <ArrowRight size={17} />
       </Link>
       <div className="provider-directory-actions">

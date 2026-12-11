@@ -51,7 +51,7 @@ export default function BentoServices({ services = [] }) {
           <div style={{ gridColumn: 'span 12', '@media(min-width: 992px)': { gridColumn: 'span 7' } }} className="bento-col-7">
             <ScrollReveal delay={0.1}>
               <TiltCard maxTilt={7}>
-                <article className="bento-vort">
+                <article className="bento-vort flash-sweep">
                   <div>
                     <span className="bento-vort__badge"><Award size={16} aria-hidden="true" /> Most Popular Service</span>
                     <h3>VORT Test &amp; Vehicle Hire</h3>
@@ -67,7 +67,7 @@ export default function BentoServices({ services = [] }) {
                       <strong>$240.00</strong>
                       <span>AUD</span>
                     </div>
-                    <Link to="/book-test" className="button button-primary bento-lesson-book">
+                    <Link to="/book-test" className="button button-primary bento-lesson-book flash-sweep">
                       <span>Book VORT Test</span>
                       <ArrowRight size={16} aria-hidden="true" />
                     </Link>
@@ -81,6 +81,7 @@ export default function BentoServices({ services = [] }) {
           <div style={{ gridColumn: 'span 12', '@media(min-width: 992px)': { gridColumn: 'span 5' } }} className="bento-col-5">
             <TiltCard maxTilt={0} scale={1}>
               <div
+                className="flash-sweep flash-sweep--light"
                 style={{
                   backgroundColor: '#FFFFFF',
                   borderRadius: '20px',
@@ -132,7 +133,7 @@ export default function BentoServices({ services = [] }) {
                   <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-primary, #1B6C31)' }}>
                     $85.00 <span style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: 500 }}>/ hr</span>
                   </div>
-                  <Link to="/book-lesson" className="button button-primary bento-lesson-book">
+                  <Link to="/book-lesson" className="button button-primary bento-lesson-book flash-sweep">
                     Book Lesson <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                 </div>
@@ -145,6 +146,7 @@ export default function BentoServices({ services = [] }) {
             <ScrollReveal delay={0.25}>
               <TiltCard maxTilt={8} glareOpacity={0.2}>
                 <div
+                  className="flash-sweep flash-sweep--light"
                   style={{
                     backgroundColor: '#FFFFFF',
                     borderRadius: '20px',
@@ -206,6 +208,7 @@ export default function BentoServices({ services = [] }) {
             <ScrollReveal delay={0.3}>
               <TiltCard maxTilt={8} glareOpacity={0.2}>
                 <div
+                  className="flash-sweep flash-sweep--light"
                   style={{
                     backgroundColor: '#FFFFFF',
                     borderRadius: '20px',
@@ -267,6 +270,7 @@ export default function BentoServices({ services = [] }) {
             <ScrollReveal delay={0.35}>
               <TiltCard maxTilt={8} glareOpacity={0.2}>
                 <div
+                  className="flash-sweep flash-sweep--light"
                   style={{
                     backgroundColor: '#FFFFFF',
                     borderRadius: '20px',

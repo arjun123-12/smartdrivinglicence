@@ -148,6 +148,16 @@
   padding: 0 24px;
 }
 
+.pkg-card-shell {
+  position: relative;
+  height: 100%;
+  transition: transform 0.25s ease;
+}
+
+.pkg-card-shell:hover {
+  transform: translateY(-6px);
+}
+
 .pkg-card-premium {
   background-color: #ffffff;
   border: 1.5px solid #e2e8f0;
@@ -157,12 +167,16 @@
   flex-direction: column;
   position: relative;
   box-shadow: 0 6px 24px rgba(13, 38, 69, 0.05);
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
+.pkg-card-shell:hover .pkg-card-premium,
 .pkg-card-premium:hover {
-  transform: translateY(-6px);
   box-shadow: 0 16px 40px rgba(13, 38, 69, 0.1);
+}
+
+.pkg-card-shell .pkg-badge-top {
+  z-index: 6;
 }
 
 .pkg-card-premium.featured {

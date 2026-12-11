@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useReducedMotion } from './useReducedMotion';
@@ -6,6 +6,36 @@ import { useReducedMotion } from './useReducedMotion';
 // Register GSAP plugins safely
 if (typeof window !== 'undefined') {
   gsap.registerPlugin(ScrollTrigger);
+}
+
+/**
+ * Shared IntersectionObserver visibility hook for viewport-triggered CSS effects.
+ */
+export function useInView(options = { threshold: 0.2 }) {
+  const elementRef = useRef(null);
+  const [isInView, setIsInView] = useState(false);
+
+  const threshold = options?.threshold ?? 0.2;
+  const rootMargin = options?.rootMargin ?? '0px';
+
+  useEffect(() => {
+    const node = elementRef.current;
+    if (!node || typeof window === 'undefined') return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setIsInView(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsInView(Boolean(entry?.isIntersecting)),
+      { threshold, rootMargin }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [threshold, rootMargin]);
+
+  return [elementRef, isInView];
 }
 
 /**

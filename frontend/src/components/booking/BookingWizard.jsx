@@ -868,7 +868,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         </details>
       )}
       {inline && (
-          <button type="button" className="button button-primary bw-profile-availability" onClick={handleContinue}>
+          <button type="button" className="button button-primary bw-profile-availability flash-sweep" onClick={handleContinue}>
             Continue to Date &amp; Time <ArrowRight size={16} aria-hidden="true" />
           </button>
         )}
@@ -1030,7 +1030,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                       key={`m-${idx}`}
                       type="button"
                       aria-pressed={isSelected}
-                      className={`bw-slot-pill ${isSelected ? 'is-selected' : ''}`}
+                      className={`bw-slot-pill flash-sweep ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => {
                         setSelectedSlot(slot);
                         setErrorMessage('');
@@ -1060,7 +1060,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                       key={`a-${idx}`}
                       type="button"
                       aria-pressed={isSelected}
-                      className={`bw-slot-pill ${isSelected ? 'is-selected' : ''}`}
+                      className={`bw-slot-pill flash-sweep ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => {
                         setSelectedSlot(slot);
                         setErrorMessage('');
@@ -1090,7 +1090,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                       key={`e-${idx}`}
                       type="button"
                       aria-pressed={isSelected}
-                      className={`bw-slot-pill ${isSelected ? 'is-selected' : ''}`}
+                      className={`bw-slot-pill flash-sweep ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => {
                         setSelectedSlot(slot);
                         setErrorMessage('');
@@ -1427,7 +1427,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               {!mapFirstBooking && renderSchedule()}
 
               <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn">
+                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
                   Continue <ArrowRight size={17} />
                 </button>
               </div>
@@ -1470,7 +1470,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </button>
               {!(preferredInstructorId && displayedInstructor) && (
                 <div className="bw-mobile-continue">
-                  <button type="button" onClick={handleContinue} className="bw-continue-btn">
+                  <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
                     Continue <ArrowRight size={17} />
                   </button>
                 </div>
@@ -1486,7 +1486,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <ArrowLeft size={15} /> Back to {providerLabel}
               </button>
               <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn">
+                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
                   Continue <ArrowRight size={17} />
                 </button>
               </div>
@@ -1513,7 +1513,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                         key={svc.id}
                         type="button"
                         onClick={() => handleSelectService(svc)}
-                        className={`bw-option-card ${isSelected ? 'is-selected' : ''}`}
+                        className={`bw-option-card flash-sweep ${isSelected ? 'is-selected' : 'flash-sweep--light'}`}
                       >
                         <div>
                           <div className="bw-option-title">
@@ -1545,7 +1545,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                           key={pkg.id}
                           type="button"
                           onClick={() => handleSelectPackage(pkg)}
-                          className={`bw-option-card ${isSelected ? 'is-selected' : ''}`}
+                          className={`bw-option-card flash-sweep ${isSelected ? 'is-selected' : 'flash-sweep--light'}`}
                         >
                           <div>
                             <div className="bw-option-title">
@@ -1581,7 +1581,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </button>
 
               <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn">
+                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
                   Continue <ArrowRight size={17} />
                 </button>
               </div>
@@ -1599,7 +1599,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </button>
 
               <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn">
+                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
                   Continue <ArrowRight size={17} />
                 </button>
               </div>
@@ -1684,7 +1684,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               </button>
 
               <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn">
+                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
                   Continue <ArrowRight size={17} />
                 </button>
               </div>
@@ -1717,7 +1717,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <ArrowLeft size={15} /> Back to Details
               </button>
               <div className="bw-mobile-continue">
-                <button type="button" className="bw-continue-btn" onClick={handleContinue}>
+                <button type="button" className="bw-continue-btn flash-sweep" onClick={handleContinue}>
                   Continue to Payment <ArrowRight size={17} />
                 </button>
               </div>
@@ -1886,7 +1886,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   type="button"
                   disabled={processingPayment}
                   onClick={handleContinue}
-                  className="bw-continue-btn bw-summary-continue"
+                  className={`bw-continue-btn bw-summary-continue ${step === payStep ? '' : 'flash-sweep'}`}
                 >
                   {step === payStep ? (
                     <>

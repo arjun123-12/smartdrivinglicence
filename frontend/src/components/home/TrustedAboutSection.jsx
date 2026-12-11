@@ -84,7 +84,7 @@ export default function TrustedAboutSection() {
               </ul>
 
               <div className="sd-tr-about-actions">
-                <Link to="/book-lesson" className="button button-primary">
+                <Link to="/book-lesson" className="button button-primary flash-sweep">
                   Book Your First Lesson <ArrowRight size={16} />
                 </Link>
                 <Link to="/instructors" className="button button-outline">

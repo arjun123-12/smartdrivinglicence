@@ -1,6 +1,8 @@
 import React, { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { matchBookingLocation } from '../../utils/matchBookingLocation';
+import { useInView } from '../../hooks/useScrollAnimation';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 import {
   ShieldCheck,
@@ -35,6 +37,8 @@ export default function Hero({
     '0',
     'false',
   ].includes(heroConfig?.hero_search_enabled);
+  const prefersReducedMotion = useReducedMotion();
+  const [heroCtaRef, heroCtaVisible] = useInView({ threshold: 0.2 });
 
   const selectedLocationObj = (Array.isArray(locations) ? locations : []).find(
     (loc) => loc.id?.toString() === searchLocation?.toString()
@@ -182,8 +186,9 @@ export default function Hero({
             <div className="sdh-actions">
 
               <Link
+                ref={heroCtaRef}
                 to="/book-test"
-                className="sdh-btn sdh-btn-primary"
+                className={`sdh-btn sdh-btn-primary flash-sweep flash-sweep--hero ${heroCtaVisible && !prefersReducedMotion ? 'is-sweeping' : ''}`}
               >
                 <CalendarDays size={20} />
 
@@ -346,7 +351,7 @@ export default function Hero({
                     )}
                   </div>
                   {selectedLocationObj && (
-                    <Link to={`${continuePath}${tabQueryStr}`} className="button button-primary sdh-map-next-button">
+                    <Link to={`${continuePath}${tabQueryStr}`} className="button button-primary sdh-map-next-button flash-sweep">
                       {selectedTestCentre ? 'Continue to VORT booking' : 'Continue to lesson booking'}
                       <ArrowRight size={17} aria-hidden="true" />
                     </Link>

@@ -222,6 +222,8 @@
 }
 
 .vort-booking-detail__body {
+  height: 100%;
+  border-radius: inherit;
   padding: clamp(1.15rem, 3vw, 1.75rem);
 }
 

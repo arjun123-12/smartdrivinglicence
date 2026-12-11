@@ -225,7 +225,7 @@ export default function Home() {
                 <TiltCard maxTilt={8} scale={1.02}>
                   <Link
                     to={packageNeedsConfirmation(pkg) ? '/contact' : `/book-lesson?package_id=${pkg.id}`}
-                    className={`package-card card home-package-link ${pkg.is_featured ? 'featured' : ''}`}
+                    className={`package-card card home-package-link flash-sweep flash-sweep--light ${pkg.is_featured ? 'featured' : ''}`}
                     aria-label={`Select ${pkg.name}`}
                   >
                     <div className="card-body home-package-body">
@@ -377,7 +377,7 @@ export default function Home() {
         </div>
       </section>
       <nav className="home-mobile-booking" aria-label="Book a driving service">
-        <Link className="button button-primary" to="/book-lesson">Book a Lesson</Link>
+        <Link className="button button-primary flash-sweep" to="/book-lesson">Book a Lesson</Link>
         <Link className="button button-outline" to="/book-test">Book a VORT</Link>
       </nav>
     </div>

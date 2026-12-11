@@ -130,7 +130,7 @@ export default function HowItWorks() {
                 Check real-time test slots with authorised examiners at Thebarton, Port Adelaide, Marion, and Modbury.
               </p>
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <MagneticButton as={Link} to="/book-test" variant="gold">
+                <MagneticButton as={Link} to="/book-test" variant="gold" className="flash-sweep">
                   <span>Book a VORT Test Now</span>
                   <ArrowRight size={18} />
                 </MagneticButton>

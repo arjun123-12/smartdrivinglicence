@@ -102,7 +102,7 @@ export default function BookLesson() {
             {/* Card 1 */}
             <ScrollReveal direction="up" distance={30} delay={0.1}>
               <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
-                <div className="fl-feature-card" style={{ height: '100%', margin: 0 }}>
+                <div className="fl-feature-card flash-sweep flash-sweep--light" style={{ height: '100%', margin: 0 }}>
                   <div className="fl-feature-icon-wrap">
                     <Clock size={24} />
                   </div>
@@ -117,7 +117,7 @@ export default function BookLesson() {
             {/* Card 2 */}
             <ScrollReveal direction="up" distance={30} delay={0.2}>
               <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
-                <div className="fl-feature-card" style={{ height: '100%', margin: 0 }}>
+                <div className="fl-feature-card flash-sweep flash-sweep--light" style={{ height: '100%', margin: 0 }}>
                   <div className="fl-feature-icon-wrap">
                     <FileText size={24} />
                   </div>
@@ -132,7 +132,7 @@ export default function BookLesson() {
             {/* Card 3 */}
             <ScrollReveal direction="up" distance={30} delay={0.3}>
               <TiltCard maxTilt={8} scale={1.02} style={{ height: '100%' }}>
-                <div className="fl-feature-card" style={{ height: '100%', margin: 0 }}>
+                <div className="fl-feature-card flash-sweep flash-sweep--light" style={{ height: '100%', margin: 0 }}>
                   <div className="fl-feature-icon-wrap">
                     <Compass size={24} />
                   </div>
@@ -252,7 +252,7 @@ export default function BookLesson() {
                   </li>
                 </ul>
 
-                <a href="#booking-engine" className="fl-result-btn">
+                <a href="#booking-engine" className="fl-result-btn flash-sweep">
                   Book a Driving Lesson
                   <ArrowRight size={16} />
                 </a>
@@ -385,7 +385,7 @@ export default function BookLesson() {
           </p>
           <a
             href="#booking-engine"
-            className="button button-primary button-lg"
+            className="button button-primary button-lg flash-sweep"
             style={{ borderRadius: '9999px', padding: '14px 34px', fontSize: '15.5px', fontWeight: 800 }}
           >
             Book Your Driving Lesson <ArrowRight size={18} />

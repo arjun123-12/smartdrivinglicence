@@ -60,7 +60,7 @@ export default function WhyPreVort() {
         </ul>
 
         <div className="prevort-cta-wrap">
-          <Link to="/book-test" className="prevort-cta-btn">
+          <Link to="/book-test" className="prevort-cta-btn flash-sweep">
             <span>Book PreVORT Warmup Bundle</span>
             <ArrowRight size={17} aria-hidden="true" />
           </Link>
