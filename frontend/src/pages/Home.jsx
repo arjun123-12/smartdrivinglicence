@@ -82,6 +82,61 @@ export default function Home() {
         const pubSettings = results[6].status === 'fulfilled' ? (results[6].value || {}) : {};
 
         setLocations(locs);
+        if (locs.length > 0) {
+          const defaultLoc =
+            locs.find((l) => l.name?.toLowerCase().trim() === 'adelaide') ||
+            locs.find((l) => !l.is_test_centre) ||
+            locs[0];
+          if (defaultLoc) {
+            const defaultLabel = [
+              defaultLoc.name,
+              [defaultLoc.state || 'SA', defaultLoc.postcode].filter(Boolean).join(' '),
+            ]
+              .filter(Boolean)
+              .join(', ');
+            setSearchLocation((prev) => prev || String(defaultLoc.id));
+            setPinnedAddress((prev) => prev || defaultLabel);
+          }
+
+          if (navigator.geolocation && navigator.permissions?.query) {
+            navigator.permissions.query({ name: 'geolocation' }).then((perm) => {
+              if (perm.state !== 'granted') return;
+              navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                  const { latitude, longitude } = pos.coords;
+                  if (latitude < -38.5 || latitude > -26.0 || longitude < 129.0 || longitude > 141.0) {
+                    return;
+                  }
+                  try {
+                    const geoRes = await fetch(
+                      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&addressdetails=1`,
+                      { headers: { Accept: 'application/json' } }
+                    );
+                    if (!geoRes.ok) return;
+                    const geoData = await geoRes.json();
+                    const addr = geoData?.address || {};
+                    const suburb = addr.suburb || addr.town || addr.city_district || addr.village || addr.city || '';
+                    const postcode = addr.postcode || '';
+                    const matched = locs.find(
+                      (loc) => loc.name?.trim().toLowerCase() === suburb.trim().toLowerCase()
+                        && (!postcode || String(loc.postcode || '') === String(postcode))
+                    ) || locs.find((loc) => loc.name?.trim().toLowerCase() === suburb.trim().toLowerCase());
+                    if (matched) {
+                      const road = [addr.house_number, addr.road].filter(Boolean).join(' ');
+                      const label = [road, `${suburb} ${addr.state_code || 'SA'} ${postcode}`.trim()].filter(Boolean).join(', ');
+                      setSearchLocation(String(matched.id));
+                      setPinnedAddress(label || matched.name);
+                    }
+                  } catch {
+                    // Keep clean Adelaide default if reverse geocoding is unavailable
+                  }
+                },
+                () => {},
+                { maximumAge: 300000, timeout: 6000 }
+              );
+            }).catch(() => {});
+          }
+        }
         setServices(servs);
         setPackages(pkgs);
         setInstructors(instrs.slice(0, 4));

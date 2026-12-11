@@ -3,7 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/booking-wizard.css';
 import { matchBookingLocation, matchesBookingLocationQuery } from '../../utils/matchBookingLocation';
-import { MapPin, Navigation, Search, Loader2, Building2 } from 'lucide-react';
+import { MapPin, Navigation, Search, Loader2, Building2, X } from 'lucide-react';
 import {
   resolveAddressSuggestion,
   searchAustralianAddresses,
@@ -168,12 +168,13 @@ export default function LocationPickerMap({
   const skipNextFlyRef = useRef(false);
   const lastLocationIdRef = useRef(selectedLocation?.id);
 
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(pickupAddress || '');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
   const [resolvingPin, setResolvingPin] = useState(false);
   const [locatingGps, setLocatingGps] = useState(false);
   const [mapNotice, setMapNotice] = useState('');
+  const wrapRef = useRef(null);
   const suppressAutoSearchRef = useRef(false);
   const searchAbortRef = useRef(null);
   const searchDebounceRef = useRef(null);
@@ -181,6 +182,23 @@ export default function LocationPickerMap({
   useEffect(() => {
     onSelectAddressRef.current = onSelectAddress;
   }, [onSelectAddress]);
+
+  useEffect(() => {
+    if (typeof pickupAddress === 'string') {
+      suppressAutoSearchRef.current = true;
+      setSearchTerm(pickupAddress);
+    }
+  }, [pickupAddress]);
+
+  useEffect(() => {
+    const onDocClick = (event) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
+        setSearchResults([]);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
 
   const reverseGeocode = async (lat, lng, fallbackText = '') => {
     setResolvingPin(true);
@@ -193,12 +211,17 @@ export default function LocationPickerMap({
       if (!res.ok) throw new Error('Geocoder unavailable');
       const data = await res.json();
       const { formatted, meta } = formatNominatimAddress(data, lat, lng);
+      suppressAutoSearchRef.current = true;
+      setSearchTerm(formatted);
       skipNextFlyRef.current = true;
       onSelectAddressRef.current?.(formatted, meta);
     } catch {
+      const text = fallbackText || `Pinned Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+      suppressAutoSearchRef.current = true;
+      setSearchTerm(text);
       skipNextFlyRef.current = true;
       onSelectAddressRef.current?.(
-        fallbackText || `Pinned Location (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        text,
         { suburb: '', postcode: '', lat, lng }
       );
     } finally {
@@ -215,6 +238,8 @@ export default function LocationPickerMap({
     map.flyTo([lat, lng], zoom, { duration: 0.55 });
 
     if (presetAddress) {
+      suppressAutoSearchRef.current = true;
+      setSearchTerm(presetAddress);
       skipNextFlyRef.current = true;
       onSelectAddressRef.current?.(presetAddress, meta || { suburb: '', postcode: '', lat, lng });
     } else if (autoResolve) {
@@ -504,7 +529,7 @@ export default function LocationPickerMap({
   };
 
   return (
-    <div className={`bw-map-picker ${compact ? 'is-compact' : ''}`}>
+    <div ref={wrapRef} className={`bw-map-picker ${compact ? 'is-compact' : ''}`}>
       {/* Top toolbar: Search street/school + My Location button */}
       <div className="bw-map-toolbar">
         <div className="bw-map-search-box">
@@ -513,6 +538,11 @@ export default function LocationPickerMap({
             type="text"
             className="bw-map-search-input"
             value={searchTerm}
+            onFocus={() => {
+              if (!searchTerm.trim() && searchResults.length === 0) {
+                setSearchResults(locationSuggestionsFor('', bookingLocations));
+              }
+            }}
             onChange={(e) => setSearchTerm(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -522,6 +552,19 @@ export default function LocationPickerMap({
             }}
             placeholder="Search street, school, or suburb on map..."
           />
+          {searchTerm && (
+            <button
+              type="button"
+              className="bw-map-clear-btn"
+              aria-label="Clear search address"
+              onClick={() => {
+                setSearchTerm('');
+                setSearchResults(locationSuggestionsFor('', bookingLocations));
+              }}
+            >
+              <X size={14} />
+            </button>
+          )}
           <button
             type="button"
             onClick={handleMapSearch}
