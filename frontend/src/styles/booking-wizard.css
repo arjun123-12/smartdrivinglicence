@@ -335,6 +335,8 @@
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
+  width: 100%;
 }
 
 .bw-input-icon {
@@ -347,8 +349,9 @@
 
 .bw-location-input {
   width: 100%;
+  min-width: 0;
   height: 46px;
-  padding: 0 36px 0 40px;
+  padding: 0 44px 0 40px;
   background: #ffffff;
   border: 1px solid var(--color-border-subtle, #cbd5e1);
   border-radius: 10px;
@@ -366,12 +369,14 @@
 
 .bw-location-clear {
   position: absolute;
-  right: 10px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
   background: transparent;
   border: none;
   color: var(--color-text-muted, #5a6e7f);
   cursor: pointer;
-  padding: 4px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1475,6 +1480,10 @@
     align-items: stretch;
   }
 
+  .bw-map-gps-btn {
+    width: 100%;
+  }
+
   .bw-map-canvas-wrap,
   .bw-map-canvas {
     height: 240px;
@@ -1482,60 +1491,85 @@
 }
 
 /* --------------------------------------------------------------------------
-   7. Interactive Leaflet Location Picker Map (Step 3)
+   7. Location Search & Selector Toolbar (Hero + Step 1)
    -------------------------------------------------------------------------- */
 .bw-map-picker {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+  min-width: 0;
 }
 
 .bw-map-toolbar {
   display: flex;
   align-items: center;
   gap: 0.55rem;
+  min-width: 0;
 }
 
 .bw-map-search-box {
   position: relative;
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 4px 5px 4px 12px;
+  background: var(--color-surface-subtle, #f1f6f2);
+  border: 1px solid var(--color-border, #dce5de);
+  border-radius: 9px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.bw-map-search-box:focus-within {
+  background: #ffffff;
+  border-color: var(--color-primary, #1b6c31);
+  box-shadow: 0 0 0 3px rgba(27, 108, 49, 0.1);
 }
 
 .bw-map-search-icon {
-  position: absolute;
-  left: 11px;
+  flex-shrink: 0;
   color: var(--color-text-muted, #5a6e7f);
   pointer-events: none;
 }
 
 .bw-map-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
   width: 100%;
-  height: 40px;
-  padding: 0 86px 0 34px;
-  background: var(--color-surface-subtle, #f1f6f2);
-  border: 1px solid var(--color-border, #dce5de);
-  border-radius: 9px;
+  height: 34px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   color: var(--color-secondary, #0d2645);
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.bw-map-search-input:focus,
+.bw-map-search-input:focus-visible,
+.vort-booking-wizard .bw-map-search-input:focus-visible,
+.fl-booking-section .bw-shell .bw-map-search-input:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .bw-map-clear-btn {
-  position: absolute;
-  right: 58px;
-  width: 24px;
-  height: 24px;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
   border: none;
   border-radius: 999px;
   background: transparent;
   color: var(--color-text-muted, #5a6e7f);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .bw-map-clear-btn:hover {
@@ -1543,29 +1577,24 @@
   color: var(--color-secondary, #0d2645);
 }
 
-.bw-map-search-input:focus {
-  outline: none;
-  background: #ffffff;
-  border-color: var(--color-primary, #1b6c31);
-  box-shadow: 0 0 0 3px rgba(27, 108, 49, 0.1);
-}
-
 .bw-map-search-btn {
-  position: absolute;
-  right: 4px;
-  height: 32px;
-  padding: 0 0.7rem;
+  flex-shrink: 0;
+  height: 34px;
+  min-width: 68px;
+  padding: 0 0.85rem;
   border: none;
   border-radius: 7px;
   background: var(--color-primary, #1b6c31);
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 0.15s ease;
 }
 
 .bw-map-search-btn:hover:not(:disabled) {
@@ -1573,8 +1602,9 @@
 }
 
 .bw-map-gps-btn {
-  height: 40px;
-  padding: 0 0.85rem;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 0.9rem;
   border-radius: 9px;
   background: #ffffff;
   border: 1px solid var(--color-border, #dce5de);
@@ -1589,6 +1619,18 @@
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.15s ease;
+}
+
+@media (max-width: 480px) {
+  .bw-map-search-box {
+    gap: 0.3rem;
+    padding: 4px 4px 4px 10px;
+  }
+
+  .bw-map-search-btn {
+    min-width: 60px;
+    padding: 0 0.7rem;
+  }
 }
 
 .bw-map-gps-btn:hover:not(:disabled) {
