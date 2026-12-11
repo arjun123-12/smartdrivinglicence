@@ -325,7 +325,7 @@ export default function Hero({
                   fallback={
                     <div
                       className="skeleton-shimmer"
-                      style={{ height: '250px', borderRadius: '12px', border: '1px solid #d7e0dc' }}
+                      style={{ height: '56px', borderRadius: '10px', border: '1px solid #d7e0dc' }}
                     />
                   }
                 >
@@ -347,12 +347,12 @@ export default function Hero({
                     ) : (
                       <p>{pinnedAddress
                         ? 'This address is outside our listed booking locations. Search for a nearby suburb or test centre.'
-                        : 'Select a suburb or test centre on the map to continue.'}</p>
+                        : 'Search and select a suburb or test centre to continue.'}</p>
                     )}
                   </div>
                   {selectedLocationObj && (
                     <Link to={`${continuePath}${tabQueryStr}`} className="button button-primary sdh-map-next-button flash-sweep">
-                      {selectedTestCentre ? 'Continue to VORT booking' : 'Continue to lesson booking'}
+                      Find
                       <ArrowRight size={17} aria-hidden="true" />
                     </Link>
                   )}

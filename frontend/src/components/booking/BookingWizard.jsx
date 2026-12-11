@@ -179,7 +179,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
   const [remoteAddressSuggestions, setRemoteAddressSuggestions] = useState([]);
   const [loadingRemoteAddresses, setLoadingRemoteAddresses] = useState(false);
-  const [showStep1Map, setShowStep1Map] = useState(true);
   const locationWrapRef = useRef(null);
   const addressAbortRef = useRef(null);
   const addressDebounceRef = useRef(null);
@@ -692,7 +691,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         return;
       }
       if (!selectedLocationId) {
-        setErrorMessage(mapFirstBooking ? 'Please select your booking location on the map.' : 'Please select your suburb or test centre first.');
+        setErrorMessage(mapFirstBooking ? 'Please select your booking location first.' : 'Please select your suburb or test centre first.');
         return;
       }
       if (!mapFirstBooking && !selectedSlot) {
@@ -1183,19 +1182,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               <div className="bw-top-fields-grid">
                 {/* Suburb or Postcode Search Combobox */}
                 <div className="bw-location-wrap" ref={locationWrapRef}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.45rem' }}>
-                    <label className="bw-field-label" htmlFor={suburbInputId} style={{ marginBottom: 0 }}>
-                      Your suburb or postcode
-                    </label>
-                    <button
-                      type="button"
-                      className="bw-map-toggle-btn"
-                      onClick={() => setShowStep1Map((prev) => !prev)}
-                    >
-                      <MapPin size={13} />
-                      <span>{showStep1Map ? 'Hide Map' : 'Choose on Map'}</span>
-                    </button>
-                  </div>
+                  <label className="bw-field-label" htmlFor={suburbInputId} style={{ display: 'block', marginBottom: '0.45rem' }}>
+                    Your suburb or postcode
+                  </label>
                   <div className="bw-input-icon-wrap">
                     <span className="bw-input-icon">
                       <MapPin size={17} />
@@ -1290,7 +1279,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   )}
 
                   <p className="bw-field-hint">
-                    Pick your suburb from the list or pin it on the map.
+                    Pick your suburb or search your street address from the list.
                   </p>
                 </div>
 
@@ -1403,13 +1392,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 </>
               )}
 
-              {(mapFirstBooking || showStep1Map) && (
+              {mapFirstBooking && (
                 <div className="bw-step1-map-panel">
                   <Suspense
                     fallback={
                       <div
                         className="skeleton-shimmer"
-                        style={{ height: '240px', borderRadius: '12px', border: '1px solid var(--color-border)' }}
+                        style={{ height: '64px', borderRadius: '10px', border: '1px solid var(--color-border)' }}
                       />
                     }
                   >
@@ -1417,10 +1406,20 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                       compact={true}
                       selectedLocation={selectedLocation}
                       bookingLocations={locations}
+                      pickupAddress={selectedLocation ? `${selectedLocation.name}${selectedLocation.postcode ? ` · SA ${selectedLocation.postcode}` : ''}` : ''}
                       isTestService={isTestService}
                       onSelectAddress={handleStep1MapSelect}
                     />
                   </Suspense>
+                  {selectedLocation && (
+                    <div className="bw-step1-pinned-note">
+                      <MapPin size={14} />
+                      <span>
+                        Selected: <strong>{selectedLocation.name}</strong>
+                        {selectedLocation.postcode ? ` · SA ${selectedLocation.postcode}` : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 

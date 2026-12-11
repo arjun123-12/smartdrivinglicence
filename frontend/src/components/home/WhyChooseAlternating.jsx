@@ -14,9 +14,9 @@ const PILLARS = [
   {
     num: '03',
     variant: 'navy',
-    title: 'Live Adelaide Map & Instant Slots',
+    title: 'Live Adelaide Suburbs & Instant Slots',
     description:
-      'Pick your suburb or DIT test hub directly on the map and lock in an available slot with instant Stripe confirmation.',
+      'Pick your suburb or DIT test hub and lock in an available slot with instant Stripe confirmation.',
   },
   {
     num: '05',
