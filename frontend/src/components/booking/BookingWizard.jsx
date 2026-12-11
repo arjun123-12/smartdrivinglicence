@@ -30,8 +30,6 @@ import {
   ChevronRight,
   ChevronDown,
   Sunrise,
-  Sun,
-  Moon,
   Star,
   Tag,
   X,
@@ -1017,9 +1015,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       ) : (
         <div>
           {groupedSlots.morning.length > 0 && (
-            <div className="bw-time-group">
+            <div className="bw-time-group bw-time-group--morning">
               <div className="bw-time-period-label">
-                <Sunrise size={14} />
+                <span className="bw-time-sticker" aria-hidden="true">🌅</span>
                 <span>Morning</span>
               </div>
               <div className="bw-time-grid">
@@ -1031,6 +1029,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     <button
                       key={`m-${idx}`}
                       type="button"
+                      aria-pressed={isSelected}
                       className={`bw-slot-pill ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => {
                         setSelectedSlot(slot);
@@ -1046,9 +1045,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           )}
 
           {groupedSlots.afternoon.length > 0 && (
-            <div className="bw-time-group">
+            <div className="bw-time-group bw-time-group--afternoon">
               <div className="bw-time-period-label">
-                <Sun size={14} />
+                <span className="bw-time-sticker" aria-hidden="true">☀️</span>
                 <span>Afternoon</span>
               </div>
               <div className="bw-time-grid">
@@ -1060,6 +1059,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     <button
                       key={`a-${idx}`}
                       type="button"
+                      aria-pressed={isSelected}
                       className={`bw-slot-pill ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => {
                         setSelectedSlot(slot);
@@ -1075,9 +1075,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           )}
 
           {groupedSlots.evening.length > 0 && (
-            <div className="bw-time-group">
+            <div className="bw-time-group bw-time-group--evening">
               <div className="bw-time-period-label">
-                <Moon size={14} />
+                <span className="bw-time-sticker" aria-hidden="true">🌙</span>
                 <span>Evening</span>
               </div>
               <div className="bw-time-grid">
@@ -1089,6 +1089,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     <button
                       key={`e-${idx}`}
                       type="button"
+                      aria-pressed={isSelected}
                       className={`bw-slot-pill ${isSelected ? 'is-selected' : ''}`}
                       onClick={() => {
                         setSelectedSlot(slot);

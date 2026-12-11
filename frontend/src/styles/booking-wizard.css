@@ -625,7 +625,32 @@
 
 /* Time Period Groups (Morning / Afternoon / Evening) */
 .bw-time-group {
-  margin-bottom: 1.25rem;
+  padding: clamp(0.65rem, 2vw, 1rem);
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--bw-period-border);
+  border-radius: 15px;
+  background: linear-gradient(115deg, var(--bw-period-tint), #fff);
+}
+
+.bw-time-group--morning {
+  --bw-period-tint: #fff4e6;
+  --bw-period-border: #efd2aa;
+  --bw-period-sticker: #ffe2b3;
+  --bw-period-ink: #85450d;
+}
+
+.bw-time-group--afternoon {
+  --bw-period-tint: #fffae0;
+  --bw-period-border: #e9d996;
+  --bw-period-sticker: #ffed9a;
+  --bw-period-ink: #705000;
+}
+
+.bw-time-group--evening {
+  --bw-period-tint: #f1edff;
+  --bw-period-border: #d9cdf3;
+  --bw-period-sticker: #e5d9ff;
+  --bw-period-ink: #583884;
 }
 
 .bw-time-group:last-child {
@@ -646,6 +671,26 @@
 
 .bw-time-period-label svg {
   color: var(--color-primary, #1b6c31);
+}
+
+.bw-time-group .bw-time-period-label {
+  gap: 0.65rem;
+  color: var(--bw-period-ink);
+  margin-bottom: 0.7rem;
+}
+
+.bw-time-sticker {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid #fff;
+  border-radius: 0.65rem;
+  background: var(--bw-period-sticker);
+  box-shadow: 0 2px 0 var(--bw-period-border);
+  font-size: 1rem;
+  line-height: 1;
+  transform: rotate(-9deg);
 }
 
 .bw-time-grid {
@@ -683,6 +728,22 @@
   color: #ffffff;
   font-weight: 700;
   box-shadow: 0 3px 10px rgba(27, 108, 49, 0.22);
+}
+
+.bw-time-group .bw-slot-pill {
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 0.25rem;
+}
+
+.bw-time-group .bw-slot-pill:not(.is-selected) {
+  border-color: var(--bw-period-border);
+}
+
+.bw-time-group .bw-slot-pill:hover:not(.is-selected) {
+  background: var(--bw-period-tint);
+  border-color: var(--bw-period-ink);
+  color: var(--bw-period-ink);
 }
 
 .bw-slot-skeleton {
