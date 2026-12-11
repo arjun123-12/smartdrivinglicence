@@ -79,7 +79,13 @@ class GoogleCalendarController extends Controller
 
             $sep = str_contains($returnTo, '?') ? '&' : '?';
             return redirect()->away($frontendUrl . $returnTo . $sep . 'google_calendar=connected');
-        } catch (\Throwable) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Google Calendar OAuth failed', [
+                'exception' => get_class($e),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+                'code' => $e->getCode(),
+            ]);
             return redirect()->away($frontendUrl . '/instructor/status?google_calendar=error&reason=oauth_failed');
         }
     }
@@ -136,7 +142,7 @@ class GoogleCalendarController extends Controller
             'account_email' => $instructor->fresh()->google_account_email,
             'booking_calendar_id' => $instructor->google_booking_calendar_id,
             'booking_calendar_name' => $instructor->google_booking_calendar_name ?: $instructor->bookingCalendarTitle(),
-            'selected_calendars' => $instructor->google_selected_calendars ?: ['primary'],
+            'selected_calendars' => GoogleCalendarService::filterSelectedCalendars($instructor->google_selected_calendars ?: []) ?: ['primary'],
             'calendars' => $calendars,
         ]);
     }
@@ -169,7 +175,7 @@ class GoogleCalendarController extends Controller
             $locked = Instructor::whereKey($instructor->id)->lockForUpdate()->firstOrFail();
 
             if (array_key_exists('selected_calendars', $validated)) {
-                $locked->google_selected_calendars = array_values(array_unique($validated['selected_calendars']));
+                $locked->google_selected_calendars = GoogleCalendarService::filterSelectedCalendars($validated['selected_calendars']) ?: ['primary'];
             }
             if (array_key_exists('google_availability_mode', $validated)) {
                 $locked->google_availability_mode = $validated['google_availability_mode'];
@@ -445,7 +451,7 @@ class GoogleCalendarController extends Controller
             'google_availability_calendar_id' => $instructor->google_availability_calendar_id,
             'google_availability_calendar_name' => $instructor->google_availability_calendar_name ?: $instructor->availabilityCalendarTitle(),
             'availability_calendar_title' => $instructor->availabilityCalendarTitle(),
-            'selected_calendars' => $instructor->google_selected_calendars ?: ['primary'],
+            'selected_calendars' => GoogleCalendarService::filterSelectedCalendars($instructor->google_selected_calendars ?: []) ?: ['primary'],
             'calendars' => $instructor->google_calendar_list_cache ?: [],
             'last_synced_at' => $instructor->google_last_synced_at?->toIso8601String(),
             'sync_error' => $instructor->google_sync_error,

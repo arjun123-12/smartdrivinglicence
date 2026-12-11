@@ -40,6 +40,14 @@ class GoogleCalendarService
      * Resolve calendars to check FreeBusy against for an instructor/examiner.
      * Excludes the dedicated Google Availability Calendar so working blocks are never treated as busy conflicts.
      */
+    public static function filterSelectedCalendars(array $ids): array
+    {
+        return array_values(array_unique(array_filter($ids, static fn ($id) =>
+            is_string($id) && trim($id) !== '' &&
+            !str_contains(strtolower($id), '#holiday@group.v.calendar.google.com')
+        )));
+    }
+
     public function calendarIdsForFreeBusy(Instructor $instructor): array
     {
         $selected = is_array($instructor->google_selected_calendars) && count($instructor->google_selected_calendars) > 0
@@ -56,6 +64,8 @@ class GoogleCalendarService
                 fn (string $id) => $id !== $instructor->google_availability_calendar_id
             ));
         }
+
+        $selected = self::filterSelectedCalendars($selected);
 
         return count($selected) > 0 ? $selected : ['primary'];
     }
