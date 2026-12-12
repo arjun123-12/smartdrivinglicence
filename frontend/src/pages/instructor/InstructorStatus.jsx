@@ -1,27 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import instructorService from '../../services/instructorService';
 import GoogleCalendarConnection from './GoogleCalendarConnection';
 import ProviderRecords from './ProviderRecords';
 import ProviderOverview from './ProviderOverview';
+import ProviderBookings from './ProviderBookings';
+import '../../styles/admin-licencemate.css';
 import './provider-dashboard.css';
 import {
   Clock,
   AlertTriangle,
   CheckCircle,
-  FileText,
-  Car,
-  User,
-  Shield,
-  Upload,
-  RefreshCw,
   LogOut,
   ChevronRight,
-  LayoutDashboard,
-  CalendarDays,
+  ChevronLeft,
+  LayoutGrid,
+  CalendarCheck,
+  CalendarClock,
   Users,
-  Wallet
+  DollarSign,
+  User,
 } from 'lucide-react';
 
 class CalendarErrorBoundary extends React.Component {
@@ -54,7 +53,11 @@ class CalendarErrorBoundary extends React.Component {
 export default function InstructorStatus() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
-  const [section, setSection] = useState('overview');
+  const [searchParams] = useSearchParams();
+  const [section, setSection] = useState(() =>
+    searchParams.get('google_calendar') ? 'calendar' : (searchParams.get('tab') || 'overview')
+  );
+  const [collapsed, setCollapsed] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
@@ -177,7 +180,7 @@ export default function InstructorStatus() {
       <div className="section flex-center" style={{ minHeight: '60vh' }}>
         <div style={{ textAlign: 'center' }}>
           <div className="loading-spinner" style={{ margin: '0 auto 1rem auto' }} />
-          <p style={{ color: '#64748b' }}>Checking instructor accreditation status...</p>
+          <p style={{ color: '#64748b' }}>Loading your provider portal...</p>
         </div>
       </div>
     );
@@ -187,21 +190,225 @@ export default function InstructorStatus() {
   const isApproved = status === 'approved' || status === 'verified';
   const isChangesRequested = status === 'changes_requested';
   const isPendingReview = status === 'pending_review';
+  const isExaminer = Boolean(data?.is_examiner);
 
+  // Approved Provider View -> Full LicenceMate Collapsible Sidebar Portal
+  if (isApproved) {
+    const navItems = [
+      ['overview', 'Overview', LayoutGrid],
+      ['bookings', 'Bookings', CalendarCheck],
+      ['students', isExaminer ? 'Candidates' : 'Students', Users],
+      ['calendar', 'Availability', CalendarClock],
+      ['payouts', 'Payouts', DollarSign],
+      ['profile', 'Profile & Vehicle', User],
+    ];
+
+    return (
+      <div className="provider-portal-wrapper">
+        <div className="provider-portal-body">
+          <aside className={`lm-sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Provider dashboard">
+            <div className="lm-sidebar-top">
+              {!collapsed && (
+                <div className="lm-sidebar-identity">
+                  <span className="lm-sidebar-role-badge">
+                    {isExaminer ? 'VORT EXAMINER' : 'SERVICE PROVIDER'}
+                  </span>
+                  <div className="lm-sidebar-name">{data?.name || user?.name}</div>
+                </div>
+              )}
+              <button
+                type="button"
+                className="lm-rail-toggle"
+                onClick={() => setCollapsed((prev) => !prev)}
+                title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              >
+                {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+              </button>
+            </div>
+
+            <nav className="lm-nav-scroll">
+              <ul className="lm-nav-list">
+                {navItems.map(([key, label, Icon]) => {
+                  const active = section === key;
+                  return (
+                    <li key={key}>
+                      <button
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSection(key)}
+                        className={`lm-nav-link ${active ? 'active' : ''}`}
+                        style={{
+                          width: '100%',
+                          border: 'none',
+                          background: active ? undefined : 'transparent',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          fontFamily: 'inherit',
+                        }}
+                        title={label}
+                      >
+                        <Icon size={18} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </nav>
+
+            <div className="lm-sidebar-foot">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="lm-nav-link"
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  width: '100%',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: '#b91c1c',
+                  fontFamily: 'inherit',
+                }}
+                title="Log Out"
+              >
+                <LogOut size={17} />
+                {!collapsed && <span>Log Out</span>}
+              </button>
+            </div>
+          </aside>
+
+          <main className="lm-admin-main">
+            <div className="lm-page">
+              {successMessage && (
+                <div className="alert alert-success" style={{ marginBottom: '1rem' }}>
+                  <CheckCircle size={18} />
+                  <span>{successMessage}</span>
+                </div>
+              )}
+
+              {errorMessage && (
+                <div className="alert alert-error" style={{ marginBottom: '1rem' }}>
+                  <AlertTriangle size={18} />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              {section === 'overview' && (
+                <ProviderOverview isExaminer={isExaminer} onNavigate={setSection} />
+              )}
+
+              {section === 'bookings' && (
+                <ProviderBookings isExaminer={isExaminer} />
+              )}
+
+              {(section === 'students' || section === 'payouts') && (
+                <ProviderRecords key={section} section={section} isExaminer={isExaminer} />
+              )}
+
+              {section === 'calendar' && (
+                <CalendarErrorBoundary>
+                  <GoogleCalendarConnection />
+                </CalendarErrorBoundary>
+              )}
+
+              {section === 'profile' && (
+                <div>
+                  <div className="lm-page-head">
+                    <div>
+                      <h1 className="lm-page-title">Profile &amp; Vehicle Details</h1>
+                      <p className="lm-page-sub">
+                        Verified accreditation, public directory listing, and vehicle details.
+                      </p>
+                    </div>
+                    <div className="lm-head-actions">
+                      <Link to="/instructors" className="lm-btn-green">
+                        View Public Profile <ChevronRight size={15} />
+                      </Link>
+                    </div>
+                  </div>
+
+                  <div className="lm-surface" style={{ padding: '1.5rem', marginBottom: '1.25rem', borderLeft: '4px solid #16a34a' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
+                      <div style={{ width: '44px', height: '44px', borderRadius: '50%', background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <CheckCircle size={24} />
+                      </div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                          <span className="lm-pill lm-pill--mint">Accredited &amp; Active</span>
+                          <span style={{ fontSize: '0.82rem', color: '#647569' }}>
+                            {isExaminer ? 'Authorised VORT Examiner' : 'Verified Driving Instructor'}
+                          </span>
+                        </div>
+                        <h2 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#166534', margin: '0.25rem 0 0.4rem' }}>
+                          Your {isExaminer ? 'Examiner' : 'Instructor'} Account is Approved
+                        </h2>
+                        <p style={{ color: '#475569', fontSize: '0.86rem', lineHeight: 1.5, margin: 0 }}>
+                          Your WWCC, driving licence, and instructor permit have been verified. Your profile is live in the public directory.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {data && (
+                    <div className="lm-surface" style={{ padding: '1.5rem' }}>
+                      <div className="grid grid-2" style={{ gap: '1.5rem' }}>
+                        <div>
+                          <strong style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#647569', display: 'block', marginBottom: '0.5rem' }}>
+                            Vehicle Information
+                          </strong>
+                          <div style={{ fontSize: '0.9rem', color: '#132217', display: 'grid', gap: '0.35rem' }}>
+                            <div><strong>Car:</strong> {data.car_make} {data.car_model} ({data.car_year})</div>
+                            <div><strong>Transmission:</strong> {data.car_transmission || 'Automatic'}</div>
+                            <div><strong>Registration:</strong> {data.car_rego || 'Provided'}</div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <strong style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#647569', display: 'block', marginBottom: '0.5rem' }}>
+                            Professional Profile
+                          </strong>
+                          <div style={{ fontSize: '0.9rem', color: '#132217', display: 'grid', gap: '0.35rem' }}>
+                            <div><strong>Experience:</strong> {data.experience_years} years teaching</div>
+                            <div><strong>Languages:</strong> {Array.isArray(data.languages) ? data.languages.join(', ') : 'English'}</div>
+                            <div><strong>Contact:</strong> {data.email || user?.email || data.phone || '—'}</div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {data.bio && (
+                        <div style={{ marginTop: '1.15rem', borderTop: '1px solid #eef2ee', paddingTop: '0.85rem' }}>
+                          <strong style={{ fontSize: '0.78rem', textTransform: 'uppercase', color: '#647569', display: 'block', marginBottom: '0.3rem' }}>
+                            Instructor Bio
+                          </strong>
+                          <p style={{ fontSize: '0.86rem', color: '#334155', margin: 0, fontStyle: 'italic' }}>
+                            &ldquo;{data.bio}&rdquo;
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  // Unapproved Provider States (Pending Review / Changes Requested)
   return (
     <div className="section" style={{ padding: '2.5rem 1rem', minHeight: 'calc(100vh - 160px)', background: 'var(--color-bg-secondary, #f8fafc)' }}>
-      <div style={{ maxWidth: isApproved ? '1320px' : '850px', margin: '0 auto' }}>
-        {/* Top bar */}
+      <div style={{ maxWidth: '850px', margin: '0 auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
           <div>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 800, margin: 0, color: '#0f172a' }}>
-              {data?.is_examiner ? 'Examiner Portal' : 'Instructor Portal'}
+              {isExaminer ? 'Examiner Portal' : 'Instructor Portal'}
             </h1>
             <p style={{ color: '#64748b', fontSize: '0.875rem', margin: '0.25rem 0 0 0' }}>
               Welcome back, {data?.name || user?.name}
-              {(data?.email || user?.email || data?.phone || user?.phone)
-                ? ` (${data?.email || user?.email || data?.phone || user?.phone})`
-                : ''}
             </p>
           </div>
           <button
@@ -228,72 +435,6 @@ export default function InstructorStatus() {
           </div>
         )}
 
-        {/* STATUS CARDS */}
-
-        {isApproved && (
-          <div className="provider-dashboard">
-            <nav className="provider-sidebar" aria-label="Provider dashboard">
-              {[
-                ['overview', 'Overview', LayoutDashboard],
-                ['calendar', 'Calendar', CalendarDays],
-                ['students', data?.is_examiner ? 'My Candidates' : 'My Students', Users],
-                ['payouts', 'My Payouts', Wallet],
-              ].map(([key, label, Icon]) => (
-                <button key={key} type="button" aria-pressed={section === key}
-                  className="provider-sidebar-button"
-                  onClick={() => setSection(key)}>
-                  <Icon size={18} aria-hidden="true" /> {label}
-                </button>
-              ))}
-            </nav>
-            <div className="provider-dashboard-content">
-              {section === 'overview' && <ProviderOverview isExaminer={Boolean(data?.is_examiner)} onNavigate={setSection} />}
-              {section === 'calendar' && (
-                <CalendarErrorBoundary>
-                  <GoogleCalendarConnection />
-                </CalendarErrorBoundary>
-              )}
-              {(section === 'students' || section === 'payouts') && (
-                <ProviderRecords key={section} section={section} isExaminer={Boolean(data?.is_examiner)} />
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* 1. APPROVED */}
-        {isApproved && (
-          <div className="card" style={{ padding: '2rem', marginBottom: '1.5rem', borderLeft: '6px solid #16a34a' }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '50%', background: '#dcfce7', color: '#16a34a', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <CheckCircle size={28} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                  <span className="badge badge-success" style={{ fontSize: '12px', padding: '4px 8px' }}>
-                    Accredited & Active
-                  </span>
-                  <span style={{ fontSize: '13px', color: '#64748b' }}>
-                    {data?.is_examiner ? 'Authorised VORT Examiner' : 'Verified Driving Instructor'}
-                  </span>
-                </div>
-                <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#166534', margin: '0.25rem 0 0.5rem 0' }}>
-                  Congratulations! Your {data?.is_examiner ? 'Examiner' : 'Instructor'} Account is Approved
-                </h2>
-                <p style={{ color: '#334155', fontSize: '0.925rem', lineHeight: 1.5, margin: 0 }}>
-                  Your WWCC, driving licence, and instructor permit have been thoroughly verified by our compliance team. Your profile is live in the public instructor directory and Adelaide learners can now book lessons and VORT tests with you.
-                </p>
-              </div>
-            </div>
-
-            <div style={{ borderTop: '1px solid #e2e8f0', marginTop: '1.5rem', paddingTop: '1.25rem', display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-              <Link to="/instructors" className="button button-primary button-sm" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                View Public Profile <ChevronRight size={14} />
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {/* 2. PENDING REVIEW */}
         {isPendingReview && (
           <div className="card" style={{ padding: '2rem', marginBottom: '1.5rem', borderLeft: '6px solid #eab308' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
@@ -338,7 +479,6 @@ export default function InstructorStatus() {
           </div>
         )}
 
-        {/* 3. CHANGES REQUESTED */}
         {isChangesRequested && (
           <div className="card" style={{ padding: '2rem', marginBottom: '1.5rem', borderLeft: '6px solid #dc2626' }}>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem', marginBottom: '1.25rem' }}>
@@ -359,7 +499,6 @@ export default function InstructorStatus() {
               </div>
             </div>
 
-            {/* In-place Resubmission Form */}
             <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1.5rem' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '1rem', color: '#0f172a' }}>
                 Resubmit Updated Details or Documents
@@ -369,151 +508,61 @@ export default function InstructorStatus() {
                 <div className="grid grid-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
                   <div className="form-group">
                     <label className="form-label">Instruction Experience (Years)</label>
-                    <input
-                      type="number"
-                      name="experience_years"
-                      className="form-control"
-                      value={resubmitForm.experience_years}
-                      onChange={handleResubmitChange}
-                    />
+                    <input type="number" name="experience_years" className="form-control" value={resubmitForm.experience_years} onChange={handleResubmitChange} />
                   </div>
-
                   <div className="form-group">
                     <label className="form-label">Vehicle Registration (Rego)</label>
-                    <input
-                      type="text"
-                      name="car_rego"
-                      className="form-control"
-                      value={resubmitForm.car_rego}
-                      onChange={handleResubmitChange}
-                    />
+                    <input type="text" name="car_rego" className="form-control" value={resubmitForm.car_rego} onChange={handleResubmitChange} />
                   </div>
                 </div>
 
                 <div className="grid grid-2" style={{ gap: '1rem', marginBottom: '1rem' }}>
                   <div className="form-group">
                     <label className="form-label">Vehicle Make</label>
-                    <input
-                      type="text"
-                      name="car_make"
-                      className="form-control"
-                      value={resubmitForm.car_make}
-                      onChange={handleResubmitChange}
-                    />
+                    <input type="text" name="car_make" className="form-control" value={resubmitForm.car_make} onChange={handleResubmitChange} />
                   </div>
-
                   <div className="form-group">
                     <label className="form-label">Vehicle Model</label>
-                    <input
-                      type="text"
-                      name="car_model"
-                      className="form-control"
-                      value={resubmitForm.car_model}
-                      onChange={handleResubmitChange}
-                    />
+                    <input type="text" name="car_model" className="form-control" value={resubmitForm.car_model} onChange={handleResubmitChange} />
                   </div>
                 </div>
 
                 <div className="form-group" style={{ marginBottom: '1rem' }}>
                   <label className="form-label">Bio Description</label>
-                  <textarea
-                    name="bio"
-                    rows={3}
-                    className="form-control"
-                    value={resubmitForm.bio}
-                    onChange={handleResubmitChange}
-                  />
+                  <textarea name="bio" rows={3} className="form-control" value={resubmitForm.bio} onChange={handleResubmitChange} />
                 </div>
 
                 <div style={{ padding: '1rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '1.25rem' }}>
                   <strong style={{ fontSize: '13px', color: '#0f172a', display: 'block', marginBottom: '0.75rem' }}>
                     Replace Documents (Leave blank to keep existing documents):
                   </strong>
-
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New WWCC Document (PDF, JPG, PNG)</label>
                     <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_wwcc} onChange={(e) => handleResubmitFile(e, 'doc_wwcc')} />
-                    {!data?.has_doc_wwcc && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
-
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New Driver Licence Front (PDF, JPG, PNG)</label>
                     <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_licence} onChange={(e) => handleResubmitFile(e, 'doc_licence')} />
-                    {!data?.has_doc_licence && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
-
                   <label className="form-group" style={{ display: 'block', marginBottom: '0.75rem' }}>
                     <span className="form-label" style={{ fontSize: '12px' }}>New Driver Licence Back (PDF, JPG, PNG)</span>
                     <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_licence_back} onChange={(e) => handleResubmitFile(e, 'doc_licence_back')} />
-                    {!data?.has_doc_licence_back && <p className="form-hint">Upload a clear replacement.</p>}
                   </label>
-
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New Instructor Permit Document (PDF, JPG, PNG)</label>
                     <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required={!data?.has_doc_permit} onChange={(e) => handleResubmitFile(e, 'doc_permit')} />
-                    {!data?.has_doc_permit && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
-
                   <div className="form-group" style={{ marginBottom: '0' }}>
                     <label className="form-label" style={{ fontSize: '12px' }}>New Profile Photo</label>
                     <input type="file" accept=".jpg,.jpeg,.png,.webp" required={!data?.profile_image} onChange={(e) => handleResubmitFile(e, 'profile_photo')} />
-                    {!data?.profile_image && <p className="form-hint">Upload a clear replacement.</p>}
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={resubmitting}
-                  className="button button-primary"
-                  style={{ fontWeight: 700, padding: '0.75rem 1.75rem' }}
-                >
+                <button type="submit" disabled={resubmitting} className="button button-primary" style={{ fontWeight: 700, padding: '0.75rem 1.75rem' }}>
                   {resubmitting ? 'Resubmitting Application...' : 'Resubmit Application for Review'}
                 </button>
               </form>
             </div>
-          </div>
-        )}
-
-        {/* Profile & Vehicle Overview Card */}
-        {data && (
-          <div className="card" style={{ padding: '1.75rem' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '1rem', color: '#0f172a' }}>
-              Your Instructor Details
-            </h3>
-
-            <div className="grid grid-2" style={{ gap: '1.5rem' }}>
-              <div>
-                <strong style={{ fontSize: '13px', color: '#64748b', display: 'block', marginBottom: '0.4rem' }}>
-                  Vehicle Information
-                </strong>
-                <div style={{ fontSize: '14px', color: '#1e293b' }}>
-                  <div><strong>Car:</strong> {data.car_make} {data.car_model} ({data.car_year})</div>
-                  <div><strong>Transmission:</strong> Automatic</div>
-                  <div><strong>Registration:</strong> {data.car_rego || 'Provided'}</div>
-                </div>
-              </div>
-
-              <div>
-                <strong style={{ fontSize: '13px', color: '#64748b', display: 'block', marginBottom: '0.4rem' }}>
-                  Professional Profile
-                </strong>
-                <div style={{ fontSize: '14px', color: '#1e293b' }}>
-                  <div><strong>Experience:</strong> {data.experience_years} years teaching</div>
-                  <div><strong>Languages:</strong> {Array.isArray(data.languages) ? data.languages.join(', ') : 'English'}</div>
-                </div>
-              </div>
-            </div>
-
-            {data.bio && (
-              <div style={{ marginTop: '1rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem' }}>
-                <strong style={{ fontSize: '13px', color: '#64748b', display: 'block', marginBottom: '0.25rem' }}>
-                  Instructor Bio:
-                </strong>
-                <p style={{ fontSize: '13px', color: '#334155', margin: 0, fontStyle: 'italic' }}>
-                  "{data.bio}"
-                </p>
-              </div>
-            )}
           </div>
         )}
       </div>

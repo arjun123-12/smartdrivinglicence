@@ -119,6 +119,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/instructors/me/calendar/complete', [GoogleCalendarController::class, 'complete'])->middleware('throttle:10,1');
         Route::delete('/instructors/me/calendar', [GoogleCalendarController::class, 'disconnect']);
         Route::get('/instructors/me/application', [InstructorAuthController::class, 'getApplicationStatus']);
+        Route::get('/instructors/me/bookings', [ProviderPortalController::class, 'bookings']);
         Route::get('/instructors/me/students', [ProviderPortalController::class, 'students']);
         Route::get('/instructors/me/overview', [ProviderPortalController::class, 'overview']);
         Route::get('/instructors/me/payouts', [ProviderPortalController::class, 'payouts']);

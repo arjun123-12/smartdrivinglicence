@@ -1,71 +1,33 @@
-.provider-dashboard {
-  display: grid;
-  grid-template-columns: 215px minmax(0, 1fr);
-  align-items: start;
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
+/* ==========================================================================
+   A1 Smart Driving — LicenceMate-Style Instructor & Examiner Provider Portal
+   ========================================================================== */
+
+.provider-portal-wrapper {
+  min-height: calc(100vh - var(--header-height, 68px));
+  background: #f6f8f6;
 }
 
-.provider-sidebar {
-  display: grid;
-  gap: .4rem;
-  padding: .75rem;
-  border-radius: 16px;
-  background: #102e29;
-}
-
-.provider-sidebar-button {
+.provider-portal-body {
   display: flex;
-  align-items: center;
-  gap: .65rem;
-  border: 0;
-  border-radius: 9px;
-  padding: .8rem;
-  background: transparent;
-  color: #e5f3eb;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
+  min-height: calc(100vh - var(--header-height, 68px));
 }
 
-.provider-sidebar-button:hover,
-.provider-sidebar-button[aria-pressed="true"] {
-  background: #246344;
-  color: #fff;
-}
-
-.provider-sidebar-button:focus-visible {
-  outline: 2px solid #b6f0c7;
-  outline-offset: 2px;
-}
-
-.provider-overview-title { margin: 0 0 1rem; }
-.provider-metrics,
-.provider-overview-panels {
+.provider-metrics {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.provider-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .provider-overview-panels {
+  display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: start;
-  margin-top: 1rem;
+  gap: 1.15rem;
+  margin-top: 1.15rem;
 }
 
-.provider-metric,
-.provider-panel { padding: 1rem; }
-.provider-metric { display: grid; gap: .55rem; }
-.provider-metric strong { font-size: 1.65rem; color: #102e29; }
-.provider-metric-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  background: #e4f4ea;
-  color: #1b6c31;
+.provider-panel {
+  padding: 1.25rem;
 }
 
 .provider-panel header {
@@ -73,28 +35,58 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: .65rem;
-  margin-bottom: .75rem;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
 }
 
-.provider-panel h3 { margin: 0; }
-.provider-activity { list-style: none; padding: 0; margin: 0; }
+.provider-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #132217;
+}
+
+.provider-activity {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
 .provider-activity li {
   display: grid;
-  gap: .25rem;
-  padding: .7rem 0;
-  border-top: 1px solid #e2e8e4;
+  gap: 0.2rem;
+  padding: 0.72rem 0;
+  border-top: 1px solid #eef2ee;
   overflow-wrap: anywhere;
 }
-.provider-activity span,
-.provider-activity small { color: #526359; }
-.provider-activity small { text-transform: capitalize; }
 
-@media (max-width: 900px) {
-  .provider-dashboard { grid-template-columns: minmax(0, 1fr); }
-  .provider-sidebar { display: flex; flex-wrap: wrap; }
+.provider-activity li:first-child {
+  border-top: none;
+  padding-top: 0.2rem;
 }
 
-@media (max-width: 600px) {
-  .provider-metrics, .provider-overview-panels { grid-template-columns: minmax(0, 1fr); }
+.provider-activity span,
+.provider-activity small {
+  color: #5b6d60;
+  font-size: 0.8rem;
+}
+
+.provider-activity small {
+  text-transform: capitalize;
+  font-size: 0.73rem;
+}
+
+@media (max-width: 900px) {
+  .provider-portal-body {
+    flex-direction: column;
+  }
+
+  .provider-overview-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .provider-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

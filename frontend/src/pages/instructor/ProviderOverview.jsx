@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarDays, Users, Wallet } from 'lucide-react';
+import { CalendarDays, Users, Wallet, CalendarCheck, ArrowRight, Clock } from 'lucide-react';
 import api from '../../services/api';
 
 const aud = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
 const dateTime = new Intl.DateTimeFormat('en-AU', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'UTC',
 });
 
 function formatAppointment(value) {
   if (!value) return 'Time unavailable';
-  // The database stores Adelaide wall time. Format without shifting the clock.
+  // Database stores Adelaide wall time. Preserve wall-clock digits via UTC display.
   const date = new Date(value.replace(' ', 'T') + 'Z');
   return Number.isNaN(date.getTime()) ? value : dateTime.format(date);
 }
@@ -28,59 +30,130 @@ export default function ProviderOverview({ isExaminer, onNavigate }) {
     return () => request.abort();
   }, [attempt]);
 
-  if (error) return <div className="card provider-panel" role="alert">
-    <p>Could not load your overview.</p>
-    <button type="button" className="button button-outline button-sm" onClick={() => setAttempt(attempt + 1)}>Try again</button>
-  </div>;
-  if (!data) return <div className="card provider-panel" role="status">Loading your overview…</div>;
+  if (error) {
+    return (
+      <div className="lm-surface" style={{ padding: '1.5rem' }} role="alert">
+        <p style={{ margin: '0 0 0.75rem' }}>Could not load your overview.</p>
+        <button type="button" className="lm-btn-outline" onClick={() => setAttempt(attempt + 1)}>
+          Try again
+        </button>
+      </div>
+    );
+  }
 
-  const metrics = [
-    [CalendarDays, 'Upcoming appointments', data.upcoming_count],
-    [Users, isExaminer ? 'Assigned candidates' : 'Assigned students', data.student_count],
-    [Wallet, 'Total recorded payouts', aud.format(data.total_paid)],
-  ];
+  if (!data) {
+    return (
+      <div className="lm-surface" style={{ padding: '2.5rem', textAlign: 'center' }} role="status">
+        <div className="loading-spinner" style={{ margin: '0 auto' }} />
+      </div>
+    );
+  }
 
   return (
     <section aria-labelledby="provider-overview-title">
-      <h2 id="provider-overview-title" className="provider-overview-title">Overview</h2>
-      <div className="provider-metrics">
-        {metrics.map(([Icon, label, value]) => (
-          <div className="card provider-metric" key={label}>
-            <span className="provider-metric-icon"><Icon size={21} aria-hidden="true" /></span>
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
-        ))}
+      <div className="lm-page-head">
+        <div>
+          <h1 id="provider-overview-title" className="lm-page-title">Overview</h1>
+          <p className="lm-page-sub">
+            Your upcoming lessons, active learners, and recorded payouts at a glance.
+          </p>
+        </div>
+        <div className="lm-head-actions">
+          <button type="button" className="lm-btn-green" onClick={() => onNavigate('bookings')}>
+            <CalendarCheck size={15} /> View Bookings
+          </button>
+          <button type="button" className="lm-btn-outline" onClick={() => onNavigate('calendar')}>
+            <CalendarDays size={15} /> Calendar &amp; Sync
+          </button>
+        </div>
       </div>
+
+      {/* 3 LicenceMate KPI Cards */}
+      <div className="provider-metrics">
+        <div className="lm-kpi-card">
+          <div className="lm-kpi-top">
+            <span className="lm-kpi-icon is-green"><CalendarDays size={17} /></span>
+            <div>
+              <div className="lm-kpi-label">{isExaminer ? 'Upcoming VORT Tests' : 'Upcoming Bookings'}</div>
+              <div className="lm-kpi-sub">Confirmed schedule</div>
+            </div>
+          </div>
+          <div className="lm-kpi-value">{data.upcoming_count}</div>
+        </div>
+
+        <div className="lm-kpi-card">
+          <div className="lm-kpi-top">
+            <span className="lm-kpi-icon"><Users size={17} /></span>
+            <div>
+              <div className="lm-kpi-label">{isExaminer ? 'Assigned Candidates' : 'Active Students'}</div>
+              <div className="lm-kpi-sub">Learners booked with you</div>
+            </div>
+          </div>
+          <div className="lm-kpi-value">{data.student_count}</div>
+        </div>
+
+        <div className="lm-kpi-card">
+          <div className="lm-kpi-top">
+            <span className="lm-kpi-icon is-green"><Wallet size={17} /></span>
+            <div>
+              <div className="lm-kpi-label">Total Recorded Payouts</div>
+              <div className="lm-kpi-sub">Paid transfers to date</div>
+            </div>
+          </div>
+          <div className="lm-kpi-value">{aud.format(data.total_paid)}</div>
+        </div>
+      </div>
+
       <div className="provider-overview-panels">
-        <section className="card provider-panel">
+        <section className="lm-surface provider-panel">
           <header>
-            <h3>{isExaminer ? 'Upcoming VORT tests' : 'Upcoming lessons'}</h3>
-            <button type="button" className="button button-outline button-sm" onClick={() => onNavigate('calendar')}>Open calendar</button>
+            <h3>{isExaminer ? 'Upcoming VORT Tests' : 'Upcoming Bookings'}</h3>
+            <button type="button" className="lm-btn-outline" onClick={() => onNavigate('bookings')}>
+              View all <ArrowRight size={13} />
+            </button>
           </header>
-          {data.upcoming.length === 0 ? <p>No upcoming appointments.</p> : (
+          {data.upcoming.length === 0 ? (
+            <p style={{ color: '#6b7d6f', fontSize: '0.84rem', margin: 0 }}>No upcoming appointments scheduled.</p>
+          ) : (
             <ul className="provider-activity">
               {data.upcoming.map((item) => (
                 <li key={item.reference}>
-                  <strong>{item.customer || 'Customer'} · {item.service || (isExaminer ? 'VORT test' : 'Driving lesson')}</strong>
-                  <span>{formatAppointment(item.starts_at)} Adelaide{item.location ? ` · ${item.location}` : ''}</span>
-                  <small>{item.reference} · {item.status.replaceAll('_', ' ')}</small>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                    <strong style={{ color: '#132217', fontSize: '0.88rem' }}>
+                      {item.customer || 'Customer'} &middot; {item.service || (isExaminer ? 'VORT test' : 'Driving lesson')}
+                    </strong>
+                    <span className="lm-status-pill is-confirmed">{item.status.replaceAll('_', ' ')}</span>
+                  </div>
+                  <span>
+                    <Clock size={12} style={{ verticalAlign: '-1px', marginRight: '4px' }} />
+                    {formatAppointment(item.starts_at)} Adelaide
+                    {item.location ? ` · ${item.location}` : ''}
+                  </span>
+                  <small>
+                    {item.reference}
+                    {item.phone ? ` · ${item.phone}` : ''}
+                  </small>
                 </li>
               ))}
             </ul>
           )}
         </section>
-        <section className="card provider-panel">
+
+        <section className="lm-surface provider-panel">
           <header>
-            <h3>Recent payouts</h3>
-            <button type="button" className="button button-outline button-sm" onClick={() => onNavigate('payouts')}>View payouts</button>
+            <h3>Recent Payouts</h3>
+            <button type="button" className="lm-btn-outline" onClick={() => onNavigate('payouts')}>
+              Payouts &amp; Report <ArrowRight size={13} />
+            </button>
           </header>
-          {data.recent_payouts.length === 0 ? <p>No payouts recorded yet.</p> : (
+          {data.recent_payouts.length === 0 ? (
+            <p style={{ color: '#6b7d6f', fontSize: '0.84rem', margin: 0 }}>No payouts recorded yet.</p>
+          ) : (
             <ul className="provider-activity">
               {data.recent_payouts.map((payout) => (
                 <li key={payout.id}>
-                  <strong>{aud.format(payout.amount)}</strong>
-                  <span>{payout.paid_on} · {payout.reference}</span>
+                  <strong style={{ color: '#132217', fontSize: '0.94rem' }}>{aud.format(payout.amount)}</strong>
+                  <span>{payout.paid_on} &middot; Ref: {payout.reference}</span>
                 </li>
               ))}
             </ul>
