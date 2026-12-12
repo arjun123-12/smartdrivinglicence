@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import instructorService from '../../services/instructorService';
 import GoogleCalendarConnection from './GoogleCalendarConnection';
 import ProviderRecords from './ProviderRecords';
+import ProviderOverview from './ProviderOverview';
+import './provider-dashboard.css';
 import {
   Clock,
   AlertTriangle,
@@ -15,7 +17,11 @@ import {
   Upload,
   RefreshCw,
   LogOut,
-  ChevronRight
+  ChevronRight,
+  LayoutDashboard,
+  CalendarDays,
+  Users,
+  Wallet
 } from 'lucide-react';
 
 class CalendarErrorBoundary extends React.Component {
@@ -48,7 +54,7 @@ class CalendarErrorBoundary extends React.Component {
 export default function InstructorStatus() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
-  const [section, setSection] = useState('calendar');
+  const [section, setSection] = useState('overview');
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
@@ -184,7 +190,7 @@ export default function InstructorStatus() {
 
   return (
     <div className="section" style={{ padding: '2.5rem 1rem', minHeight: 'calc(100vh - 160px)', background: 'var(--color-bg-secondary, #f8fafc)' }}>
-      <div style={{ maxWidth: '850px', margin: '0 auto' }}>
+      <div style={{ maxWidth: isApproved ? '1320px' : '850px', margin: '0 auto' }}>
         {/* Top bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
           <div>
@@ -225,26 +231,33 @@ export default function InstructorStatus() {
         {/* STATUS CARDS */}
 
         {isApproved && (
-          <>
-            <nav aria-label="Provider portal" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <div className="provider-dashboard">
+            <nav className="provider-sidebar" aria-label="Provider dashboard">
               {[
-                ['calendar', 'Calendar'],
-                ['students', data?.is_examiner ? 'My Candidates' : 'My Students'],
-                ['payouts', 'My Payouts'],
-              ].map(([key, label]) => (
+                ['overview', 'Overview', LayoutDashboard],
+                ['calendar', 'Calendar', CalendarDays],
+                ['students', data?.is_examiner ? 'My Candidates' : 'My Students', Users],
+                ['payouts', 'My Payouts', Wallet],
+              ].map(([key, label, Icon]) => (
                 <button key={key} type="button" aria-pressed={section === key}
-                  className={`button button-sm ${section === key ? 'button-primary' : 'button-outline'}`}
+                  className="provider-sidebar-button"
                   onClick={() => setSection(key)}>
-                  {label}
+                  <Icon size={18} aria-hidden="true" /> {label}
                 </button>
               ))}
             </nav>
-            {section === 'calendar' ? (
-              <CalendarErrorBoundary>
-                <GoogleCalendarConnection />
-              </CalendarErrorBoundary>
-            ) : <ProviderRecords key={section} section={section} isExaminer={Boolean(data?.is_examiner)} />}
-          </>
+            <div className="provider-dashboard-content">
+              {section === 'overview' && <ProviderOverview isExaminer={Boolean(data?.is_examiner)} onNavigate={setSection} />}
+              {section === 'calendar' && (
+                <CalendarErrorBoundary>
+                  <GoogleCalendarConnection />
+                </CalendarErrorBoundary>
+              )}
+              {(section === 'students' || section === 'payouts') && (
+                <ProviderRecords key={section} section={section} isExaminer={Boolean(data?.is_examiner)} />
+              )}
+            </div>
+          </div>
         )}
 
         {/* 1. APPROVED */}

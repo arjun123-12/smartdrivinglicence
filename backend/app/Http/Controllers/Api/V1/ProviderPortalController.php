@@ -14,14 +14,46 @@ use Illuminate\Validation\ValidationException;
 
 class ProviderPortalController extends Controller
 {
-    public function students(Request $request): JsonResponse
+    public function overview(Request $request): JsonResponse
     {
         $provider = $this->provider($request);
-        $appointments = Booking::query()
+        $bookings = $this->assignedBookings($provider);
+        $upcoming = (clone $bookings)->whereIn('booking_status', ['confirmed', 'in_progress'])
+            ->where('end_time', '>=', now('Australia/Adelaide')->toDateTimeString());
+        $payouts = DB::table('provider_payouts')->where('instructor_id', $provider->id);
+
+        return response()->json([
+            'upcoming_count' => (clone $upcoming)->count(),
+            'student_count' => $bookings->whereNotNull('customer_id')->distinct()->count('customer_id'),
+            'total_paid' => (clone $payouts)->sum('amount'),
+            'upcoming' => $upcoming->with(['customer:id,name', 'serviceType:id,name', 'location:id,name'])
+                ->orderBy('start_time')->orderBy('id')->limit(5)->get()
+                ->map(fn (Booking $booking) => [
+                    'reference' => $booking->booking_reference,
+                    'customer' => $booking->customer?->name,
+                    'service' => $booking->serviceType?->name,
+                    'location' => $booking->location?->name,
+                    'starts_at' => $booking->getRawOriginal('start_time'),
+                    'status' => $booking->booking_status,
+                ]),
+            'recent_payouts' => $payouts->orderByDesc('paid_on')->orderByDesc('id')
+                ->limit(3)->get(['id', 'amount', 'paid_on', 'reference']),
+        ]);
+    }
+
+    private function assignedBookings(Instructor $provider): \Illuminate\Database\Eloquent\Builder
+    {
+        return Booking::query()
             ->where('instructor_id', $provider->id)
             ->whereNull('admin_deleted_at')
             ->whereIn('booking_status', ['confirmed', 'in_progress', 'completed'])
-            ->whereHas('serviceType', fn ($query) => $query->where('is_test', (bool) $provider->is_examiner))
+            ->whereHas('serviceType', fn ($query) => $query->where('is_test', (bool) $provider->is_examiner));
+    }
+
+    public function students(Request $request): JsonResponse
+    {
+        $provider = $this->provider($request);
+        $appointments = $this->assignedBookings($provider)
             ->selectRaw('customer_id, COUNT(*) AS booking_count, MAX(start_time) AS latest_appointment')
             ->groupBy('customer_id');
 

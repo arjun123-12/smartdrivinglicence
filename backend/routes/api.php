@@ -120,6 +120,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/instructors/me/calendar', [GoogleCalendarController::class, 'disconnect']);
         Route::get('/instructors/me/application', [InstructorAuthController::class, 'getApplicationStatus']);
         Route::get('/instructors/me/students', [ProviderPortalController::class, 'students']);
+        Route::get('/instructors/me/overview', [ProviderPortalController::class, 'overview']);
         Route::get('/instructors/me/payouts', [ProviderPortalController::class, 'payouts']);
         Route::post('/instructors/me/resubmit', [InstructorAuthController::class, 'resubmitApplication']);
         Route::get('/instructors/{id}/documents/{type}', [InstructorAuthController::class, 'viewDocument']);

@@ -1,0 +1,100 @@
+.provider-dashboard {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.provider-sidebar {
+  display: grid;
+  gap: .4rem;
+  padding: .75rem;
+  border-radius: 16px;
+  background: #102e29;
+}
+
+.provider-sidebar-button {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  border: 0;
+  border-radius: 9px;
+  padding: .8rem;
+  background: transparent;
+  color: #e5f3eb;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.provider-sidebar-button:hover,
+.provider-sidebar-button[aria-pressed="true"] {
+  background: #246344;
+  color: #fff;
+}
+
+.provider-sidebar-button:focus-visible {
+  outline: 2px solid #b6f0c7;
+  outline-offset: 2px;
+}
+
+.provider-overview-title { margin: 0 0 1rem; }
+.provider-metrics,
+.provider-overview-panels {
+  display: grid;
+  gap: 1rem;
+}
+
+.provider-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.provider-overview-panels {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.provider-metric,
+.provider-panel { padding: 1rem; }
+.provider-metric { display: grid; gap: .55rem; }
+.provider-metric strong { font-size: 1.65rem; color: #102e29; }
+.provider-metric-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #e4f4ea;
+  color: #1b6c31;
+}
+
+.provider-panel header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  margin-bottom: .75rem;
+}
+
+.provider-panel h3 { margin: 0; }
+.provider-activity { list-style: none; padding: 0; margin: 0; }
+.provider-activity li {
+  display: grid;
+  gap: .25rem;
+  padding: .7rem 0;
+  border-top: 1px solid #e2e8e4;
+  overflow-wrap: anywhere;
+}
+.provider-activity span,
+.provider-activity small { color: #526359; }
+.provider-activity small { text-transform: capitalize; }
+
+@media (max-width: 900px) {
+  .provider-dashboard { grid-template-columns: minmax(0, 1fr); }
+  .provider-sidebar { display: flex; flex-wrap: wrap; }
+}
+
+@media (max-width: 600px) {
+  .provider-metrics, .provider-overview-panels { grid-template-columns: minmax(0, 1fr); }
+}
