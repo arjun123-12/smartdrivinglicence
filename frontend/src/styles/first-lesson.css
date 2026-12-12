@@ -134,8 +134,13 @@
 }
 
 .fl-booking-section .bw-step-item {
+  padding: 0.32rem 0.48rem;
   border-radius: 10px;
   opacity: 1;
+}
+
+.fl-booking-section .bw-step-item.is-active {
+  background: rgba(165, 235, 192, 0.14);
 }
 
 .fl-booking-section .bw-step-label,
@@ -189,7 +194,7 @@
   letter-spacing: -0.04em;
 }
 
-.fl-booking-section :is(.bw-location-input, .bw-examiner-select, .bw-form-grid-2 .form-control) {
+.fl-booking-section :is(.bw-location-input, .bw-examiner-select, .bw-form-grid-2 .form-control, .bw-step5-wrap .form-control) {
   border-color: var(--lesson-border);
   border-radius: 11px;
   background-color: #f6faf8;

@@ -132,7 +132,7 @@
 }
 
 .vort-booking-wizard .bw-step-item {
-  padding: 0.45rem 0.65rem;
+  padding: 0.32rem 0.48rem;
   border-radius: 10px;
   opacity: 1;
 }
@@ -188,7 +188,7 @@
 
 .vort-booking-wizard .bw-total-row {
   border-block: 1px dashed #a6c3b4;
-  padding: 0.85rem 0.75rem;
+  padding: 0.95rem 1.25rem;
   background: #eff7f1;
 }
 

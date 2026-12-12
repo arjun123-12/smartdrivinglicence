@@ -916,7 +916,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   <button
                     type="button"
                     className="bw-continue-btn flash-sweep"
-                    style={{ width: 'auto', minWidth: '180px' }}
                     disabled={validatingDuration}
                     onClick={handleContinue}
                   >
