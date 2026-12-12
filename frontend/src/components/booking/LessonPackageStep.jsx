@@ -169,7 +169,10 @@ export default function LessonPackageStep({
                   {Array.isArray(pkg.features) && pkg.features.length > 0 && (
                     <ul className="bw-pkg-mini-features">
                       {pkg.features.slice(0, 4).map((feat, i) => (
-                        <li key={i}><CheckCircle2 size={12} /> <span>{feat}</span></li>
+                        <li key={i}>
+                          <CheckCircle2 size={12} />{' '}
+                          <span>{typeof feat === 'string' ? feat : feat?.feature_text || feat?.title || ''}</span>
+                        </li>
                       ))}
                     </ul>
                   )}

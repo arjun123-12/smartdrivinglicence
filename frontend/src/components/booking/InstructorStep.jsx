@@ -61,7 +61,9 @@ export default function InstructorStep({
           const isSelected = String(selectedInstructorId) === String(provider.id);
           const langs = Array.isArray(provider.languages) && provider.languages.length > 0
             ? provider.languages.join(', ')
-            : 'English';
+            : typeof provider.languages === 'string' && provider.languages.trim()
+              ? provider.languages
+              : 'English';
           const completedCount = isTestMode
             ? Number(provider.completed_tests_count || 0)
             : Number(provider.completed_lessons_count || 0);
@@ -73,10 +75,10 @@ export default function InstructorStep({
             >
               <div className="bw-provider-card__head">
                 {provider.profile_image ? (
-                  <img src={provider.profile_image} alt={provider.name} className="bw-provider-card__avatar" />
+                  <img src={provider.profile_image} alt={provider.name || 'Instructor'} className="bw-provider-card__avatar" />
                 ) : (
                   <div className="bw-provider-card__avatar bw-provider-card__avatar--fallback">
-                    {(provider.name || 'A')[0]}
+                    {String(provider.name || 'A').trim().charAt(0).toUpperCase() || 'A'}
                   </div>
                 )}
                 <div className="bw-provider-card__identity">
@@ -237,7 +239,9 @@ export default function InstructorStep({
                   <strong>Languages:</strong>{' '}
                   {Array.isArray(profileModalProvider.languages) && profileModalProvider.languages.length > 0
                     ? profileModalProvider.languages.join(', ')
-                    : 'English'}
+                    : typeof profileModalProvider.languages === 'string' && profileModalProvider.languages.trim()
+                      ? profileModalProvider.languages
+                      : 'English'}
                 </p>
                 {profileModalProvider.qualifications && (
                   <p style={{ marginTop: '0.35rem' }}>

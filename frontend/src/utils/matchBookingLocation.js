@@ -1,6 +1,6 @@
 export function matchesBookingLocationQuery(location, query) {
-  const term = query.trim().toLowerCase();
-  return [location.name, location.city, location.postcode, location.test_centre_name]
+  const term = String(query ?? '').trim().toLowerCase();
+  return [location?.name, location?.city, location?.postcode, location?.test_centre_name]
     .some((value) => String(value ?? '').toLowerCase().includes(term));
 }
 
