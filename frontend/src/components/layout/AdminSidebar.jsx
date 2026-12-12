@@ -1,28 +1,30 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
-  LayoutDashboard,
+  LayoutGrid,
   CalendarCheck,
   Users,
+  CalendarClock,
+  DollarSign,
+  MapPin,
+  Settings,
   Package,
   UserCheck,
   Briefcase,
-  MapPin,
-  Clock,
-  CreditCard,
   HelpCircle,
   MessageSquareQuote,
   Trophy,
-  Settings,
-  Mail,
   LogOut,
   ExternalLink,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 export default function AdminSidebar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -30,123 +32,137 @@ export default function AdminSidebar() {
   };
 
   return (
-    <aside className="dashboard-sidebar" style={{ width: '270px' }}>
-      <div style={{ paddingBottom: '1rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span className="badge badge-warning" style={{ fontSize: '10px' }}>ADMIN CONSOLE</span>
-          <NavLink to="/" target="_blank" title="View Public Website" style={{ color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center' }}>
-            <ExternalLink size={14} />
-          </NavLink>
-        </div>
-        <div style={{ fontWeight: 700, fontSize: 'var(--font-size-sm)', color: 'var(--color-primary)', marginTop: '0.4rem' }}>
-          {user?.name}
-        </div>
-        <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-text-muted)' }}>
-          System Administrator
-        </div>
+    <aside className={`lm-sidebar ${collapsed ? 'is-collapsed' : ''}`} aria-label="Admin Navigation">
+      <div className="lm-sidebar-top">
+        {!collapsed && (
+          <div className="lm-sidebar-identity">
+            <span className="lm-sidebar-role-badge">ADMIN CONSOLE</span>
+            <div className="lm-sidebar-name">{user?.name || 'Administrator'}</div>
+          </div>
+        )}
+        <button
+          type="button"
+          className="lm-rail-toggle"
+          onClick={() => setCollapsed((prev) => !prev)}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        </button>
       </div>
 
-      <nav style={{ flex: 1, overflowY: 'auto', paddingRight: '0.25rem' }}>
-        <ul className="dashboard-nav">
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin" end className={({ isActive }) => (isActive ? 'active' : '')}>
-              <LayoutDashboard size={17} />
+      <nav className="lm-nav-scroll">
+        <div className="lm-nav-group-label">Operations</div>
+        <ul className="lm-nav-list">
+          <li>
+            <NavLink to="/admin" end title="Dashboard" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <LayoutGrid size={18} />
               <span>Dashboard</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/bookings/lessons" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <CalendarCheck size={17} />
-              <span>Lesson Bookings</span>
+          <li>
+            <NavLink to="/admin/bookings" title="Bookings" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <CalendarCheck size={18} />
+              <span>Bookings</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/bookings/vort" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <CalendarCheck size={17} />
-              <span>VORT Test Bookings</span>
+          <li>
+            <NavLink to="/admin/customers" title="Students" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <Users size={18} />
+              <span>Students</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/instructors" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <Users size={17} />
-              <span>Driving Instructors</span>
+          <li>
+            <NavLink to="/admin/availability" title="Availability & Calendar" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <CalendarClock size={18} />
+              <span>Availability</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/examiners" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <UserCheck size={17} />
+          <li>
+            <NavLink to="/admin/payments" title="Payouts & Payments" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <DollarSign size={18} />
+              <span>Payouts &amp; Payments</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/admin/locations" title="Locations & Hubs" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <MapPin size={18} />
+              <span>Locations</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/admin/settings" title="Business Settings" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <Settings size={18} />
+              <span>Settings &amp; Sync</span>
+            </NavLink>
+          </li>
+        </ul>
+
+        <div className="lm-nav-group-label">Instructors &amp; Catalog</div>
+        <ul className="lm-nav-list">
+          <li>
+            <NavLink to="/admin/instructors" title="Driving Instructors" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <UserCheck size={18} />
+              <span>Instructors</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/admin/examiners" title="VORT Examiners" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <UserCheck size={18} />
               <span>VORT Examiners</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/availability" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <Clock size={17} />
-              <span>Availability & Leave</span>
-            </NavLink>
-          </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/packages" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <Package size={17} />
+          <li>
+            <NavLink to="/admin/packages" title="Lesson Packages" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <Package size={18} />
               <span>Lesson Packages</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/passed-wall" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <Trophy size={17} />
-              <span>Passed Wall</span>
-            </NavLink>
-          </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/services" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <Briefcase size={17} />
+          <li>
+            <NavLink to="/admin/services" title="Services" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <Briefcase size={18} />
               <span>Services</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/locations" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <MapPin size={17} />
-              <span>Locations &amp; Hubs</span>
+          <li>
+            <NavLink to="/admin/passed-wall" title="Passed Wall" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <Trophy size={18} />
+              <span>Passed Wall</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/customers" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <UserCheck size={17} />
-              <span>Customers</span>
-            </NavLink>
-          </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/payments" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <CreditCard size={17} />
-              <span>Payments & Refunds</span>
-            </NavLink>
-          </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/faqs" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <HelpCircle size={17} />
+          <li>
+            <NavLink to="/admin/faqs" title="FAQs" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <HelpCircle size={18} />
               <span>FAQs</span>
             </NavLink>
           </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/testimonials" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <MessageSquareQuote size={17} />
+          <li>
+            <NavLink to="/admin/testimonials" title="Testimonials" className={({ isActive }) => `lm-nav-link ${isActive ? 'active' : ''}`}>
+              <MessageSquareQuote size={18} />
               <span>Testimonials</span>
-            </NavLink>
-          </li>
-          <li className="dashboard-nav-item">
-            <NavLink to="/admin/settings" className={({ isActive }) => (isActive ? 'active' : '')}>
-              <Settings size={17} />
-              <span>Business Settings & Logs</span>
             </NavLink>
           </li>
         </ul>
       </nav>
 
-      <div style={{ paddingTop: '0.75rem', borderTop: '1px solid var(--color-border)' }}>
-        <button onClick={handleLogout} className="button button-sm button-outline button-full">
-          <LogOut size={16} /> Admin Logout
+      <div className="lm-sidebar-foot">
+        {!collapsed && (
+          <NavLink to="/" target="_blank" className="lm-nav-link" title="View Public Site">
+            <ExternalLink size={16} />
+            <span>View Public Site</span>
+          </NavLink>
+        )}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="lm-nav-link"
+          style={{ border: 'none', background: 'transparent', width: '100%', cursor: 'pointer', textAlign: 'left', color: '#b91c1c' }}
+          title="Admin Logout"
+        >
+          <LogOut size={17} />
+          {!collapsed && <span>Logout</span>}
         </button>
       </div>
     </aside>
   );
 }
-

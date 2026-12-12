@@ -2,10 +2,76 @@ import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
 import api from '../../services/api';
 import { Link } from 'react-router-dom';
-import { Search, CheckCircle, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  Search,
+  CheckCircle,
+  RefreshCw,
+  Trash2,
+  List,
+  Calendar as CalendarIcon,
+  CalendarPlus,
+  Clock,
+  GraduationCap,
+  MapPin,
+  Edit3,
+} from 'lucide-react';
+import WeeklyScheduleGrid from '../../components/admin/WeeklyScheduleGrid';
+
+const ADELAIDE_TZ = 'Australia/Adelaide';
+
+function formatBookingDate(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-AU', {
+    timeZone: ADELAIDE_TZ,
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatBookingTimeRange(startStr, endStr) {
+  if (!startStr) return '—';
+  const s = new Date(startStr);
+  if (Number.isNaN(s.getTime())) return '—';
+  const fmt = (d) =>
+    d.toLocaleTimeString('en-AU', {
+      timeZone: ADELAIDE_TZ,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).toUpperCase();
+  if (!endStr) return fmt(s);
+  const e = new Date(endStr);
+  return Number.isNaN(e.getTime()) ? fmt(s) : `${fmt(s)} - ${fmt(e)}`;
+}
+
+function getTypePillMeta(b) {
+  if (b?.service_type?.is_test) {
+    return { label: b?.vort_add_ons?.length ? 'VORT + Add-on' : 'VORT Test', cls: 'lm-pill--violet' };
+  }
+  if (b?.customer_package_id || b?.package_id) {
+    return { label: b?.package?.name || 'Package', cls: 'lm-pill--violet' };
+  }
+  if (b?.learner_meta?.is_first_lesson) {
+    return { label: 'Intro', cls: 'lm-pill--blue' };
+  }
+  return { label: b?.service_type?.name || 'Standard', cls: 'lm-pill--blue' };
+}
+
+function getInitials(name = '') {
+  const parts = String(name || 'L').trim().split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return String(name || 'L').slice(0, 1).toUpperCase();
+}
 
 export default function AdminBookings({ type = '' }) {
   const [bookings, setBookings] = useState([]);
+  const [tab, setTab] = useState('upcoming'); // 'upcoming' | 'pending' | 'history' | 'all'
+  const [tabCounts, setTabCounts] = useState({ upcoming: 0, pending: 0, history: 0, total: 0 });
+  const [viewMode, setViewMode] = useState('list'); // 'list' | 'calendar'
+
   const [search, setSearch] = useState('');
   const [submittedSearch, setSubmittedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -55,25 +121,34 @@ export default function AdminBookings({ type = '' }) {
     setLoading(true);
     setError('');
     api.get('/admin/bookings', {
-      params: { type, status: statusFilter, search: submittedSearch, location_id: locationFilter, page },
+      params: {
+        type,
+        tab: viewMode === 'calendar' ? 'all' : tab,
+        status: statusFilter,
+        search: submittedSearch,
+        location_id: locationFilter,
+        per_page: viewMode === 'calendar' ? 100 : 15,
+        page: viewMode === 'calendar' ? 1 : page,
+      },
       skipDemoAuth: true,
       signal: controller.signal,
     }).then(({ data }) => {
       if (controller.signal.aborted) return;
-      if (page > data.data.last_page) {
+      if (viewMode === 'list' && page > data.data.last_page) {
         setPage(data.data.last_page);
         return;
       }
-      setBookings(data.data.data);
+      setBookings(data.data.data || []);
+      if (data.tab_counts) setTabCounts(data.tab_counts);
       setSelectedIds([]);
-      setLastPage(data.data.last_page);
+      setLastPage(data.data.last_page || 1);
     }).catch((err) => {
       if (!controller.signal.aborted) setError(err.response?.data?.message || 'Bookings could not load.');
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [type, statusFilter, submittedSearch, locationFilter, page, refresh]);
+  }, [type, tab, viewMode, statusFilter, submittedSearch, locationFilter, page, refresh]);
 
   const loadBookings = () => setRefresh((value) => value + 1);
   const deletableIds = bookings.map((booking) => booking.id);
@@ -187,234 +262,406 @@ export default function AdminBookings({ type = '' }) {
 
   return (
     <div>
-      <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+      {/* LicenceMate Top Header Row */}
+      <div className="lm-page-head">
         <div>
-          <h2>{type === 'lesson' ? 'Lesson Bookings' : type === 'vort' ? 'VORT Test Bookings' : 'All Bookings'}</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-            Manage appointments, locations and booking status.
-          </p>
+          <h1 className="lm-page-title">
+            {type === 'lesson' ? 'Lesson Bookings' : type === 'vort' ? 'VORT Test Bookings' : 'Bookings'}
+          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
+            <Link to={type === 'vort' ? '/book-test' : '/book-lesson'} target="_blank" className="lm-btn-green">
+              <CalendarPlus size={15} /> Create Booking
+            </Link>
+            {[
+              ['', '/admin/bookings', 'All'],
+              ['lesson', '/admin/bookings/lessons', 'Lessons'],
+              ['vort', '/admin/bookings/vort', 'VORT Tests'],
+            ].map(([value, path, label]) => (
+              <Link
+                key={path}
+                to={path}
+                aria-current={value === type ? 'page' : undefined}
+                className="lm-btn-outline"
+                style={value === type ? { background: '#e9f6ec', borderColor: '#9ec5a8', color: '#146c2e' } : undefined}
+              >
+                {label}
+              </Link>
+            ))}
+            <button onClick={loadBookings} disabled={deleting} className="lm-btn-outline">
+              <RefreshCw size={14} /> Refresh
+            </button>
+          </div>
         </div>
-        <button onClick={loadBookings} disabled={deleting} className="button button-sm button-outline">
-          <RefreshCw size={14} /> Refresh Records
-        </button>
+
+        {/* Top-right List | Calendar Switcher */}
+        <div className="lm-head-actions">
+          <div className="lm-segmented" role="group" aria-label="View mode">
+            <button
+              type="button"
+              className={`lm-segmented-btn ${viewMode === 'list' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('list')}
+            >
+              <List size={14} /> List
+            </button>
+            <button
+              type="button"
+              className={`lm-segmented-btn ${viewMode === 'calendar' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('calendar')}
+            >
+              <CalendarIcon size={14} /> Calendar
+            </button>
+          </div>
+        </div>
       </div>
-      <nav aria-label="Booking modules" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-        {[
-          ['', '/admin/bookings', 'All bookings'],
-          ['lesson', '/admin/bookings/lessons', 'Lessons'],
-          ['vort', '/admin/bookings/vort', 'VORT tests'],
-        ].map(([value, path, label]) => (
-          <Link key={path} to={path} aria-current={value === type ? 'page' : undefined}
-            className={`button button-sm ${value === type ? 'button-primary' : 'button-outline'}`}>
-            {label}
-          </Link>
-        ))}
-      </nav>
+
+      {/* LicenceMate Underline Tabs */}
+      {viewMode === 'list' && (
+        <div className="lm-tabs-bar" role="tablist" aria-label="Booking timeframe">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'upcoming'}
+            className={`lm-tab-btn ${tab === 'upcoming' ? 'is-active' : ''}`}
+            onClick={() => { setTab('upcoming'); setPage(1); }}
+          >
+            <span>Upcoming Bookings</span>
+            {tabCounts.upcoming > 0 && <span className="lm-tab-count is-neutral">{tabCounts.upcoming}</span>}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'pending'}
+            className={`lm-tab-btn ${tab === 'pending' ? 'is-active' : ''}`}
+            onClick={() => { setTab('pending'); setPage(1); }}
+          >
+            <span>Pending Proposals</span>
+            {tabCounts.pending > 0 && <span className="lm-tab-count">{tabCounts.pending}</span>}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'history'}
+            className={`lm-tab-btn ${tab === 'history' ? 'is-active' : ''}`}
+            onClick={() => { setTab('history'); setPage(1); }}
+          >
+            <span>Booking History</span>
+            <span className="lm-tab-count">{tabCounts.history}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'all'}
+            className={`lm-tab-btn ${tab === 'all' ? 'is-active' : ''}`}
+            onClick={() => { setTab('all'); setPage(1); }}
+          >
+            <span>All Records</span>
+            <span className="lm-tab-count is-neutral">{tabCounts.total}</span>
+          </button>
+        </div>
+      )}
 
       {alertMsg && (
-        <div className="alert alert-success" style={{ marginBottom: '1.5rem' }}>
+        <div className="alert alert-success" style={{ marginBottom: '1rem' }}>
           <CheckCircle size={18} />
           <span>{alertMsg}</span>
         </div>
       )}
       {deleteError && <p role="alert" className="alert alert-error">{deleteError}</p>}
 
-      {/* Filter and Search Bar */}
-      <div className="card" style={{ padding: '1rem', marginBottom: '1.5rem', backgroundColor: 'var(--color-surface-subtle)' }}>
-        <form onSubmit={handleSearchSubmit} className="flex-between" style={{ flexWrap: 'wrap', gap: '1rem' }}>
-          <div style={{ display: 'flex', gap: '0.75rem', flex: 1, minWidth: '260px' }}>
-            <div style={{ position: 'relative', width: '100%' }}>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search reference, customer name, email..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <button type="submit" className="button button-primary">
-              <Search size={16} /> Search
-            </button>
+      {/* Compact Filter Strip */}
+      <form onSubmit={handleSearchSubmit} className="lm-filter-bar">
+        <div style={{ display: 'flex', gap: '0.55rem', flex: 1, minWidth: '250px' }}>
+          <div className="lm-search-input-wrap">
+            <Search size={15} />
+            <input
+              type="text"
+              className="lm-search-input"
+              placeholder="Search ref, learner name, email, phone, or pickup address..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
+          <button type="submit" className="lm-btn-outline">Search</button>
+        </div>
 
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600, color: 'var(--color-text-muted)' }}>Status:</span>
-            <select
-              className="form-select"
-              style={{ width: 'auto' }}
-              value={statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-            >
-              <option value="">All Statuses</option>
-              <option value="confirmed">Confirmed</option>
-              <option value="pending">Pending Payment</option>
-              <option value="in_progress">In Progress</option>
-              <option value="completed">Completed</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </div>
-          <select className="form-select" aria-label="Filter by location" style={{ width: 'auto', maxWidth: '100%' }}
-            value={locationFilter} onChange={(e) => { setLocationFilter(e.target.value); setPage(1); }}>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <select
+            className="lm-select"
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+          >
+            <option value="">All Statuses</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="pending">Pending Payment</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+
+          <select
+            className="lm-select"
+            aria-label="Filter by location"
+            value={locationFilter}
+            onChange={(e) => { setLocationFilter(e.target.value); setPage(1); }}
+          >
             <option value="">All locations</option>
             {locationOptions}
           </select>
-        </form>
-        {locationError && <p role="alert">{locationError}</p>}
-      </div>
 
-      {/* Table */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
-        <button type="button" className="button button-danger button-sm"
-          disabled={loading || deleting || Boolean(error) || selectedIds.length === 0}
-          title={selectedIds.length === 0 ? 'Select eligible unpaid bookings to delete' : 'Delete selected bookings'}
-          onClick={() => deleteBookings(selectedIds)}>
-          <Trash2 size={14} /> Delete selected{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
-        </button>
-      </div>
-      <div className="card" style={{ overflow: 'hidden' }}>
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>
-                  <input type="checkbox" aria-label="Select all deletable bookings on this page"
-                    checked={allSelected} disabled={loading || deleting || Boolean(error) || !deletableIds.length}
-                    onChange={() => setSelectedIds(allSelected ? [] : deletableIds)} />
-                </th>
-                <th>Reference</th>
-                <th>Learner</th>
-                <th>Service Type</th>
-                <th>{type === 'vort' ? 'Examiner' : type === 'lesson' ? 'Instructor' : 'Instructor / Examiner'}</th>
-                <th>Date & Time</th>
-                <th>Booking Area</th>
-                <th>Price & Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
+          {selectedIds.length > 0 && (
+            <button
+              type="button"
+              className="button button-danger button-sm"
+              disabled={loading || deleting || Boolean(error)}
+              onClick={() => deleteBookings(selectedIds)}
+            >
+              <Trash2 size={14} /> Archive ({selectedIds.length})
+            </button>
+          )}
+        </div>
+      </form>
+      {locationError && <p role="alert">{locationError}</p>}
+
+      {/* Calendar Mode OR LicenceMate List Table */}
+      {viewMode === 'calendar' ? (
+        loading ? (
+          <div className="lm-surface" style={{ padding: '3rem', textAlign: 'center' }}>
+            <div className="loading-spinner" style={{ margin: '0 auto' }} />
+          </div>
+        ) : (
+          <WeeklyScheduleGrid
+            bookings={bookings}
+            onSelectBooking={(b) => {
+              setEditingBooking(b);
+              setNewStatus(b.booking_status);
+              setStatusNotes(b.notes || '');
+            }}
+          />
+        )
+      ) : (
+        <div className="lm-surface">
+          <div className="lm-table-scroll">
+            <table className="lm-table">
+              <thead>
                 <tr>
-                  <td colSpan="9" style={{ textAlign: 'center', padding: '2rem' }}>
-                    <div className="loading-spinner" style={{ margin: '0 auto' }} />
-                  </td>
+                  <th style={{ width: '36px' }}>
+                    <input
+                      type="checkbox"
+                      aria-label="Select all bookings on this page"
+                      checked={allSelected}
+                      disabled={loading || deleting || Boolean(error) || !deletableIds.length}
+                      onChange={() => setSelectedIds(allSelected ? [] : deletableIds)}
+                    />
+                  </th>
+                  <th>Booking</th>
+                  <th>Learner</th>
+                  <th>Date</th>
+                  <th>Time</th>
+                  <th>Pickup</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
-              ) : error ? (
-                <tr><td colSpan="9" role="alert">{error}</td></tr>
-              ) : bookings.length === 0 ? (
-                <tr>
-                  <td colSpan="9" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
-                    No bookings found matching current filters.
-                  </td>
-                </tr>
-              ) : (
-                bookings.map((b) => (
-                  <tr key={b.id}>
-                    <td>
-                      <input type="checkbox" aria-label={`Select booking ${b.booking_reference}`}
-                        checked={selectedIds.includes(b.id)} disabled={deleting}
-                        onChange={(event) => {
-                          const checked = event.target.checked;
-                          setSelectedIds((current) => checked ? [...current, b.id] : current.filter((id) => id !== b.id));
-                        }} />
-                    </td>
-                    <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
-                      {b.booking_reference}
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{b.customer?.name}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{b.customer?.email}</div>
-                    </td>
-                    <td>{b.service_type?.name}</td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{b.instructor?.name ?? b.instructor_name_snapshot}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{b.instructor?.car_model}</div>
-                    </td>
-                    <td>
-                      <div>{new Date(b.start_time).toLocaleDateString()}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-                        {new Date(b.start_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                    </td>
-                    <td style={{ fontSize: 'var(--font-size-xs)', maxWidth: '200px' }}>
-                      <strong>{b.location?.test_centre_name || b.location?.name || '—'}</strong>
-                      {b.location?.postcode && <div>{b.location.postcode} {b.location.state}</div>}
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>${b.price_snapshot} AUD</div>
-                      {Array.isArray(b.vort_add_ons) && b.vort_add_ons.length > 0 && (
-                        <div className="form-hint">
-                          <strong>VORT add-ons</strong>
-                          <ul style={{ paddingInlineStart: '1rem', marginBottom: '0.25rem' }}>
-                            {b.vort_add_ons.map((item) => <li key={item.key}>{item.name}</li>)}
-                          </ul>
-                        </div>
-                      )}
-                      <span className={`badge ${b.booking_status === 'confirmed' ? 'badge-success' : b.booking_status === 'cancelled' ? 'badge-danger' : 'badge-warning'}`}>
-                        {b.booking_status}
-                      </span>
-                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-                        Pay: <strong>{b.booking_payment_type === 'package_credit' ? 'Credits' : b.payment_status}</strong>
-                        {' · '}Cal: <strong>{b.google_sync_status || 'n/a'}</strong>
-                        {Array.isArray(b.email_logs) && b.email_logs.length > 0 && (
-                          <> · Email: <strong>{b.email_logs.every((e) => e.status === 'sent') ? 'sent' : b.email_logs.some((e) => e.status === 'failed') ? 'failed' : 'pending'}</strong></>
-                        )}
-                      </div>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                        <button type="button" className="button button-danger button-sm"
-                          aria-label={`Delete booking ${b.booking_reference}`}
-                          title="Archive booking"
-                          disabled={deleting} onClick={() => deleteBookings([b.id])}>
-                          <Trash2 size={14} />
-                        </button>
-                        <button type="button" className="button button-sm button-outline" onClick={() => {
-                          setEditLocationId(String(b.location_id ?? ''));
-                          setLocationBooking(b);
-                        }}>
-                          Edit Location
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingBooking(b);
-                            setNewStatus(b.booking_status);
-                            setStatusNotes(b.notes || '');
-                          }}
-                          className="button button-sm button-outline"
-                          title="Change Status"
-                        >
-                          Status
-                        </button>
-                        <button
-                          onClick={() => {
-                            setReschedulingBooking(b);
-                            setRescheduleStartTime(b.start_time.replace(' ', 'T').slice(0, 16));
-                            setRescheduleEndTime(b.end_time.replace(' ', 'T').slice(0, 16));
-                          }}
-                          className="button button-sm button-outline"
-                          title="Reschedule Date/Time"
-                        >
-                          Reschedule
-                        </button>
-                      </div>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan="9" style={{ textAlign: 'center', padding: '2.5rem' }}>
+                      <div className="loading-spinner" style={{ margin: '0 auto' }} />
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : error ? (
+                  <tr><td colSpan="9" role="alert" style={{ padding: '1.5rem', color: '#b91c1c' }}>{error}</td></tr>
+                ) : bookings.length === 0 ? (
+                  <tr>
+                    <td colSpan="9" style={{ textAlign: 'center', color: '#6b7d6f', padding: '2.5rem' }}>
+                      No bookings found in this view.
+                    </td>
+                  </tr>
+                ) : (
+                  bookings.map((b) => {
+                    const typePill = getTypePillMeta(b);
+                    const meta = b.learner_meta || {};
+                    const shortCode = String(b.booking_reference || b.id).slice(-8).toLowerCase();
+                    const pickupDisplay =
+                      b.pickup_address ||
+                      (b.location
+                        ? `${b.location.test_centre_name || b.location.name}${b.location.postcode ? ` ${b.location.postcode}` : ''}, ${b.location.state || 'SA'}`
+                        : '—');
+                    const statusClass =
+                      b.booking_status === 'confirmed'
+                        ? 'is-confirmed'
+                        : b.booking_status === 'in_progress'
+                          ? 'is-in_progress'
+                          : b.booking_status === 'pending'
+                            ? 'is-pending'
+                            : b.booking_status === 'completed'
+                              ? 'is-completed'
+                              : 'is-cancelled';
+
+                    return (
+                      <tr key={b.id}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select booking ${b.booking_reference}`}
+                            checked={selectedIds.includes(b.id)}
+                            disabled={deleting}
+                            onChange={(event) => {
+                              const checked = event.target.checked;
+                              setSelectedIds((current) => checked ? [...current, b.id] : current.filter((id) => id !== b.id));
+                            }}
+                          />
+                        </td>
+
+                        <td>
+                          <span className="lm-booking-code">{shortCode}</span>
+                          <span className="lm-booking-subref">{b.booking_reference}</span>
+                        </td>
+
+                        <td>
+                          <div className="lm-learner-cell">
+                            <span className="lm-avatar-circle" aria-hidden="true">
+                              {getInitials(b.customer?.name)}
+                            </span>
+                            <div>
+                              <div className="lm-learner-name">{b.customer?.name || 'Guest Learner'}</div>
+                              <div className="lm-learner-phone">
+                                {b.customer?.phone || b.customer?.email || 'No contact'}
+                              </div>
+                              <div className="lm-chip-row">
+                                {meta.is_first_lesson ? (
+                                  <span className="lm-pill lm-pill--blue">
+                                    <GraduationCap size={11} /> First lesson
+                                  </span>
+                                ) : (
+                                  <>
+                                    {Number(meta.upcoming_bookings_count || 0) > 0 && (
+                                      <span className="lm-pill lm-pill--mint">
+                                        <CalendarIcon size={11} /> {meta.upcoming_bookings_count} upcoming booking{meta.upcoming_bookings_count > 1 ? 's' : ''}
+                                      </span>
+                                    )}
+                                    {Number(meta.remaining_hours || 0) > 0 && (
+                                      <span className="lm-pill lm-pill--neutral">
+                                        <Clock size={11} /> {meta.remaining_hours} hr{meta.remaining_hours === 1 ? '' : 's'} left
+                                      </span>
+                                    )}
+                                  </>
+                                )}
+                                {b.instructor?.name && (
+                                  <span className="lm-pill lm-pill--neutral" title="Assigned Instructor">
+                                    {b.instructor.name}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>
+                          {formatBookingDate(b.start_time)}
+                        </td>
+
+                        <td style={{ whiteSpace: 'nowrap', color: '#3f5044' }}>
+                          {formatBookingTimeRange(b.start_time, b.end_time)}
+                        </td>
+
+                        <td style={{ maxWidth: '250px', fontSize: '0.8rem', color: '#334438' }}>
+                          <div>{pickupDisplay}</div>
+                        </td>
+
+                        <td>
+                          <span className={`lm-pill ${typePill.cls}`}>{typePill.label}</span>
+                          {Array.isArray(b.vort_add_ons) && b.vort_add_ons.length > 0 && (
+                            <div style={{ fontSize: '0.7rem', color: '#6b7d6f', marginTop: '3px' }}>
+                              +{b.vort_add_ons.map((i) => i.name).join(', ')}
+                            </div>
+                          )}
+                        </td>
+
+                        <td>
+                          <span className={`lm-status-pill ${statusClass}`}>
+                            {String(b.booking_status || 'pending').replaceAll('_', ' ')}
+                          </span>
+                          <div style={{ fontSize: '0.71rem', color: '#708274', marginTop: '4px', whiteSpace: 'nowrap' }}>
+                            ${b.price_snapshot} · {b.booking_payment_type === 'package_credit' ? 'Credit' : b.payment_status} · Cal: {b.google_sync_status || 'n/a'}
+                          </div>
+                        </td>
+
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="lm-icon-actions">
+                            <button
+                              type="button"
+                              className="lm-icon-btn"
+                              onClick={() => {
+                                setEditLocationId(String(b.location_id ?? ''));
+                                setLocationBooking(b);
+                              }}
+                              title="Edit Location"
+                            >
+                              <MapPin size={12} /> Area
+                            </button>
+                            <button
+                              type="button"
+                              className="lm-icon-btn"
+                              onClick={() => {
+                                setEditingBooking(b);
+                                setNewStatus(b.booking_status);
+                                setStatusNotes(b.notes || '');
+                              }}
+                              title="Update Status"
+                            >
+                              <Edit3 size={12} /> Status
+                            </button>
+                            <button
+                              type="button"
+                              className="lm-icon-btn"
+                              onClick={() => {
+                                setReschedulingBooking(b);
+                                setRescheduleStartTime(b.start_time.replace(' ', 'T').slice(0, 16));
+                                setRescheduleEndTime(b.end_time.replace(' ', 'T').slice(0, 16));
+                              }}
+                              title="Reschedule"
+                            >
+                              <Clock size={12} /> Time
+                            </button>
+                            <button
+                              type="button"
+                              className="lm-icon-btn is-danger"
+                              aria-label={`Delete booking ${b.booking_reference}`}
+                              title="Archive booking"
+                              disabled={deleting}
+                              onClick={() => deleteBookings([b.id])}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
-      {!error && lastPage > 1 && (
-        <nav aria-label="Booking pages" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '1rem' }}>
-          <button type="button" className="button button-sm button-outline" disabled={loading || deleting || page <= 1}
+      )}
+
+      {viewMode === 'list' && !error && lastPage > 1 && (
+        <nav aria-label="Booking pages" style={{ display: 'flex', gap: '0.65rem', alignItems: 'center', marginTop: '1rem' }}>
+          <button type="button" className="lm-btn-outline" disabled={loading || deleting || page <= 1}
             onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Page {page} of {lastPage}</span>
-          <button type="button" className="button button-sm button-outline" disabled={loading || deleting || page >= lastPage}
+          <span style={{ fontSize: '0.84rem', color: '#4b5c4f' }}>Page {page} of {lastPage}</span>
+          <button type="button" className="lm-btn-outline" disabled={loading || deleting || page >= lastPage}
             onClick={() => setPage(page + 1)}>Next</button>
         </nav>
       )}
 
+      {/* Location Modal */}
       {locationBooking && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" role="dialog" aria-modal="true" aria-labelledby="booking-location-title"
@@ -561,4 +808,3 @@ export default function AdminBookings({ type = '' }) {
     </div>
   );
 }
-

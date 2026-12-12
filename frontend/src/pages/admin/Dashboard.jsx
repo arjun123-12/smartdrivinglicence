@@ -8,11 +8,8 @@ import {
   CalendarCheck,
   Users,
   UserCheck,
-  Clock,
   ArrowRight,
-  TrendingUp,
-  ShieldAlert,
-  AlertCircle,
+  Calendar,
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -55,115 +52,103 @@ export default function AdminDashboard() {
 
   return (
     <div>
-      {loadError && <p role="alert">{loadError}</p>}
-      <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+      {loadError && <p role="alert" className="alert alert-error">{loadError}</p>}
+
+      <div className="lm-page-head">
         <div>
-          <h2>Operations Dashboard</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-            Live platform metrics, revenue tracking, and dispatch monitoring
+          <h1 className="lm-page-title">Dashboard</h1>
+          <p className="lm-page-sub">
+            Live platform metrics, student activity, and dispatch schedule.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <Link to="/admin/bookings" className="button button-sm button-secondary">
-            Manage Bookings
+        <div className="lm-head-actions">
+          <Link to="/admin/bookings" className="lm-btn-green">
+            <CalendarCheck size={15} /> View Bookings
           </Link>
-          <Link to="/admin/instructors" className="button button-sm button-outline">
-            Instructors & Hours
+          <Link to="/admin/availability" className="lm-btn-outline">
+            <Calendar size={14} /> Bookings Calendar
+          </Link>
+          <Link to="/admin/customers" className="lm-btn-outline">
+            <Users size={14} /> Students
           </Link>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-4" style={{ marginBottom: '2rem' }}>
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div className="flex-between" style={{ marginBottom: '0.25rem' }}>
-            <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-              Total Revenue
-            </span>
-            <DollarSign size={18} color="var(--color-secondary)" />
+      {/* LicenceMate KPI Cards */}
+      <div className="lm-kpi-grid">
+        <div className="lm-kpi-card">
+          <div className="lm-kpi-top">
+            <span className="lm-kpi-icon is-green"><DollarSign size={17} /></span>
+            <div>
+              <div className="lm-kpi-label">Total Revenue</div>
+              <div className="lm-kpi-sub">This Month: ${stats.month_revenue || '0.00'} AUD</div>
+            </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--color-primary)' }}>
-            ${stats.total_revenue || '0.00'} AUD
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-success)', marginTop: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-            <TrendingUp size={12} /> This Month: ${stats.month_revenue || '0.00'} AUD
-          </div>
+          <div className="lm-kpi-value">${stats.total_revenue || '0.00'}</div>
         </div>
 
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div className="flex-between" style={{ marginBottom: '0.25rem' }}>
-            <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-              Upcoming Bookings
-            </span>
-            <CalendarCheck size={18} color="var(--color-success)" />
+        <div className="lm-kpi-card">
+          <div className="lm-kpi-top">
+            <span className="lm-kpi-icon is-green"><CalendarCheck size={17} /></span>
+            <div>
+              <div className="lm-kpi-label">Upcoming Bookings</div>
+              <div className="lm-kpi-sub">All-time: {stats.total_bookings || 0}</div>
+            </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--color-primary)' }}>
-            {stats.upcoming_bookings || 0}
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-            Total all-time: {stats.total_bookings || 0}
-          </div>
+          <div className="lm-kpi-value">{stats.upcoming_bookings || 0}</div>
         </div>
 
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div className="flex-between" style={{ marginBottom: '0.25rem' }}>
-            <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-              Active Instructors
-            </span>
-            <Users size={18} color="var(--color-secondary)" />
+        <div className="lm-kpi-card">
+          <div className="lm-kpi-top">
+            <span className="lm-kpi-icon"><Users size={17} /></span>
+            <div>
+              <div className="lm-kpi-label">Active Instructors</div>
+              <div className="lm-kpi-sub">Serving Greater Adelaide</div>
+            </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--color-primary)' }}>
-            {stats.active_instructors || 0}
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-            Covering Greater Adelaide
-          </div>
+          <div className="lm-kpi-value">{stats.active_instructors || 0}</div>
         </div>
 
-        <div className="card" style={{ padding: '1.25rem' }}>
-          <div className="flex-between" style={{ marginBottom: '0.25rem' }}>
-            <span style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 700 }}>
-              Learners Registered
-            </span>
-            <UserCheck size={18} color="var(--color-accent)" />
+        <div className="lm-kpi-card">
+          <div className="lm-kpi-top">
+            <span className="lm-kpi-icon"><UserCheck size={17} /></span>
+            <div>
+              <div className="lm-kpi-label">Students Registered</div>
+              <div className="lm-kpi-sub">{stats.pending_enquiries || 0} pending enquiries</div>
+            </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--color-primary)' }}>
-            {stats.registered_customers || 0}
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
-            {stats.pending_enquiries || 0} pending contact enquiries
-          </div>
+          <div className="lm-kpi-value">{stats.registered_customers || 0}</div>
         </div>
       </div>
 
-      <div className="grid grid-2" style={{ alignItems: 'start', gap: '2rem' }}>
+      <div className="grid grid-2" style={{ alignItems: 'start', gap: '1.25rem' }}>
         {/* Recent Bookings */}
-        <div className="card" style={{ padding: '1.5rem' }}>
-          <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3 style={{ fontSize: '1.15rem' }}>Recent Bookings</h3>
-            <Link to="/admin/bookings" style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600 }}>
-              View All Bookings <ArrowRight size={12} />
+        <div className="lm-surface" style={{ padding: '1.25rem' }}>
+          <div className="flex-between" style={{ marginBottom: '0.85rem' }}>
+            <h3 style={{ fontSize: '1rem', margin: 0, color: '#132217' }}>Recent Bookings</h3>
+            <Link to="/admin/bookings" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#166534', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              View All <ArrowRight size={13} />
             </Link>
           </div>
 
           {deletion.toolbar}
-          <div className="table-container">
-            <table className="data-table">
+          <div className="lm-table-scroll">
+            <table className="lm-table">
               <thead>
                 <tr>
                   {deletion.header}
                   <th>Ref</th>
-                  <th>Customer</th>
+                  <th>Learner</th>
                   <th>Instructor</th>
                   <th>Service</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  <th style={{ textAlign: 'right' }}>Del</th>
                 </tr>
               </thead>
               <tbody>
                 {recentBookings.length === 0 ? (
                   <tr>
-                    <td colSpan="7" style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>
+                    <td colSpan="7" style={{ textAlign: 'center', color: '#6b7d6f' }}>
                       No recent bookings.
                     </td>
                   </tr>
@@ -171,16 +156,16 @@ export default function AdminDashboard() {
                   safeArray(recentBookings).map((b) => (
                     <tr key={b.id}>
                       {deletion.cell(b)}
-                      <td style={{ fontWeight: 700 }}>{b.booking_reference}</td>
-                      <td>{b.customer?.name}</td>
+                      <td><span className="lm-booking-code">{String(b.booking_reference || '').slice(-8).toLowerCase()}</span></td>
+                      <td style={{ fontWeight: 600 }}>{b.customer?.name}</td>
                       <td>{b.instructor?.name ?? b.instructor_name_snapshot}</td>
                       <td>{b.service_type?.name}</td>
                       <td>
-                        <span className={`badge ${b.booking_status === 'confirmed' ? 'badge-success' : b.booking_status === 'cancelled' ? 'badge-danger' : 'badge-warning'}`}>
+                        <span className={`lm-status-pill ${b.booking_status === 'confirmed' ? 'is-confirmed' : b.booking_status === 'cancelled' ? 'is-cancelled' : 'is-pending'}`}>
                           {b.booking_status}
                         </span>
                       </td>
-                      <td>{deletion.button(b)}</td>
+                      <td style={{ textAlign: 'right' }}>{deletion.button(b)}</td>
                     </tr>
                   ))
                 )}
@@ -190,37 +175,39 @@ export default function AdminDashboard() {
         </div>
 
         {/* Audit Log Feed */}
-        <div className="card" style={{ padding: '1.5rem' }}>
-          <div className="flex-between" style={{ marginBottom: '1rem' }}>
-            <h3 style={{ fontSize: '1.15rem' }}>Recent Audit Activity</h3>
-            <Link to="/admin/settings" style={{ fontSize: 'var(--font-size-xs)', fontWeight: 600 }}>
-              Full Audit Trail <ArrowRight size={12} />
+        <div className="lm-surface" style={{ padding: '1.25rem' }}>
+          <div className="flex-between" style={{ marginBottom: '0.85rem' }}>
+            <h3 style={{ fontSize: '1rem', margin: 0, color: '#132217' }}>Recent Activity</h3>
+            <Link to="/admin/settings" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#166534', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              Full Audit Trail <ArrowRight size={13} />
             </Link>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
             {safeArray(recentLogs).map((log) => (
               <div
                 key={log.id}
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  padding: '0.75rem',
-                  backgroundColor: 'var(--color-surface-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--font-size-xs)',
+                  alignItems: 'center',
+                  padding: '0.7rem 0.85rem',
+                  backgroundColor: '#f7faf7',
+                  border: '1px solid #ebf0eb',
+                  borderRadius: '10px',
+                  fontSize: '0.78rem',
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 700, color: 'var(--color-primary)' }}>
+                  <div style={{ fontWeight: 700, color: '#166534' }}>
                     {log.action ? String(log.action).replaceAll('_', ' ').toUpperCase() : 'AUDIT ACTION'}
                   </div>
-                  <div style={{ color: 'var(--color-text-muted)' }}>
-                    Entity: {log.entity_type} {log.entity_id ? `#${log.entity_id}` : ''} | By: {log.user?.name || 'System / Guest'}
+                  <div style={{ color: '#647569' }}>
+                    {log.entity_type} {log.entity_id ? `#${log.entity_id}` : ''} · By: {log.user?.name || 'System / Guest'}
                   </div>
                 </div>
-                <div style={{ color: 'var(--color-text-muted)', textAlign: 'right' }}>
-                  {new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                <div style={{ color: '#7c8d80', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  {new Date(log.created_at).toLocaleTimeString('en-AU', { hour: '2-digit', minute: '2-digit' })}
                 </div>
               </div>
             ))}
@@ -230,4 +217,3 @@ export default function AdminDashboard() {
     </div>
   );
 }
-

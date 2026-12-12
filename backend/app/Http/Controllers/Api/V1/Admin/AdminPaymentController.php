@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Payment;
 use App\Models\Refund;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,11 +22,61 @@ class AdminPaymentController extends Controller
             $query->where('payment_status', $request->input('status'));
         }
 
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $now = Carbon::now($tz);
+        $monthStart = $now->copy()->startOfMonth()->utc();
+        $fyStartYear = $now->month >= 7 ? $now->year : $now->year - 1;
+        $fyStart = Carbon::create($fyStartYear, 7, 1, 0, 0, 0, $tz)->utc();
+
+        $succeededBase = Payment::whereNull('admin_deleted_at')
+            ->where('payment_status', 'succeeded');
+
+        $allTimeEarnings = (float) (clone $succeededBase)->sum('amount');
+        $thisMonthTotal = (float) (clone $succeededBase)->where('paid_at', '>=', $monthStart)->sum('amount');
+        $paidThisFy = (float) (clone $succeededBase)->where('paid_at', '>=', $fyStart)->sum('amount');
+        $latestPayment = (clone $succeededBase)->orderByDesc('paid_at')->orderByDesc('id')->first(['amount', 'paid_at', 'payment_reference']);
+
+        // Build 12-month monthly earnings chart series
+        $seriesStart = $now->copy()->subMonths(11)->startOfMonth()->utc();
+        $recentRows = (clone $succeededBase)
+            ->where('paid_at', '>=', $seriesStart)
+            ->get(['amount', 'paid_at']);
+
+        $buckets = [];
+        for ($i = 11; $i >= 0; $i--) {
+            $m = $now->copy()->subMonths($i);
+            $buckets[$m->format('Y-m')] = [
+                'month' => $m->format('M Y'),
+                'short' => $m->format('M'),
+                'total' => 0.0,
+            ];
+        }
+        foreach ($recentRows as $row) {
+            if ($row->paid_at) {
+                $key = Carbon::parse($row->paid_at)->timezone($tz)->format('Y-m');
+                if (isset($buckets[$key])) {
+                    $buckets[$key]['total'] = round($buckets[$key]['total'] + (float) $row->amount, 2);
+                }
+            }
+        }
+
         $payments = $query->orderBy('created_at', 'desc')->paginate(15);
 
         return response()->json([
             'status' => 'success',
             'data' => $payments,
+            'summary' => [
+                'this_month' => round($thisMonthTotal, 2),
+                'latest_payment' => $latestPayment ? [
+                    'amount' => round((float) $latestPayment->amount, 2),
+                    'paid_at' => optional($latestPayment->paid_at)->toIso8601String(),
+                    'reference' => $latestPayment->payment_reference,
+                ] : null,
+                'paid_this_fy' => round($paidThisFy, 2),
+                'fy_label' => 'FY ' . $fyStartYear . '/' . substr((string) ($fyStartYear + 1), -2),
+                'all_time_earnings' => round($allTimeEarnings, 2),
+                'monthly_series' => array_values($buckets),
+            ],
         ]);
     }
 

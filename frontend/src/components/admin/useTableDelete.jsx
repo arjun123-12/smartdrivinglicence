@@ -86,6 +86,18 @@ export default function useTableDelete(rows, resource, reload, { eligible = () =
           }} />
       </td>
     ),
+    isSelected: (id) => selected.includes(id),
+    toggle: (id) => {
+      setSelection((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+    },
+    checkbox: (row) => (
+      <input type="checkbox" aria-label={`Select record ${row.name || row.payment_reference || row.booking_reference || row.id}`}
+        checked={selected.includes(row.id)} disabled={busy || loading || !eligible(row)}
+        onChange={(event) => {
+          const checked = event.target.checked;
+          setSelection((current) => checked ? [...current, row.id] : current.filter((id) => id !== row.id));
+        }} />
+    ),
     button: (row) => (
       <button type="button" className="button button-sm button-danger"
         aria-label={`Delete ${row.name || row.payment_reference || row.booking_reference || row.id}`}

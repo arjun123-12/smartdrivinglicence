@@ -1,0 +1,997 @@
+/* ==========================================================================
+   A1 Smart Driving — LicenceMate-Style Admin Console UI
+   ========================================================================== */
+
+.lm-admin-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #f6f8f6;
+}
+
+.lm-admin-body {
+  display: flex;
+  flex: 1;
+  min-height: calc(100vh - var(--header-height, 68px));
+}
+
+/* Collapsible Left Navigation Rail */
+.lm-sidebar {
+  width: 244px;
+  background: #ffffff;
+  border-right: 1px solid #e6ece6;
+  padding: 0.85rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  transition: width 0.2s ease, padding 0.2s ease;
+  position: sticky;
+  top: 0;
+  height: calc(100vh - var(--header-height, 68px));
+  z-index: 20;
+}
+
+.lm-sidebar.is-collapsed {
+  width: 66px;
+  padding: 0.85rem 0.45rem;
+  align-items: center;
+}
+
+.lm-sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.35rem 0.75rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid #eef2ee;
+  width: 100%;
+}
+
+.lm-sidebar.is-collapsed .lm-sidebar-top {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.lm-sidebar-identity {
+  min-width: 0;
+}
+
+.lm-sidebar-role-badge {
+  display: inline-block;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: #ebf5ee;
+  color: #166534;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lm-sidebar-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #0d2645;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 0.25rem;
+}
+
+.lm-rail-toggle {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #e2e8e2;
+  background: #ffffff;
+  color: #526356;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.lm-rail-toggle:hover {
+  background: #eff6f0;
+  border-color: #b7d7bf;
+  color: #166534;
+}
+
+.lm-nav-scroll {
+  flex: 1;
+  overflow-y: auto;
+  width: 100%;
+  scrollbar-width: thin;
+}
+
+.lm-nav-group-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #829386;
+  padding: 0.65rem 0.7rem 0.25rem;
+}
+
+.lm-sidebar.is-collapsed .lm-nav-group-label {
+  display: none;
+}
+
+.lm-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.lm-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+  padding: 0.56rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #3f5044;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lm-sidebar.is-collapsed .lm-nav-link {
+  justify-content: center;
+  padding: 0.62rem;
+}
+
+.lm-sidebar.is-collapsed .lm-nav-link span {
+  display: none;
+}
+
+.lm-nav-link svg {
+  flex-shrink: 0;
+  color: #6b7d6f;
+}
+
+.lm-nav-link:hover {
+  background: #f2f7f3;
+  color: #0d2645;
+}
+
+.lm-nav-link.active {
+  background: #e9f6ec;
+  color: #146c2e;
+  font-weight: 700;
+}
+
+.lm-nav-link.active svg {
+  color: #16a34a;
+}
+
+.lm-sidebar-foot {
+  width: 100%;
+  padding-top: 0.65rem;
+  border-top: 1px solid #eef2ee;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* Main Workspace Canvas */
+.lm-admin-main {
+  flex: 1;
+  min-width: 0;
+  padding: clamp(1.1rem, 2.5vw, 2rem) clamp(1rem, 2.8vw, 2.35rem);
+  overflow-x: hidden;
+}
+
+.lm-page {
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+.lm-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.15rem;
+}
+
+.lm-page-title {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #132217;
+}
+
+.lm-page-sub {
+  margin: 0.2rem 0 0;
+  font-size: 0.84rem;
+  color: #647569;
+}
+
+.lm-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* LicenceMate Green Primary Action Button */
+.lm-btn-green {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 38px;
+  padding: 0 0.95rem;
+  border: none;
+  border-radius: 9px;
+  background: #2f8540;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.lm-btn-green:hover:not(:disabled) {
+  background: #246c33;
+}
+
+.lm-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  height: 36px;
+  padding: 0 0.85rem;
+  border: 1px solid #d9e2da;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #2c3e31;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.lm-btn-outline:hover:not(:disabled) {
+  border-color: #9ec5a8;
+  background: #f5faf6;
+}
+
+/* Segmented List / Calendar Toggle */
+.lm-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid #dde6de;
+  background: #ffffff;
+  gap: 2px;
+}
+
+.lm-segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 30px;
+  padding: 0 0.78rem;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #5b6d60;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lm-segmented-btn.is-active {
+  background: #f0f4f0;
+  color: #132217;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* Underline Tabs (Upcoming Bookings / Pending Proposals / Booking History) */
+.lm-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  border-bottom: 1px solid #e2e8e2;
+  margin-bottom: 1.15rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lm-tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  padding: 0.7rem 0.15rem;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #6b7d6f;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.lm-tab-btn:hover {
+  color: #132217;
+}
+
+.lm-tab-btn.is-active {
+  color: #166534;
+}
+
+.lm-tab-btn.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: #2f8540;
+  border-radius: 2px;
+}
+
+.lm-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.lm-tab-count.is-neutral {
+  background: #e5ebe6;
+  color: #3f5044;
+}
+
+/* Filter Strip */
+.lm-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.lm-search-input-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.lm-search-input-wrap svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #7c8d80;
+  pointer-events: none;
+}
+
+.lm-search-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 0.85rem 0 2.2rem;
+  border: 1px solid #dce4dc;
+  border-radius: 9px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.84rem;
+  color: #132217;
+}
+
+.lm-search-input:focus {
+  outline: none;
+  border-color: #2f8540;
+  box-shadow: 0 0 0 3px rgba(47, 133, 64, 0.12);
+}
+
+.lm-select {
+  height: 38px;
+  padding: 0 0.75rem;
+  border: 1px solid #dce4dc;
+  border-radius: 9px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #2c3e31;
+}
+
+/* Surface Panel & LicenceMate Table */
+.lm-surface {
+  background: #ffffff;
+  border: 1px solid #e4ebe4;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(16, 40, 24, 0.03);
+  overflow: hidden;
+}
+
+.lm-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.lm-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.lm-table th {
+  padding: 0.78rem 1rem;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #77877a;
+  background: #fbfdfb;
+  border-bottom: 1px solid #ebf0eb;
+  white-space: nowrap;
+}
+
+.lm-table td {
+  padding: 0.95rem 1rem;
+  border-bottom: 1px solid #eff3ef;
+  font-size: 0.84rem;
+  color: #1c2c20;
+  vertical-align: middle;
+}
+
+.lm-table tbody tr:hover {
+  background: #fafcfa;
+}
+
+.lm-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.lm-booking-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #36473a;
+}
+
+.lm-booking-subref {
+  display: block;
+  font-size: 0.68rem;
+  color: #829386;
+  margin-top: 2px;
+}
+
+/* Learner Cell with Mint Avatar & Status Chips */
+.lm-learner-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.72rem;
+  min-width: 215px;
+}
+
+.lm-avatar-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #e1f3e5;
+  color: #166534;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.84rem;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.lm-learner-name {
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: #132217;
+  line-height: 1.25;
+}
+
+.lm-learner-phone {
+  font-size: 0.75rem;
+  color: #708274;
+  margin-top: 1px;
+}
+
+.lm-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.38rem;
+}
+
+/* Soft Rounded Pills matching LicenceMate */
+.lm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.16rem 0.56rem;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.lm-pill--mint {
+  background: #dff3e4;
+  color: #166534;
+}
+
+.lm-pill--blue {
+  background: #e6effe;
+  color: #1d4ed8;
+}
+
+.lm-pill--violet {
+  background: #efeaff;
+  color: #6d28d9;
+}
+
+.lm-pill--amber {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.lm-pill--rose {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.lm-pill--neutral {
+  background: #f1f4f1;
+  color: #4b5c4f;
+}
+
+.lm-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.lm-status-pill.is-confirmed {
+  background: #dcf4e2;
+  color: #15622c;
+}
+
+.lm-status-pill.is-booked,
+.lm-status-pill.is-in_progress {
+  background: #e2f5ec;
+  color: #0f766e;
+}
+
+.lm-status-pill.is-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.lm-status-pill.is-completed {
+  background: #e6effe;
+  color: #1e40af;
+}
+
+.lm-status-pill.is-cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.lm-icon-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  justify-content: flex-end;
+}
+
+.lm-icon-btn {
+  height: 30px;
+  padding: 0 0.55rem;
+  border-radius: 7px;
+  border: 1px solid #e2e8e2;
+  background: #ffffff;
+  color: #3f5044;
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.lm-icon-btn:hover:not(:disabled) {
+  border-color: #9ec5a8;
+  background: #f4faf5;
+  color: #146c2e;
+}
+
+.lm-icon-btn.is-danger:hover:not(:disabled) {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+/* Students Row List (Screenshot 2) */
+.lm-student-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.lm-student-row {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1.1fr) minmax(260px, 2fr) auto auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.2rem;
+  border-bottom: 1px solid #eff3ef;
+  transition: background-color 0.15s ease;
+}
+
+.lm-student-row:hover {
+  background: #fafcfa;
+}
+
+.lm-student-row:last-child {
+  border-bottom: none;
+}
+
+.lm-student-ident {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+}
+
+.lm-student-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.lm-next-lesson {
+  text-align: right;
+  min-width: 105px;
+}
+
+.lm-next-lesson small {
+  display: block;
+  font-size: 0.71rem;
+  color: #7c8d80;
+}
+
+.lm-next-lesson strong {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #132217;
+}
+
+@media (max-width: 960px) {
+  .lm-student-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .lm-student-badges {
+    grid-column: 1 / -1;
+  }
+  .lm-next-lesson {
+    text-align: left;
+  }
+}
+
+/* Weekly Bookings Calendar Grid (Screenshot 3) */
+.lm-cal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.lm-cal-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #ffffff;
+  border: 1px solid #dde6de;
+  border-radius: 9px;
+  padding: 2px;
+}
+
+.lm-cal-nav-btn {
+  height: 30px;
+  padding: 0 0.65rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #2c3e31;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lm-cal-nav-btn:hover {
+  background: #f0f5f1;
+}
+
+.lm-week-grid-wrap {
+  background: #ffffff;
+  border: 1px solid #e4ebe4;
+  border-radius: 14px;
+  overflow-x: auto;
+}
+
+.lm-week-grid {
+  min-width: 820px;
+  display: grid;
+  grid-template-columns: 74px repeat(7, minmax(0, 1fr));
+}
+
+.lm-week-head-cell {
+  padding: 0.65rem 0.5rem;
+  text-align: center;
+  border-bottom: 1px solid #e6ece6;
+  border-left: 1px solid #eff3ef;
+  background: #fbfdfb;
+}
+
+.lm-week-head-cell.is-today {
+  background: #ecf7ef;
+}
+
+.lm-week-head-cell small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #6d7f71;
+}
+
+.lm-week-head-cell strong {
+  font-size: 0.92rem;
+  color: #132217;
+}
+
+.lm-week-head-cell.is-today small,
+.lm-week-head-cell.is-today strong {
+  color: #166534;
+}
+
+.lm-week-time-col {
+  border-bottom: 1px solid #f1f5f1;
+  padding: 0.45rem 0.5rem 0.45rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #7c8d80;
+  height: 54px;
+}
+
+.lm-week-slot-cell {
+  border-left: 1px solid #f0f4f0;
+  border-bottom: 1px solid #f2f5f2;
+  padding: 3px 4px;
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.lm-week-slot-cell.is-off-hours {
+  background: #f9faf9;
+}
+
+.lm-cal-event {
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  line-height: 1.25;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.lm-cal-event.is-booking {
+  background: #c8ebd1;
+  border-color: #9cd9ad;
+  color: #114521;
+}
+
+.lm-cal-event.is-blocked {
+  background: #f5dada;
+  border-color: #eababa;
+  color: #7b2727;
+}
+
+.lm-cal-event strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+.lm-cal-event span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.88;
+}
+
+/* Payouts / Earnings KPI Cards & Chart (Screenshot 4) */
+.lm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 1024px) {
+  .lm-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .lm-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lm-kpi-card {
+  background: #ffffff;
+  border: 1px solid #e4ebe4;
+  border-radius: 14px;
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.lm-kpi-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.lm-kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #eef4ff;
+  color: #2563eb;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lm-kpi-icon.is-green {
+  background: #e6f6eb;
+  color: #16a34a;
+}
+
+.lm-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #5b6d60;
+}
+
+.lm-kpi-sub {
+  font-size: 0.72rem;
+  color: #829386;
+}
+
+.lm-kpi-value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #132217;
+  line-height: 1.1;
+}
+
+.lm-chart-card {
+  background: #ffffff;
+  border: 1px solid #e4ebe4;
+  border-radius: 14px;
+  padding: 1.25rem 1.35rem;
+  margin-bottom: 1.25rem;
+}
+
+.lm-chart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.lm-chart-head h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #132217;
+}
+
+.lm-chart-head p {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: #708274;
+}
+
+@media (max-width: 768px) {
+  .lm-admin-body {
+    flex-direction: column;
+  }
+
+  .lm-sidebar,
+  .lm-sidebar.is-collapsed {
+    position: static;
+    width: 100%;
+    height: auto;
+    border-right: none;
+    border-bottom: 1px solid #e6ece6;
+    align-items: stretch;
+    padding: 0.65rem 0.85rem;
+  }
+
+  .lm-sidebar.is-collapsed .lm-nav-link span {
+    display: inline;
+  }
+
+  .lm-rail-toggle {
+    display: none;
+  }
+
+  .lm-nav-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .lm-nav-group-label,
+  .lm-sidebar-foot {
+    display: none;
+  }
+}

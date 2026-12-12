@@ -22,43 +22,150 @@ class AdminBookingController extends Controller
         $request->validate([
             'type' => 'nullable|in:lesson,vort',
             'location_id' => 'nullable|integer|exists:locations,id',
+            'tab' => 'nullable|in:upcoming,pending,history,all',
+            'per_page' => 'nullable|integer|min:5|max:100',
+            'start_from' => 'nullable|date',
+            'start_to' => 'nullable|date',
         ]);
 
-        $query = Booking::with(['customer', 'instructor', 'serviceType', 'package', 'customerPackage', 'location', 'latestPayment', 'emailLogs'])
-            ->whereNull('admin_deleted_at');
+        $baseQuery = Booking::whereNull('admin_deleted_at');
 
         if ($request->filled('type')) {
-            $query->whereHas('serviceType', fn ($service) => $service->where('is_test', $request->input('type') === 'vort'));
+            $baseQuery->whereHas('serviceType', fn ($service) => $service->where('is_test', $request->input('type') === 'vort'));
         }
 
         if ($request->filled('location_id')) {
-            $query->where('location_id', $request->input('location_id'));
+            $baseQuery->where('location_id', $request->input('location_id'));
         }
+
+        if ($request->filled('instructor_id')) {
+            $baseQuery->where('instructor_id', $request->input('instructor_id'));
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $baseQuery->where(function ($q) use ($search) {
+                $q->where('booking_reference', 'like', "%{$search}%")
+                  ->orWhere('pickup_address', 'like', "%{$search}%")
+                  ->orWhereHas('customer', function ($cq) use ($search) {
+                      $cq->where('name', 'like', "%{$search}%")
+                         ->orWhere('email', 'like', "%{$search}%")
+                         ->orWhere('phone', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $now = now();
+        $tabCounts = [
+            'upcoming' => (clone $baseQuery)
+                ->where('start_time', '>=', $now)
+                ->whereNotIn('booking_status', ['cancelled', 'completed', 'pending'])
+                ->count(),
+            'pending' => (clone $baseQuery)
+                ->where('booking_status', 'pending')
+                ->count(),
+            'history' => (clone $baseQuery)
+                ->where(function ($q) use ($now) {
+                    $q->whereIn('booking_status', ['completed', 'cancelled'])
+                      ->orWhere(function ($past) use ($now) {
+                          $past->where('start_time', '<', $now)
+                               ->where('booking_status', '!=', 'pending');
+                      });
+                })
+                ->count(),
+            'total' => (clone $baseQuery)->count(),
+        ];
+
+        $query = (clone $baseQuery)->with([
+            'customer.customerPackages',
+            'instructor',
+            'serviceType',
+            'package',
+            'customerPackage',
+            'location',
+            'latestPayment',
+            'emailLogs',
+        ]);
 
         if ($request->filled('status')) {
             $query->where('booking_status', $request->input('status'));
         }
 
-        if ($request->filled('instructor_id')) {
-            $query->where('instructor_id', $request->input('instructor_id'));
+        $tab = $request->input('tab', 'all');
+        if ($tab === 'upcoming') {
+            $query->where('start_time', '>=', $now)
+                ->whereNotIn('booking_status', ['cancelled', 'completed', 'pending'])
+                ->orderBy('start_time')
+                ->orderBy('id');
+        } elseif ($tab === 'pending') {
+            $query->where('booking_status', 'pending')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id');
+        } elseif ($tab === 'history') {
+            $query->where(function ($q) use ($now) {
+                $q->whereIn('booking_status', ['completed', 'cancelled'])
+                  ->orWhere(function ($past) use ($now) {
+                      $past->where('start_time', '<', $now)
+                           ->where('booking_status', '!=', 'pending');
+                  });
+            })->orderByDesc('start_time')->orderByDesc('id');
+        } else {
+            $query->orderByDesc('start_time')->orderByDesc('id');
         }
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('booking_reference', 'like', "%{$search}%")
-                  ->orWhereHas('customer', function ($cq) use ($search) {
-                      $cq->where('name', 'like', "%{$search}%")
-                         ->orWhere('email', 'like', "%{$search}%");
-                  });
+        if ($request->filled('start_from')) {
+            $query->where('start_time', '>=', Carbon::parse($request->input('start_from'))->startOfDay());
+        }
+        if ($request->filled('start_to')) {
+            $query->where('start_time', '<=', Carbon::parse($request->input('start_to'))->endOfDay());
+        }
+
+        $perPage = (int) $request->input('per_page', 15);
+        $bookings = $query->paginate($perPage);
+
+        // Batch compute learner stats for crisp LicenceMate badges
+        $customerIds = $bookings->getCollection()
+            ->pluck('customer_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($customerIds->isNotEmpty()) {
+            $upcomingMap = Booking::whereNull('admin_deleted_at')
+                ->whereIn('customer_id', $customerIds)
+                ->where('start_time', '>=', $now)
+                ->whereNotIn('booking_status', ['cancelled', 'completed'])
+                ->selectRaw('customer_id, COUNT(*) as cnt')
+                ->groupBy('customer_id')
+                ->pluck('cnt', 'customer_id');
+
+            $totalMap = Booking::whereNull('admin_deleted_at')
+                ->whereIn('customer_id', $customerIds)
+                ->where('booking_status', '!=', 'cancelled')
+                ->selectRaw('customer_id, COUNT(*) as cnt')
+                ->groupBy('customer_id')
+                ->pluck('cnt', 'customer_id');
+
+            $bookings->getCollection()->transform(function (Booking $b) use ($upcomingMap, $totalMap) {
+                $cid = $b->customer_id;
+                $pkgs = $b->customer?->customerPackages ?? collect();
+                $remainingMins = (int) $pkgs->sum(fn ($p) => $p->remainingMinutes());
+                $totalBookings = (int) ($totalMap[$cid] ?? 0);
+
+                $b->setAttribute('learner_meta', [
+                    'upcoming_bookings_count' => (int) ($upcomingMap[$cid] ?? 0),
+                    'total_bookings_count' => $totalBookings,
+                    'remaining_hours' => round($remainingMins / 60, 1),
+                    'is_first_lesson' => $totalBookings <= 1,
+                ]);
+                return $b;
             });
         }
-
-        $bookings = $query->orderByDesc('start_time')->orderByDesc('id')->paginate(15);
 
         return response()->json([
             'status' => 'success',
             'data' => $bookings,
+            'tab_counts' => $tabCounts,
         ]);
     }
 

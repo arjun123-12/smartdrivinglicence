@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\CustomerPackage;
 use App\Models\EmailLog;
 use App\Models\User;
@@ -29,13 +30,49 @@ class AdminCustomerController extends Controller
             });
         }
 
-        $customers = $query->orderBy('created_at', 'desc')->paginate(15);
-        $customers->getCollection()->transform(function (User $customer) {
+        $customers = $query->orderBy('created_at', 'desc')->paginate(20);
+        $now = now();
+
+        $customerIds = $customers->getCollection()->pluck('id')->all();
+        $bookingStats = [];
+        if (!empty($customerIds)) {
+            $relevantBookings = Booking::with('serviceType:id,is_test,name')
+                ->whereNull('admin_deleted_at')
+                ->whereIn('customer_id', $customerIds)
+                ->where('booking_status', '!=', 'cancelled')
+                ->get(['id', 'customer_id', 'service_type_id', 'start_time', 'end_time', 'booking_status']);
+
+            foreach ($relevantBookings->groupBy('customer_id') as $cid => $rows) {
+                $upcoming = $rows->filter(fn ($r) => $r->start_time && $r->start_time >= $now && $r->booking_status !== 'completed')
+                    ->sortBy('start_time');
+                $completed = $rows->filter(fn ($r) => $r->booking_status === 'completed' || ($r->end_time && $r->end_time < $now));
+                $completedMins = (int) $completed->sum(function ($r) {
+                    return ($r->start_time && $r->end_time)
+                        ? max(0, $r->start_time->diffInMinutes($r->end_time))
+                        : 60;
+                });
+
+                $bookingStats[$cid] = [
+                    'upcoming_count' => $upcoming->count(),
+                    'next_lesson_at' => optional($upcoming->first()?->start_time)->toIso8601String(),
+                    'completed_hours' => round($completedMins / 60, 1),
+                    'has_vort_test' => $rows->contains(fn ($r) => (bool) ($r->serviceType?->is_test)),
+                ];
+            }
+        }
+
+        $customers->getCollection()->transform(function (User $customer) use ($bookingStats) {
             $pkgs = $customer->customerPackages;
             $purchasedMins = (int) $pkgs->sum('purchased_minutes');
             $consumedMins = (int) $pkgs->sum('consumed_minutes');
             $reservedMins = (int) $pkgs->sum('reserved_minutes');
             $remainingMins = (int) $pkgs->sum(fn (CustomerPackage $p) => $p->remainingMinutes());
+            $bStat = $bookingStats[$customer->id] ?? [
+                'upcoming_count' => 0,
+                'next_lesson_at' => null,
+                'completed_hours' => 0,
+                'has_vort_test' => false,
+            ];
 
             $customer->setAttribute('package_summary', [
                 'packages_count' => $pkgs->count(),
@@ -44,13 +81,26 @@ class AdminCustomerController extends Controller
                 'reserved_hours' => round($reservedMins / 60, 2),
                 'remaining_hours' => round($remainingMins / 60, 2),
             ]);
+            $customer->setAttribute('upcoming_bookings_count', $bStat['upcoming_count']);
+            $customer->setAttribute('next_lesson_at', $bStat['next_lesson_at']);
+            $customer->setAttribute('completed_hours', max($bStat['completed_hours'], round($consumedMins / 60, 1)));
+            $customer->setAttribute('has_vort_test', $bStat['has_vort_test']);
 
             return $customer;
         });
 
+        $totalStudents = User::where('role', 'customer')->whereNull('admin_deleted_at')->count();
+        $totalRemainingMins = CustomerPackage::where('status', 'active')
+            ->get(['purchased_minutes', 'consumed_minutes', 'reserved_minutes', 'released_minutes'])
+            ->sum(fn (CustomerPackage $p) => $p->remainingMinutes());
+
         return response()->json([
             'status' => 'success',
             'data' => $customers,
+            'totals' => [
+                'total_students' => $totalStudents,
+                'total_hours_left' => round($totalRemainingMins / 60, 1),
+            ],
         ]);
     }
 

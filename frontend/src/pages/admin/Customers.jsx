@@ -3,10 +3,27 @@ import adminService from '../../services/adminService';
 import useTableDelete from '../../components/admin/useTableDelete';
 import api from '../../services/api';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { Search, UserCheck, Eye, Power, RefreshCw } from 'lucide-react';
+import { Search, Eye, Power, RefreshCw, Check, Calendar, Clock } from 'lucide-react';
+
+function formatNextLessonDate(dateStr) {
+  if (!dateStr) return '—';
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-AU', {
+    timeZone: 'Australia/Adelaide',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+}
+
+function getInitial(name = '') {
+  return String(name || 'S').trim().slice(0, 1).toUpperCase();
+}
 
 export default function AdminCustomers() {
   const [customers, setCustomers] = useState([]);
+  const [totals, setTotals] = useState({ total_students: 0, total_hours_left: 0 });
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [viewCustomerData, setViewCustomerData] = useState(null);
@@ -25,7 +42,14 @@ export default function AdminCustomers() {
     setLoading(true);
     try {
       const { data } = await api.get('/admin/customers', { skipDemoAuth: true, params: { search } });
-      setCustomers(extractArray(data));
+      const list = extractArray(data);
+      setCustomers(list);
+      if (data?.totals) {
+        setTotals(data.totals);
+      } else {
+        const hrs = list.reduce((sum, c) => sum + Number(c?.package_summary?.remaining_hours || 0), 0);
+        setTotals({ total_students: list.length, total_hours_left: Math.round(hrs * 10) / 10 });
+      }
     } catch {
       setCustomers([]);
     } finally {
@@ -103,117 +127,123 @@ export default function AdminCustomers() {
 
   return (
     <div>
-      <div className="flex-between" style={{ marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+      {/* LicenceMate Students Page Header */}
+      <div className="lm-page-head">
         <div>
-          <h2>Customer & Learner Registry</h2>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--font-size-sm)', margin: 0 }}>
-            Registered learner drivers, licence details, and booking logs
+          <h1 className="lm-page-title">Students</h1>
+          <p className="lm-page-sub">
+            {totals.total_students} student{totals.total_students === 1 ? '' : 's'} &middot; {totals.total_hours_left} hours left across them
           </p>
         </div>
-        <button onClick={loadCustomers} className="button button-sm button-outline">
-          <RefreshCw size={14} /> Refresh Records
-        </button>
-      </div>
 
-      {/* Search */}
-      <div className="card" style={{ padding: '1rem', marginBottom: '1.5rem', backgroundColor: 'var(--color-surface-subtle)' }}>
-        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '0.75rem', maxWidth: '500px' }}>
-          <input
-            type="text"
-            className="form-control"
-            placeholder="Search learner name, email, or mobile..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <button type="submit" className="button button-primary">
-            <Search size={16} /> Search
+        <form onSubmit={handleSearchSubmit} className="lm-head-actions">
+          <div className="lm-search-input-wrap" style={{ minWidth: '240px' }}>
+            <Search size={15} />
+            <input
+              type="text"
+              className="lm-search-input"
+              placeholder="Search student name, email, phone..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <button type="submit" className="lm-btn-green">Search</button>
+          <button type="button" onClick={loadCustomers} className="lm-btn-outline">
+            <RefreshCw size={14} /> Refresh
           </button>
         </form>
       </div>
 
       {deletion.toolbar}
-      <div className="card" style={{ overflow: 'hidden' }}>
-        <div className="table-container">
-          <table className="data-table">
-            <thead>
-              <tr>
-                {deletion.header}
-                <th>Customer Name</th>
-                <th>Contact</th>
-                <th>Licence Stage</th>
-                <th>Suburb</th>
-                <th>Package Credits</th>
-                <th>Bookings Count</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan="9" style={{ textAlign: 'center', padding: '2rem' }}>
-                    <div className="loading-spinner" style={{ margin: '0 auto' }} />
-                  </td>
-                </tr>
-              ) : safeArray(customers).length === 0 ? (
-                <tr>
-                  <td colSpan="9" style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '2rem' }}>
-                    No customer accounts found.
-                  </td>
-                </tr>
-              ) : (
-                safeArray(customers).map((c) => (
-                  <tr key={c.id}>
-                    {deletion.cell(c)}
-                    <td style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{c.name}</td>
-                    <td>
-                      <div>{c.email}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{c.phone || 'No phone'}</div>
-                    </td>
-                    <td>
-                      <span className="badge badge-info" style={{ textTransform: 'capitalize' }}>
-                        {c.customer_profile?.licence_type || 'Learner'}
-                      </span>
-                    </td>
-                    <td>{c.customer_profile?.suburb || 'Adelaide'}</td>
-                    <td style={{ fontSize: 'var(--font-size-xs)' }}>
-                      {c.package_summary?.packages_count > 0 ? (
-                        <div>
-                          <strong>{c.package_summary.remaining_hours}h left</strong>
-                          <div style={{ color: 'var(--color-text-muted)' }}>
-                            {c.package_summary.purchased_hours}h total · {c.package_summary.used_hours}h used · {c.package_summary.reserved_hours}h res.
-                          </div>
-                        </div>
-                      ) : (
-                        <span style={{ color: 'var(--color-text-muted)' }}>No packages</span>
-                      )}
-                    </td>
-                    <td style={{ fontWeight: 700 }}>{c.bookings_count} lessons/tests</td>
-                    <td>
-                      <span className={`badge ${c.is_active ? 'badge-success' : 'badge-danger'}`}>
-                        {c.is_active ? 'Active' : 'Blocked'}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      {deletion.button(c)}
-                      <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                        <button onClick={() => openCustomerView(c.id)} className="button button-sm button-outline">
-                          <Eye size={14} /> View
-                        </button>
-                        <button onClick={() => handleToggle(c.id)} className="button button-sm button-outline" title="Toggle Active">
-                          <Power size={14} />
-                        </button>
+
+      {/* LicenceMate Students List Surface */}
+      <div className="lm-surface">
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '2.5rem' }}>
+            <div className="loading-spinner" style={{ margin: '0 auto' }} />
+          </div>
+        ) : safeArray(customers).length === 0 ? (
+          <div style={{ textAlign: 'center', color: '#6b7d6f', padding: '2.5rem' }}>
+            No student accounts found.
+          </div>
+        ) : (
+          <div className="lm-student-list">
+            {safeArray(customers).map((c) => {
+              const completedHrs = Number(c.completed_hours || c.package_summary?.used_hours || 0);
+              const upcomingCnt = Number(c.upcoming_bookings_count || 0);
+              const hoursLeft = Number(c.package_summary?.remaining_hours || 0);
+
+              return (
+                <div key={c.id} className="lm-student-row">
+                  <div style={{ display: 'inline-flex', alignItems: 'center' }}>
+                    {deletion.checkbox(c)}
+                  </div>
+
+                  <div className="lm-student-ident">
+                    <span className="lm-avatar-circle" style={{ width: '38px', height: '38px' }}>
+                      {getInitial(c.name)}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="lm-learner-name">{c.name}</div>
+                      <div className="lm-learner-phone" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {c.phone || c.email}
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </div>
+
+                  <div className="lm-student-badges">
+                    <span className="lm-pill lm-pill--neutral">
+                      <Check size={11} />
+                      {completedHrs > 0 ? `${completedHrs} hour${completedHrs === 1 ? '' : 's'} completed` : 'No hours completed yet'}
+                    </span>
+
+                    <span className={`lm-pill ${upcomingCnt > 0 ? 'lm-pill--mint' : 'lm-pill--neutral'}`}>
+                      <Calendar size={11} />
+                      {upcomingCnt > 0
+                        ? `${upcomingCnt} upcoming booking${upcomingCnt === 1 ? '' : 's'}`
+                        : 'No upcoming bookings'}
+                    </span>
+
+                    <span className="lm-pill lm-pill--neutral">
+                      <Clock size={11} />
+                      {hoursLeft > 0 ? `${hoursLeft} hour${hoursLeft === 1 ? '' : 's'} left` : 'No hours left'}
+                    </span>
+
+                    {c.has_vort_test && (
+                      <span className="lm-pill lm-pill--neutral">incl. VORT test</span>
+                    )}
+
+                    {!c.is_active && (
+                      <span className="lm-pill lm-pill--rose">Blocked</span>
+                    )}
+                  </div>
+
+                  <div className="lm-next-lesson">
+                    <small>Next lesson</small>
+                    <strong>{formatNextLessonDate(c.next_lesson_at)}</strong>
+                  </div>
+
+                  <div className="lm-icon-actions">
+                    <button onClick={() => openCustomerView(c.id)} className="lm-icon-btn" title="View details, packages & history">
+                      <Eye size={13} /> View
+                    </button>
+                    <button
+                      onClick={() => handleToggle(c.id)}
+                      className="lm-icon-btn"
+                      title={c.is_active ? 'Suspend student' : 'Reactivate student'}
+                    >
+                      <Power size={13} />
+                    </button>
+                    {deletion.button(c)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Customer View Modal */}
+      {/* Customer View Modal (Packages, Credit Ledger Adjustments, Bookings & Email Logs) */}
       {viewCustomer && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1150, padding: '1rem' }}>
           <div className="card" style={{ maxWidth: '820px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '2rem' }}>
@@ -366,4 +396,3 @@ export default function AdminCustomers() {
     </div>
   );
 }
-
