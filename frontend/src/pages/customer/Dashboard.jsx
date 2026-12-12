@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Package,
   Clock,
@@ -22,6 +22,10 @@ import AddressAutocomplete from '../../components/common/AddressAutocomplete';
 
 export default function CustomerDashboard() {
   const { user, updateUser } = useAuth();
+  const [searchParams] = useSearchParams();
+  const requestedSection = searchParams.get('section');
+  const section = ['packages', 'progress', 'payments'].includes(requestedSection) ? requestedSection : 'overview';
+  const isOverview = section === 'overview';
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -163,7 +167,7 @@ export default function CustomerDashboard() {
   return (
     <div className="sd-cust-dash">
       {/* Personalized Welcome Header */}
-      <div className="sd-dash-hero">
+      {isOverview && <div className="sd-dash-hero">
         <div>
           <span className="sd-dash-eyebrow">A1 SMART DRIVING CUSTOMER HUB</span>
           <h1>Welcome back, {firstName}!</h1>
@@ -179,7 +183,7 @@ export default function CustomerDashboard() {
             Book VORT Test
           </Link>
         </div>
-      </div>
+      </div>}
 
       {error && (
         <div className="alert alert-danger" style={{ marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -195,12 +199,19 @@ export default function CustomerDashboard() {
         </div>
       ) : (
         <div className="sd-dash-sections">
+          {isOverview && dashboard && (
+            <section aria-label="Student summary" className="sd-hours-grid">
+              <div className="card sd-stat-tile"><span>Upcoming appointments</span><strong>{upcoming.length}</strong></div>
+              <div className="card sd-stat-tile"><span>Completed lesson hours</span><strong>{stats.completed_hours ?? 0} hrs</strong></div>
+              <div className="card sd-stat-tile"><span>Remaining package hours</span><strong>{stats.remaining_hours ?? 0} hrs</strong></div>
+            </section>
+          )}
           {/* 1. MY PACKAGES (FIRST SECTION) */}
-          <section className="sd-dash-section" aria-labelledby="dash-packages-title">
+          {(isOverview || section === 'packages') && <section className="sd-dash-section" aria-labelledby="dash-packages-title">
             <div className="sd-dash-section-head">
               <div className="sd-dash-section-title">
                 <Package size={20} color="#1B6C31" />
-                <h2 id="dash-packages-title">1. My Packages</h2>
+                <h2 id="dash-packages-title">My Packages</h2>
               </div>
               <Link to="/lesson-packages" className="button button-outline button-sm">
                 Explore Packages
@@ -277,14 +288,14 @@ export default function CustomerDashboard() {
                 })}
               </div>
             )}
-          </section>
+          </section>}
 
           {/* 2. LESSON HOURS AND PROGRESS */}
-          <section className="sd-dash-section" aria-labelledby="dash-hours-title">
+          {(isOverview || section === 'progress') && <section className="sd-dash-section" aria-labelledby="dash-hours-title">
             <div className="sd-dash-section-head">
               <div className="sd-dash-section-title">
                 <Clock size={20} color="#1B6C31" />
-                <h2 id="dash-hours-title">2. Lesson Hours and Progress</h2>
+                <h2 id="dash-hours-title">Lesson Hours and Progress</h2>
               </div>
             </div>
             <div className="sd-hours-grid">
@@ -305,14 +316,14 @@ export default function CustomerDashboard() {
                 <strong style={{ color: '#15803d' }}>{stats.remaining_hours ?? 0} hrs</strong>
               </div>
             </div>
-          </section>
+          </section>}
 
           {/* 3. UPCOMING LESSONS */}
-          <section className="sd-dash-section" aria-labelledby="dash-upcoming-title">
+          {(isOverview) && <section className="sd-dash-section" aria-labelledby="dash-upcoming-title">
             <div className="sd-dash-section-head">
               <div className="sd-dash-section-title">
                 <Calendar size={20} color="#1B6C31" />
-                <h2 id="dash-upcoming-title">3. Upcoming Lessons</h2>
+                <h2 id="dash-upcoming-title">Upcoming Lessons</h2>
               </div>
               <Link to="/book-lesson" className="button button-outline button-sm">Schedule New Lesson</Link>
             </div>
@@ -359,14 +370,14 @@ export default function CustomerDashboard() {
                 ))}
               </div>
             )}
-          </section>
+          </section>}
 
           {/* 4. BOOKING HISTORY */}
-          <section className="sd-dash-section" aria-labelledby="dash-history-title">
+          {(isOverview) && <section className="sd-dash-section" aria-labelledby="dash-history-title">
             <div className="sd-dash-section-head">
               <div className="sd-dash-section-title">
                 <History size={20} color="#1B6C31" />
-                <h2 id="dash-history-title">4. Booking History</h2>
+                <h2 id="dash-history-title">Booking History</h2>
               </div>
               <Link to="/dashboard/bookings" className="button button-outline button-sm">Full Bookings View</Link>
             </div>
@@ -408,14 +419,14 @@ export default function CustomerDashboard() {
                 </table>
               </div>
             )}
-          </section>
+          </section>}
 
           {/* 5. PAYMENTS AND RECEIPTS */}
-          <section className="sd-dash-section" aria-labelledby="dash-payments-title">
+          {(isOverview || section === 'payments') && <section className="sd-dash-section" aria-labelledby="dash-payments-title">
             <div className="sd-dash-section-head">
               <div className="sd-dash-section-title">
                 <Receipt size={20} color="#1B6C31" />
-                <h2 id="dash-payments-title">5. Payments and Receipts</h2>
+                <h2 id="dash-payments-title">Payments and Receipts</h2>
               </div>
             </div>
 
@@ -455,14 +466,14 @@ export default function CustomerDashboard() {
                 </table>
               </div>
             )}
-          </section>
+          </section>}
 
           {/* 6. PROFILE AND ACCOUNT SETTINGS */}
-          <section className="sd-dash-section" aria-labelledby="dash-profile-title">
+          {(isOverview) && <section className="sd-dash-section" aria-labelledby="dash-profile-title">
             <div className="sd-dash-section-head">
               <div className="sd-dash-section-title">
                 <User size={20} color="#1B6C31" />
-                <h2 id="dash-profile-title">6. Profile and Account Settings</h2>
+                <h2 id="dash-profile-title">Profile and Account Settings</h2>
               </div>
             </div>
 
@@ -595,7 +606,7 @@ export default function CustomerDashboard() {
                 )}
               </form>
             </div>
-          </section>
+          </section>}
         </div>
       )}
 
