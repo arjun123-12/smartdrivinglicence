@@ -35,6 +35,7 @@ import BookingCancelled from '../pages/booking/BookingCancelled';
 import Login from '../pages/Login';
 import Register from '../pages/Register';
 import ForgotPassword from '../pages/ForgotPassword';
+import SetPassword from '../pages/SetPassword';
 
 // Instructor Portal Pages
 import InstructorSignup from '../pages/instructor/InstructorSignup';
@@ -117,6 +118,8 @@ export default function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/setup-password" element={<SetPassword />} />
+        <Route path="/reset-password" element={<SetPassword />} />
 
         {/* Instructor Portal Routes */}
         <Route path="/instructor/signup" element={<InstructorSignup key="instructor" />} />

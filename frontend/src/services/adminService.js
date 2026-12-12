@@ -168,6 +168,26 @@ export const adminService = {
     }
   },
 
+  async getCustomerDetails(id) {
+    const res = await api.get(`/admin/customers/${id}`, { skipDemoAuth: true });
+    return res.data;
+  },
+
+  async adjustCustomerPackage(customerPackageId, payload) {
+    const res = await api.post(`/admin/customer-packages/${customerPackageId}/adjust`, payload, { skipDemoAuth: true });
+    return res.data;
+  },
+
+  async getEmailLogs(params = {}) {
+    const res = await api.get('/admin/emails', { params, skipDemoAuth: true });
+    return res.data;
+  },
+
+  async retryEmailLog(emailLogId) {
+    const res = await api.post(`/admin/emails/${emailLogId}/retry`, {}, { skipDemoAuth: true });
+    return res.data;
+  },
+
   async toggleCustomer(id) {
     try {
       const res = await api.patch(`/admin/customers/${id}/toggle`);

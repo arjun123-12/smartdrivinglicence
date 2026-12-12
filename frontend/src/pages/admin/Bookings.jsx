@@ -352,6 +352,13 @@ export default function AdminBookings({ type = '' }) {
                       <span className={`badge ${b.booking_status === 'confirmed' ? 'badge-success' : b.booking_status === 'cancelled' ? 'badge-danger' : 'badge-warning'}`}>
                         {b.booking_status}
                       </span>
+                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '0.25rem' }}>
+                        Pay: <strong>{b.booking_payment_type === 'package_credit' ? 'Credits' : b.payment_status}</strong>
+                        {' · '}Cal: <strong>{b.google_sync_status || 'n/a'}</strong>
+                        {Array.isArray(b.email_logs) && b.email_logs.length > 0 && (
+                          <> · Email: <strong>{b.email_logs.every((e) => e.status === 'sent') ? 'sent' : b.email_logs.some((e) => e.status === 'failed') ? 'failed' : 'pending'}</strong></>
+                        )}
+                      </div>
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>

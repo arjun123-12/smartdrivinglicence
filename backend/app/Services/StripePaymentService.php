@@ -116,12 +116,28 @@ class StripePaymentService
                 'Selected instructor or examiner does not service this location.'
             );
 
-            $requiredMinutes = max(15, (int) ($service->default_duration_minutes ?? 60));
-            abort_if(
-                $startTime->diffInMinutes($endTime) < $requiredMinutes,
-                422,
-                "Selected slot duration must be at least {$requiredMinutes} minutes."
-            );
+            $package = !empty($validated['package_id']) ? LessonPackage::find($validated['package_id']) : null;
+            $slotDuration = max(15, (int) $startTime->diffInMinutes($endTime));
+            $requestedDuration = (int) ($validated['lesson_duration_minutes'] ?? $slotDuration);
+
+            if ($package) {
+                $packageTotalMinutes = max(60, (int) round((float) $package->lesson_hours * 60));
+                abort_if(
+                    $slotDuration > $packageTotalMinutes,
+                    422,
+                    'First scheduled lesson duration cannot exceed total package hours.'
+                );
+                abort_if($slotDuration < 60, 422, 'First scheduled lesson duration must be at least 60 minutes.');
+                $lessonDurationMinutes = $slotDuration;
+            } else {
+                $requiredMinutes = max(15, (int) ($service->default_duration_minutes ?? 60));
+                abort_if(
+                    $slotDuration < $requiredMinutes,
+                    422,
+                    "Selected slot duration must be at least {$requiredMinutes} minutes."
+                );
+                $lessonDurationMinutes = max($slotDuration, $requestedDuration);
+            }
 
             $availabilityCheck = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking($instructor, $startTime, $endTime);
             if (!$availabilityCheck['available']) {
@@ -151,25 +167,19 @@ class StripePaymentService
                 abort(422, 'The selected appointment slot has just been reserved by another customer. Please choose another time slot.');
             }
 
-            // Reuse the authenticated user only when it is the matching customer account;
-            // otherwise resolve or create the customer from the booking form email.
-            $user = ($authenticatedUser
-                && $authenticatedUser->role === 'customer'
-                && strcasecmp((string) $authenticatedUser->email, (string) $validated['customer_email']) === 0)
-                ? $authenticatedUser
-                : null;
-            if (!$user) {
-                $user = User::firstOrCreate(
-                    ['email' => $validated['customer_email']],
-                    [
-                        'name' => $validated['customer_name'],
-                        'phone' => $validated['customer_phone'] ?? null,
-                        'password' => Hash::make(Str::random(16)),
-                        'role' => 'customer',
-                        'is_active' => true,
-                    ]
-                );
+            // Customer account resolution:
+            // - Logged-in customers reuse their account (no duplicate creation).
+            // - Guests with an email matching an existing account must sign in or verify identity first.
+            // - Brand-new guest emails register securely with an unguessable password + welcome setup link after payment.
+            $isNewCustomer = false;
+            $normalizedEmail = strtolower(trim($validated['customer_email']));
 
+            if ($authenticatedUser && $authenticatedUser->isCustomer()) {
+                $user = $authenticatedUser;
+                $user->update([
+                    'name' => $validated['customer_name'] ?: $user->name,
+                    'phone' => $validated['customer_phone'] ?? $user->phone,
+                ]);
                 CustomerProfile::firstOrCreate(
                     ['user_id' => $user->id],
                     [
@@ -177,8 +187,39 @@ class StripePaymentService
                         'licence_type' => $validated['licence_type'] ?? 'learner',
                         'licence_state' => 'SA',
                         'address' => $validated['pickup_address'] ?? null,
+                        'suburb' => $validated['pickup_suburb'] ?? null,
+                        'postcode' => $validated['pickup_postcode'] ?? null,
                     ]
                 );
+            } else {
+                $existingAccount = User::where('email', $normalizedEmail)->first();
+                if ($existingAccount) {
+                    if ($authenticatedUser && $authenticatedUser->isAdmin()) {
+                        $user = $existingAccount;
+                    } else {
+                        abort(422, 'An account with this email address already exists. Please sign in or verify your email with a one-time code to continue.');
+                    }
+                } else {
+                    $isNewCustomer = true;
+                    $user = User::create([
+                        'name' => $validated['customer_name'],
+                        'email' => $normalizedEmail,
+                        'phone' => $validated['customer_phone'] ?? null,
+                        'password' => Hash::make(Str::random(40)),
+                        'role' => 'customer',
+                        'is_active' => true,
+                    ]);
+
+                    CustomerProfile::create([
+                        'user_id' => $user->id,
+                        'licence_number' => $validated['licence_number'] ?? null,
+                        'licence_type' => $validated['licence_type'] ?? 'learner',
+                        'licence_state' => 'SA',
+                        'address' => $validated['pickup_address'] ?? null,
+                        'suburb' => $validated['pickup_suburb'] ?? null,
+                        'postcode' => $validated['pickup_postcode'] ?? null,
+                    ]);
+                }
             }
 
             // Calculate price strictly from server-side database models
@@ -195,11 +236,9 @@ class StripePaymentService
                 ];
             }
 
-            $package = !empty($validated['package_id']) ? LessonPackage::find($validated['package_id']) : null;
-
             if ($package) {
                 $finalPrice = (float) $package->current_price;
-                $itemDesc = $package->name . ' (' . $package->lesson_hours . ' Hours)';
+                $itemDesc = $package->name . ' (' . $package->lesson_hours . ' hrs total; first lesson ' . round($lessonDurationMinutes / 60, 2) . ' hrs)';
                 $itemType = 'package';
             } else {
                 $durationHours = $startTime->diffInMinutes($endTime) / 60;
@@ -221,15 +260,23 @@ class StripePaymentService
                 'location_id' => $validated['location_id'],
                 'start_time' => $startTime,
                 'end_time' => $endTime,
+                'lesson_duration_minutes' => $lessonDurationMinutes,
+                'package_credits_used_minutes' => 0,
                 'timezone' => 'Australia/Adelaide',
                 'booking_status' => 'pending',
                 'price_snapshot' => ((int) round($finalPrice * 100) + array_sum(array_column($addOns, 'price_cents'))) / 100,
                 ...($addOns !== [] ? ['vort_add_ons' => $addOns] : []),
                 'currency' => 'AUD',
                 'payment_status' => 'pending',
+                'booking_payment_type' => 'stripe',
                 'expires_at' => $initialExpiry,
                 'pickup_address' => $validated['pickup_address'] ?? Location::findOrFail($validated['location_id'])->name,
+                'pickup_suburb' => $validated['pickup_suburb'] ?? null,
+                'pickup_postcode' => $validated['pickup_postcode'] ?? null,
+                'pickup_latitude' => $validated['pickup_latitude'] ?? null,
+                'pickup_longitude' => $validated['pickup_longitude'] ?? null,
                 'notes' => $validated['notes'] ?? null,
+                'was_newly_registered' => $isNewCustomer,
             ]);
 
             BookingItem::create([
@@ -707,6 +754,15 @@ class StripePaymentService
                 'expires_at' => null, // Slot permanently locked
             ]);
 
+            // Activate purchased package credits and reserve ONLY the first scheduled lesson duration
+            if (!empty($booking->package_id)) {
+                app(PackageCreditService::class)->activatePackageFromPurchase(
+                    $booking,
+                    $payment,
+                    $booking->lesson_duration_minutes
+                );
+            }
+
             // In-app customer notification
             Notification::create([
                 'user_id' => $booking->customer_id,
@@ -768,6 +824,10 @@ class StripePaymentService
                         }
                     }
                 }
+
+                // Send Customer Booking Confirmation, Instructor New Booking, and New Customer Welcome Setup emails
+                // Idempotent via email_logs.idempotency_key and safe on Hostinger shared hosting.
+                app(BookingEmailService::class)->sendConfirmedBookingEmails($confirmedBooking);
             }
         }
 

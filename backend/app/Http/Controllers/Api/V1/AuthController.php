@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\CustomerProfile;
 use App\Models\User;
+use App\Services\BookingEmailService;
+use App\Services\CustomerAuthSetupService;
+use App\Services\EmailOtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -105,6 +108,12 @@ class AuthController extends Controller
         ]);
 
         $token = $user->createToken('auth-token', ['customer'])->plainTextToken;
+
+        try {
+            app(BookingEmailService::class)->sendCustomerAccountSetup($user, false);
+        } catch (\Throwable) {
+            // Non-blocking on public registration
+        }
 
         return response()->json([
             'status' => 'success',
@@ -228,6 +237,211 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Password changed successfully',
+        ]);
+    }
+
+    /**
+     * Step 5 Booking check: check whether an email already belongs to a registered account
+     * without leaking any personal data or automatically authenticating.
+     */
+    public function checkBookingEmail(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $existing = User::where('email', $email)->first();
+
+        if (!$existing) {
+            return response()->json([
+                'status' => 'success',
+                'exists' => false,
+                'is_customer' => false,
+                'role_conflict' => false,
+                'message' => null,
+            ]);
+        }
+
+        $isCustomer = $existing->isCustomer();
+
+        return response()->json([
+            'status' => 'success',
+            'exists' => true,
+            'is_customer' => $isCustomer,
+            'role_conflict' => !$isCustomer,
+            'message' => $isCustomer
+                ? 'An account with this email already exists. Please sign in or verify your email with a one-time code to continue with your booking.'
+                : 'This email is registered to an instructor or administrator account. Please sign out or enter a customer email address.',
+        ]);
+    }
+
+    /**
+     * Send one-time email verification code for an existing customer signing in during booking Step 5.
+     */
+    public function sendBookingVerificationOtp(Request $request, EmailOtpService $otpService): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+        ]);
+
+        $email = $otpService->normalizeEmail($validated['email']);
+        $user = User::where('email', $email)->first();
+
+        if (!$user || !$user->isCustomer()) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'No customer account matches that email address.',
+            ], 422);
+        }
+
+        if (!$user->is_active) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Your customer account is inactive. Please contact support.',
+            ], 403);
+        }
+
+        return response()->json($otpService->sendOtp($email, 'customer_booking_login', $user->firstName()));
+    }
+
+    /**
+     * Verify customer email OTP and issue Sanctum session token while preserving booking state.
+     */
+    public function verifyBookingVerificationOtp(Request $request, EmailOtpService $otpService): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+            'code' => 'required|string|size:6',
+        ]);
+
+        $email = $otpService->normalizeEmail($validated['email']);
+        $otpService->verifyOtp($email, $validated['code'], 'customer_booking_login');
+
+        $user = User::where('email', $email)->with('customerProfile')->firstOrFail();
+        if (!$user->isCustomer() || !$user->is_active) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Unable to sign in with this account.',
+            ], 403);
+        }
+
+        $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now()])->save();
+        $token = $user->createToken('auth-token', ['customer'])->plainTextToken;
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Email verified. Welcome back!',
+            'token' => $token,
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'role' => $user->role,
+                'is_admin' => false,
+                'customer_profile' => $user->customerProfile,
+            ],
+        ]);
+    }
+
+    /**
+     * Verify signed single-use customer password setup / reset link.
+     */
+    public function verifyPasswordSetup(Request $request, CustomerAuthSetupService $setupService): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string|min:16',
+            'purpose' => 'nullable|in:account_setup,password_reset',
+            'expires' => 'nullable|integer',
+            'sig' => 'nullable|string',
+        ]);
+
+        $record = $setupService->verifyToken(
+            $validated['email'],
+            $validated['token'],
+            $validated['purpose'] ?? 'account_setup',
+            isset($validated['expires']) ? (int) $validated['expires'] : null,
+            $validated['sig'] ?? null
+        );
+
+        if (!$record) {
+            return response()->json([
+                'status' => 'error',
+                'valid' => false,
+                'message' => 'This link is invalid, already used, or has expired.',
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'valid' => true,
+            'first_name' => $record->user?->firstName() ?? 'there',
+            'email' => strtolower(trim($validated['email'])),
+        ]);
+    }
+
+    /**
+     * Complete password setup/reset using single-use signed token (no plain-text password emails).
+     */
+    public function completePasswordSetup(Request $request, CustomerAuthSetupService $setupService): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string|min:16',
+            'password' => 'required|string|min:8|confirmed',
+            'purpose' => 'nullable|in:account_setup,password_reset',
+            'expires' => 'nullable|integer',
+            'sig' => 'nullable|string',
+        ]);
+
+        $result = $setupService->consumeAndSetPassword(
+            $validated['email'],
+            $validated['token'],
+            $validated['password'],
+            $validated['purpose'] ?? 'account_setup',
+            isset($validated['expires']) ? (int) $validated['expires'] : null,
+            $validated['sig'] ?? null
+        );
+
+        $user = $result['user'];
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Your password has been saved and you are now signed in.',
+            'token' => $result['token'],
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'role' => $user->role,
+                'is_admin' => $user->isAdmin(),
+                'customer_profile' => $user->customerProfile,
+            ],
+        ]);
+    }
+
+    /**
+     * Send password reset link for customers without exposing account existence.
+     */
+    public function forgotPassword(Request $request, BookingEmailService $emailService): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email|max:255',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if ($user && $user->isCustomer() && $user->is_active) {
+            $emailService->sendCustomerAccountSetup($user, true);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'If a customer account exists for that email address, a secure password reset link has been sent.',
         ]);
     }
 

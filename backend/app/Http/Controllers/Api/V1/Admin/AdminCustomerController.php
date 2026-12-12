@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\CustomerPackage;
+use App\Models\EmailLog;
 use App\Models\User;
+use App\Services\BookingEmailService;
+use App\Services\PackageCreditService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +17,7 @@ class AdminCustomerController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = User::where('role', 'customer')->whereNull('admin_deleted_at')
-            ->with('customerProfile')
+            ->with(['customerProfile', 'customerPackages'])
             ->withCount('bookings');
 
         if ($request->filled('search')) {
@@ -26,6 +30,23 @@ class AdminCustomerController extends Controller
         }
 
         $customers = $query->orderBy('created_at', 'desc')->paginate(15);
+        $customers->getCollection()->transform(function (User $customer) {
+            $pkgs = $customer->customerPackages;
+            $purchasedMins = (int) $pkgs->sum('purchased_minutes');
+            $consumedMins = (int) $pkgs->sum('consumed_minutes');
+            $reservedMins = (int) $pkgs->sum('reserved_minutes');
+            $remainingMins = (int) $pkgs->sum(fn (CustomerPackage $p) => $p->remainingMinutes());
+
+            $customer->setAttribute('package_summary', [
+                'packages_count' => $pkgs->count(),
+                'purchased_hours' => round($purchasedMins / 60, 2),
+                'used_hours' => round($consumedMins / 60, 2),
+                'reserved_hours' => round($reservedMins / 60, 2),
+                'remaining_hours' => round($remainingMins / 60, 2),
+            ]);
+
+            return $customer;
+        });
 
         return response()->json([
             'status' => 'success',
@@ -36,13 +57,96 @@ class AdminCustomerController extends Controller
     public function show(int $id): JsonResponse
     {
         $customer = User::where('role', 'customer')
-            ->with(['customerProfile', 'bookings.serviceType', 'bookings.instructor', 'bookings.latestPayment'])
+            ->with([
+                'customerProfile',
+                'customerPackages.package',
+                'customerPackages.transactions.actor',
+                'bookings.serviceType',
+                'bookings.package',
+                'bookings.instructor',
+                'bookings.location',
+                'bookings.latestPayment',
+                'bookings.emailLogs',
+            ])
             ->findOrFail($id);
+
+        $packages = $customer->customerPackages->map(fn (CustomerPackage $pkg) => $pkg->toSummaryArray())->values();
+        $emailLogs = EmailLog::where('user_id', $customer->id)
+            ->orWhere('recipient_email', strtolower($customer->email))
+            ->orderByDesc('id')
+            ->limit(30)
+            ->get();
 
         return response()->json([
             'status' => 'success',
             'data' => $customer,
+            'packages' => $packages,
+            'email_logs' => $emailLogs,
         ]);
+    }
+
+    public function adjustPackageCredits(Request $request, int $customerPackageId, PackageCreditService $creditService): JsonResponse
+    {
+        $validated = $request->validate([
+            'delta_minutes' => 'required|integer|min:-6000|max:6000',
+            'reason' => 'required|string|min:3|max:500',
+            'status' => 'nullable|in:active,suspended,expired,completed',
+        ]);
+
+        $pkg = CustomerPackage::findOrFail($customerPackageId);
+        $updated = $creditService->adjustCreditsByAdmin(
+            $pkg,
+            (int) $validated['delta_minutes'],
+            $request->user()->id,
+            $validated['reason'],
+            $validated['status'] ?? null,
+            $request->ip(),
+            $request->userAgent()
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Package credit balance adjusted.',
+            'package' => $updated->load('transactions.actor')->toSummaryArray(),
+        ]);
+    }
+
+    public function emailLogs(Request $request): JsonResponse
+    {
+        $query = EmailLog::with(['booking:id,booking_reference', 'user:id,name,email'])
+            ->orderByDesc('id');
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        if ($request->filled('search')) {
+            $s = $request->input('search');
+            $query->where(function ($q) use ($s) {
+                $q->where('recipient_email', 'like', "%{$s}%")
+                  ->orWhere('subject', 'like', "%{$s}%")
+                  ->orWhere('template_key', 'like', "%{$s}%");
+            });
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $query->paginate(25),
+        ]);
+    }
+
+    public function retryEmail(int $emailLogId, BookingEmailService $emailService): JsonResponse
+    {
+        $log = EmailLog::findOrFail($emailLogId);
+        $updated = $emailService->retryEmailLog($log);
+
+        return response()->json([
+            'status' => $updated->status === 'sent' ? 'success' : 'error',
+            'message' => $updated->status === 'sent'
+                ? 'Email sent successfully.'
+                : ('Retry failed: ' . ($updated->error_message ?: 'SMTP error')),
+            'email_log' => $updated,
+        ], $updated->status === 'sent' ? 200 : 500);
     }
 
     public function destroy(int $id): JsonResponse

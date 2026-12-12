@@ -335,17 +335,35 @@ export default function BookingConfirmed() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <MapPin size={16} /> Booking area
+                    <ShieldCheck size={16} /> Service / Package:
                   </span>
-                  <span style={{ fontWeight: 600, textAlign: 'right', maxWidth: '250px' }}>
-                    {booking.location_name || booking.location?.name || 'To be confirmed'}
+                  <span style={{ fontWeight: 600, textAlign: 'right' }}>
+                    {booking.package_name || booking.service_name || 'Driving Lesson'}
+                    {booking.duration_minutes ? ` (${booking.duration_minutes} mins session)` : ''}
                   </span>
                 </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <MapPin size={16} /> Address:
+                  </span>
+                  <span style={{ fontWeight: 600, textAlign: 'right', maxWidth: '280px' }}>
+                    {booking.pickup_address || booking.location_name || 'Adelaide, SA'}
+                  </span>
+                </div>
+
+                {booking.customer_package && (
+                  <div style={{ background: '#ebf5ee', border: '1px solid #c6e2ce', borderRadius: '8px', padding: '0.75rem', fontSize: '0.85rem', color: '#145325' }}>
+                    <strong>Package Activated:</strong> {booking.customer_package.total_hours} hrs total &bull;{' '}
+                    {booking.customer_package.reserved_hours} hrs reserved for this first lesson &bull;{' '}
+                    <strong>{booking.customer_package.remaining_hours} hrs</strong> remaining in your dashboard.
+                  </div>
+                )}
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed #e2e8f0', paddingTop: '0.75rem', marginTop: '0.25rem' }}>
                   <span style={{ color: '#334155', fontWeight: 700 }}>Total Paid (AUD):</span>
                   <span style={{ fontWeight: 800, color: '#16a34a', fontSize: '1.1rem' }}>
-                    {formatPaymentAmount(booking)}
+                    {booking.booking_payment_type === 'package_credit' ? '$0.00 (Package Credits)' : formatPaymentAmount(booking)}
                   </span>
                 </div>
               </div>
@@ -353,11 +371,11 @@ export default function BookingConfirmed() {
 
             {/* Action Buttons */}
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', marginTop: '1.5rem' }}>
-              <Link to="/dashboard/bookings" className="button button-primary button-full" style={{ flex: 1 }}>
-                View in Dashboard <ArrowRight size={16} />
+              <Link to="/dashboard" className="button button-primary flash-sweep" style={{ flex: '1 1 180px' }}>
+                View Dashboard <ArrowRight size={16} />
               </Link>
-              <Link to="/book-lesson" className="button button-outline" style={{ flex: 1 }}>
-                Book Another Lesson
+              <Link to="/dashboard/bookings" className="button button-outline" style={{ flex: '1 1 160px' }}>
+                View Booking
               </Link>
             </div>
           </div>

@@ -1,1153 +1,702 @@
-import '../../styles/booking-wizard.css';
-import React, { useState, useEffect, useRef, useMemo, useId, lazy, Suspense } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import bookingService from '../../services/bookingService';
-
-const LocationPickerMap = lazy(() => import('./LocationPickerMap'));
-import packageService from '../../services/packageService';
-import { packageNeedsConfirmation } from '../../utils/packageDisplay';
-import instructorService from '../../services/instructorService';
-import paymentService from '../../services/paymentService';
-import { useAuth } from '../../context/AuthContext';
-import { extractArray, safeArray } from '../../utils/apiHelpers';
-import { resolveAddressSuggestion, searchAustralianAddresses } from '../../utils/addressSearch';
-import { matchBookingLocation, matchesBookingLocationQuery } from '../../utils/matchBookingLocation';
-import { mockInstructors } from '../../services/mockData';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Calendar,
-  Clock,
-  MapPin,
-  Car,
-  User,
-  ShieldCheck,
-  CreditCard,
-  CheckCircle,
-  Check,
-  AlertCircle,
-  ArrowRight,
   ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  Sunrise,
-  Star,
-  Tag,
-  X,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  AlertCircle,
+  MapPin,
+  User,
+  Calendar,
+  Package,
+  ShieldCheck,
+  ExternalLink,
 } from 'lucide-react';
+import AddressMapStep from './AddressMapStep';
+import InstructorStep from './InstructorStep';
+import DateTimeStep from './DateTimeStep';
+import LessonPackageStep from './LessonPackageStep';
+import CustomerDetailsStep from './CustomerDetailsStep';
+import ReviewPaymentStep from './ReviewPaymentStep';
+import { bookingService } from '../../services/bookingService';
+import { instructorService } from '../../services/instructorService';
+import { paymentService } from '../../services/paymentService';
+import { authService } from '../../services/authService';
+import { useAuth } from '../../context/AuthContext';
+import { displayProviderName } from '../../utils/providerDisplay';
+import '../../styles/booking-wizard.css';
 
-const demoBookingProvider = {
-  name: 'Alex Morgan',
-  bio: 'Sample profile showing how driving experience, teaching style and vehicle details appear during booking.',
-  vehicle_photo_url: '/images/hero-car.jpg',
-  car_model: 'Toyota Corolla Hybrid',
-  car_transmission: 'auto',
-  car_dual_controls: true,
-  languages: ['English', 'Hindi'],
-  wwcc_verified: true,
-  completed_lessons_count: 24,
-  booking_gallery: ['/images/hero-car.jpg', '/images/hero-driving.jpg'],
-};
-
-const toIsoDate = (dateObj) => {
+function getAdelaideDateStr(offsetDays = 0) {
+  const base = new Date(Date.now() + offsetDays * 86400000);
   try {
-    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Australia/Adelaide' }).format(dateObj);
-  } catch {
-    const y = dateObj.getFullYear();
-    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-    const d = String(dateObj.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-};
-
-const parseIsoDate = (dateStr) => {
-  const parts = String(dateStr || '').split('-').map(Number);
-  if (parts.length === 3 && !parts.some(isNaN)) {
-    return new Date(parts[0], parts[1] - 1, parts[2]);
-  }
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  return tomorrow;
-};
-
-const addMinutesToSqlDateTime = (sqlDateTime, minutes) => {
-  if (!sqlDateTime) return sqlDateTime;
-  const [datePart, timePart = '09:00:00'] = sqlDateTime.split(' ');
-  const [y, m, d] = datePart.split('-').map(Number);
-  const [hh, mm, ss = 0] = timePart.split(':').map(Number);
-  const dt = new Date(y, m - 1, d, hh, mm, ss);
-  dt.setMinutes(dt.getMinutes() + Number(minutes || 60));
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
-};
-
-const formatPillTime = (slot) => {
-  const raw = slot?.display_time || '';
-  if (raw) {
-    return raw.replace(/\s+/g, '').toLowerCase();
-  }
-  if (slot?.start_time) {
-    const [, timePart = '09:00'] = slot.start_time.split(' ');
-    const [hhStr, mmStr] = timePart.split(':');
-    let hh = parseInt(hhStr, 10);
-    const suffix = hh >= 12 ? 'pm' : 'am';
-    if (hh === 0) hh = 12;
-    else if (hh > 12) hh -= 12;
-    return `${hh}:${mmStr}${suffix}`;
-  }
-  return '';
-};
-
-const getSlotHour = (slot) => {
-  if (slot?.start_time) {
-    const [, timePart = '09:00:00'] = slot.start_time.split(' ');
-    const hour = parseInt(timePart.split(':')[0], 10);
-    if (!isNaN(hour)) return hour;
-  }
-  return 12;
-};
-
-const formatAdelaideDate = (dateString) => {
-  if (!dateString) return '';
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return String(dateString);
-    return new Intl.DateTimeFormat('en-AU', {
+    return new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Australia/Adelaide',
-      weekday: 'short',
       year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    }).format(d);
+      month: '2-digit',
+      day: '2-digit',
+    }).format(base);
   } catch {
-    return String(dateString);
+    return base.toISOString().split('T')[0];
   }
-};
-
-const formatCurrencyShort = (num) => {
-  const n = Number(num || 0);
-  if (isNaN(n)) return '0';
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
-};
+}
 
 export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest = null }) {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAuthenticated, isCustomer } = useAuth();
 
-  const [step, setStep] = useState(1);
-  const mapFirstBooking = forcedIsTest !== null;
-  const providerStep = 2;
-  const scheduleStep = 3;
+  const isTestMode = forcedIsTest === true || defaultServiceSlug === 'vort-test';
+  const draftStorageKey = `a1sd_booking_draft_${isTestMode ? 'vort' : 'lesson'}`;
 
-  // Catalog data
-  const [services, setServices] = useState([]);
+  const stepsMeta = useMemo(
+    () => [
+      { num: 1, label: 'Choose Address' },
+      { num: 2, label: isTestMode ? 'Choose Examiner' : 'Choose Instructor' },
+      { num: 3, label: 'Date & Time' },
+      { num: 4, label: 'Lesson / Package' },
+      { num: 5, label: 'Your Details' },
+      { num: 6, label: 'Review & Pay' },
+      { num: 7, label: 'Confirmed' },
+    ],
+    [isTestMode]
+  );
+
+  // Restore non-sensitive booking selections on refresh / back navigation
+  const savedDraft = useMemo(() => {
+    try {
+      const raw = sessionStorage.getItem(draftStorageKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [draftStorageKey]);
+
+  const queryLocationId = searchParams.get('location_id') || '';
+  const queryInstructorId = searchParams.get('instructor_id') || '';
+  const queryPackageId = searchParams.get('package_id') || '';
+  const queryServiceId = searchParams.get('service_id') || '';
+  const queryUsePackageId = searchParams.get('use_package') || '';
+
+  const [step, setStep] = useState(() => {
+    const s = Number(savedDraft?.step || 1);
+    return s >= 1 && s <= 6 ? s : 1;
+  });
+
+  // Catalog & server settings
   const [locations, setLocations] = useState([]);
+  const [services, setServices] = useState([]);
   const [packages, setPackages] = useState([]);
-  const [catalogInstructors, setCatalogInstructors] = useState([]);
+  const [customerPackages, setCustomerPackages] = useState([]);
+  const [publicSettings, setPublicSettings] = useState({});
   const [loadingInitial, setLoadingInitial] = useState(true);
-  const requestedPackageId = searchParams.get('package_id') ?? '';
-  const hasPreselectedPackage = forcedIsTest === false && packages.some((pkg) => String(pkg.id) === requestedPackageId);
-  const packageStep = mapFirstBooking ? (hasPreselectedPackage ? null : scheduleStep + 1) : 2;
-  const detailsStep = mapFirstBooking ? (packageStep ?? scheduleStep) + 1 : 4;
-  const [addOnCatalog, setAddOnCatalog] = useState({});
-  const [selectedAddOnKeys, setSelectedAddOnKeys] = useState([]);
-  const hasAddOnStep = forcedIsTest === false && Object.keys(addOnCatalog).length > 0;
-  const addOnStep = hasAddOnStep ? detailsStep + 1 : null;
-  const payStep = (addOnStep ?? detailsStep) + 1;
-  const confirmedStep = payStep + 1;
 
-  // Selections
-  const [selectedServiceId, setSelectedServiceId] = useState('');
-  const [selectedPackageId, setSelectedPackageId] = useState('');
-  const [selectedLocationId, setSelectedLocationId] = useState('');
-  const [selectedTransmission] = useState('auto');
+  // Step 1 — Address State
+  const [addressState, setAddressState] = useState(() => savedDraft?.addressState || {
+    formattedAddress: '',
+    suburb: '',
+    postcode: '',
+    state: 'SA',
+    lat: null,
+    lng: null,
+    locationId: queryLocationId || '',
+    matchedLocation: null,
+  });
 
-  const todayStr = useMemo(() => toIsoDate(new Date()), []);
+  // Step 2 — Instructor State
+  const [providers, setProviders] = useState([]);
+  const [loadingProviders, setLoadingProviders] = useState(false);
+  const [selectedInstructorId, setSelectedInstructorId] = useState(() => queryInstructorId || savedDraft?.selectedInstructorId || '');
+
+  // Step 3 — Date & Time State
+  const adelaideToday = useMemo(() => getAdelaideDateStr(0), []);
+  const dateRange = useMemo(() => Array.from({ length: 14 }, (_, i) => getAdelaideDateStr(i)), []);
   const [selectedDate, setSelectedDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return toIsoDate(d);
+    const d = savedDraft?.selectedDate;
+    return d && d >= adelaideToday ? d : adelaideToday;
   });
-  const [stripStartDate, setStripStartDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return toIsoDate(d);
-  });
-
-  // Location combobox state
-  const [locationQuery, setLocationQuery] = useState('');
-  const [locationDropdownOpen, setLocationDropdownOpen] = useState(false);
-  const [remoteAddressSuggestions, setRemoteAddressSuggestions] = useState([]);
-  const [loadingRemoteAddresses, setLoadingRemoteAddresses] = useState(false);
-  const locationWrapRef = useRef(null);
-  const addressAbortRef = useRef(null);
-  const addressDebounceRef = useRef(null);
-
-  // Slot lookup state
+  const [dateAvailabilityMap, setDateAvailabilityMap] = useState({});
+  const [loadingDates, setLoadingDates] = useState(false);
+  const [slots, setSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  const [availableSlots, setAvailableSlots] = useState([]);
-  const [bookingInstructors, setBookingInstructors] = useState([]);
-  const [selectedSlot, setSelectedSlot] = useState(null);
-  const linkedInstructorId = searchParams.get('instructor_id') || '';
-  const [preferredInstructorId, setPreferredInstructorId] = useState(linkedInstructorId);
-  const slotRequestId = useRef(0);
-  const wizardTopRef = useRef(null);
-  const datePickerRef = useRef(null);
-  const instructorSelectId = useId();
-  const suburbInputId = useId();
+  const [calendarWarning, setCalendarWarning] = useState(null);
+  const [selectedSlot, setSelectedSlot] = useState(() => savedDraft?.selectedSlot || null);
 
-  // Customer form details
-  const [customerDetails, setCustomerDetails] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    licence_number: user?.customer_profile?.licence_number || '',
-    licence_type: user?.customer_profile?.licence_type || 'learner',
-    notes: '',
+  // Step 4 — Lesson or Package State
+  const [selectedMode, setSelectedMode] = useState(() => {
+    if (queryUsePackageId) return 'customer_package';
+    if (queryPackageId) return 'package';
+    return savedDraft?.selectedMode || 'service';
   });
+  const [selectedServiceId, setSelectedServiceId] = useState(() => queryServiceId || savedDraft?.selectedServiceId || '');
+  const [selectedPackageId, setSelectedPackageId] = useState(() => queryPackageId || savedDraft?.selectedPackageId || '');
+  const [selectedCustomerPackageId, setSelectedCustomerPackageId] = useState(() => queryUsePackageId || savedDraft?.selectedCustomerPackageId || '');
+  const [selectedDurationMinutes, setSelectedDurationMinutes] = useState(() => Number(savedDraft?.selectedDurationMinutes || 60));
+  const [selectedAddOns, setSelectedAddOns] = useState(() => (Array.isArray(savedDraft?.selectedAddOns) ? savedDraft.selectedAddOns : []));
+  const [durationError, setDurationError] = useState('');
+  const [validatingDuration, setValidatingDuration] = useState(false);
 
-  // Payment & confirmation state
+  // Step 5 — Customer Details (in memory + synced from AuthContext; no insecure password/token writes)
+  const [customerDetails, setCustomerDetails] = useState(() => ({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    termsAccepted: false,
+  }));
+  const [emailConflict, setEmailConflict] = useState(null);
+
+  // Step 6 — Price Quote & Payment
+  const [priceQuote, setPriceQuote] = useState(null);
+  const [loadingQuote, setLoadingQuote] = useState(false);
   const [processingPayment, setProcessingPayment] = useState(false);
-  const [confirmedBooking] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
-  const [calendarWarning, setCalendarWarning] = useState('');
 
-  // Sync user login details
+  // Step 7 — Confirmed (for instant package-credit bookings; Stripe redirects to /booking/confirmed)
+  const [confirmedBooking, setConfirmedBooking] = useState(null);
+
+  // Persist non-sensitive booking selections safely
   useEffect(() => {
-    if (user) {
+    if (step >= 7) {
+      sessionStorage.removeItem(draftStorageKey);
+      return;
+    }
+    try {
+      sessionStorage.setItem(
+        draftStorageKey,
+        JSON.stringify({
+          step,
+          addressState: {
+            formattedAddress: addressState?.formattedAddress || '',
+            suburb: addressState?.suburb || '',
+            postcode: addressState?.postcode || '',
+            state: addressState?.state || 'SA',
+            lat: addressState?.lat ?? null,
+            lng: addressState?.lng ?? null,
+            locationId: addressState?.locationId || '',
+            matchedLocation: addressState?.matchedLocation || null,
+          },
+          selectedInstructorId,
+          selectedDate,
+          selectedSlot,
+          selectedMode,
+          selectedServiceId,
+          selectedPackageId,
+          selectedCustomerPackageId,
+          selectedDurationMinutes,
+          selectedAddOns,
+        })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    step,
+    addressState,
+    selectedInstructorId,
+    selectedDate,
+    selectedSlot,
+    selectedMode,
+    selectedServiceId,
+    selectedPackageId,
+    selectedCustomerPackageId,
+    selectedDurationMinutes,
+    selectedAddOns,
+    draftStorageKey,
+  ]);
+
+  // Pre-fill customer details when signed in as customer
+  useEffect(() => {
+    if (isAuthenticated && isCustomer && user) {
+      const parts = String(user.name || '').trim().split(/\s+/);
+      const fn = parts[0] || '';
+      const ln = parts.slice(1).join(' ') || '';
       setCustomerDetails((prev) => ({
         ...prev,
-        name: prev.name || user.name || '',
-        email: prev.email || user.email || '',
+        firstName: prev.firstName || fn,
+        lastName: prev.lastName || ln,
+        email: user.email || prev.email,
         phone: prev.phone || user.phone || '',
       }));
+      setEmailConflict(null);
     }
-  }, [user]);
+  }, [isAuthenticated, isCustomer, user]);
 
-  // Close location dropdown on outside click
+  // Initial catalog & locations load
   useEffect(() => {
-    const handleOutside = (e) => {
-      if (locationWrapRef.current && !locationWrapRef.current.contains(e.target)) {
-        setLocationDropdownOpen(false);
-        const currentLoc = locations.find((l) => l.id?.toString() === selectedLocationId);
-        if (currentLoc) {
-          setLocationQuery(currentLoc.name.toUpperCase());
-        }
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [locations, selectedLocationId]);
-
-  // Load initial services, locations & packages
-  useEffect(() => {
-    async function init() {
+    let active = true;
+    (async () => {
+      setLoadingInitial(true);
       try {
-        const results = await Promise.allSettled([
-          bookingService.getServices({ allowMock: false }),
+        const [locsRes, catRes, settingsRes] = await Promise.allSettled([
           bookingService.getLocations({}, { allowMock: false }),
-          packageService.getPackages(),
-          instructorService.getInstructors(),
+          bookingService.getBookingCatalog(),
           bookingService.getPublicSettings(),
         ]);
+        if (!active) return;
 
-        const servicesRes = results[0].status === 'fulfilled' ? extractArray(results[0].value) : [];
-        const locationsRes = results[1].status === 'fulfilled' ? extractArray(results[1].value) : [];
-        const packagesRes = results[2].status === 'fulfilled'
-          ? extractArray(results[2].value).filter((pkg) => !packageNeedsConfirmation(pkg)) : [];
-        const instructorsRes = results[3].status === 'fulfilled' ? extractArray(results[3].value, mockInstructors) : mockInstructors;
+        const locs = locsRes.status === 'fulfilled' && Array.isArray(locsRes.value) ? locsRes.value : [];
+        const catalog = catRes.status === 'fulfilled' ? catRes.value : {};
+        const svcs = Array.isArray(catalog?.services) ? catalog.services : [];
+        const pkgs = Array.isArray(catalog?.packages) ? catalog.packages : [];
+        const custPkgs = Array.isArray(catalog?.customer_packages) ? catalog.customer_packages : [];
+        const settings = settingsRes.status === 'fulfilled' ? settingsRes.value : {};
 
-        let filteredServices = servicesRes;
-        if (forcedIsTest !== null && forcedIsTest !== undefined) {
-          const matched = safeArray(servicesRes).filter((s) => {
-            const isTest = s.is_test === true || s.is_test === 1 || s.is_test === '1' || s.is_test === 'true';
-            return isTest === Boolean(forcedIsTest);
-          });
-          filteredServices = matched;
+        setLocations(locs);
+        setServices(svcs);
+        setPackages(pkgs);
+        setCustomerPackages(custPkgs);
+        setPublicSettings(settings);
+
+        if (queryLocationId) {
+          const foundLoc = locs.find((l) => String(l.id) === String(queryLocationId));
+          if (foundLoc) {
+            setAddressState({
+              formattedAddress: foundLoc.test_centre_name
+                ? `${foundLoc.test_centre_name}, ${foundLoc.name} SA ${foundLoc.postcode || ''}`.trim()
+                : `${foundLoc.name}, SA ${foundLoc.postcode || ''}`.trim(),
+              suburb: foundLoc.name,
+              postcode: foundLoc.postcode || '',
+              state: foundLoc.state || 'SA',
+              lat: null,
+              lng: null,
+              locationId: String(foundLoc.id),
+              matchedLocation: foundLoc,
+            });
+          }
+        } else if (addressState?.locationId && !addressState?.matchedLocation) {
+          const foundLoc = locs.find((l) => String(l.id) === String(addressState.locationId));
+          if (foundLoc) {
+            setAddressState((prev) => ({ ...prev, matchedLocation: foundLoc }));
+          }
         }
 
-        setServices(filteredServices);
-        setLocations(locationsRes);
-        setPackages(packagesRes);
-        setSelectedPackageId(!forcedIsTest && safeArray(packagesRes).some((pkg) => String(pkg.id) === requestedPackageId) ? requestedPackageId : '');
-        setCatalogInstructors(instructorsRes);
-        const catalog = results[4].status === 'fulfilled' ? results[4].value?.vort_add_ons : null;
-        setAddOnCatalog(catalog && typeof catalog === 'object' ? catalog : {});
-
-        let serviceToSelect = null;
-        if (searchParams.get('service_id')) {
-          serviceToSelect = safeArray(filteredServices).find((s) => s.id.toString() === searchParams.get('service_id'));
-        }
-        if (!serviceToSelect && defaultServiceSlug) {
-          serviceToSelect = safeArray(filteredServices).find((s) => s.slug === defaultServiceSlug);
-        }
-        if (!serviceToSelect && defaultServiceSlug === 'first-lesson-assessment') {
-          serviceToSelect = filteredServices.find((service) => /^first lesson\b.*\bassessment\b/i.test(service.name ?? ''));
-        }
-        if (!serviceToSelect && safeArray(filteredServices).length > 0) {
-          serviceToSelect = filteredServices[0];
-        }
-        if (serviceToSelect) {
-          setSelectedServiceId(serviceToSelect.id.toString());
+        const matchingServices = svcs.filter((s) => Boolean(s.is_test) === isTestMode);
+        if (matchingServices.length > 0 && !selectedServiceId) {
+          const preferred =
+            matchingServices.find((s) => s.slug === defaultServiceSlug) || matchingServices[0];
+          setSelectedServiceId(String(preferred.id));
+          if (!queryPackageId && !queryUsePackageId && selectedMode === 'service') {
+            setSelectedDurationMinutes(Number(preferred.duration_minutes || 60));
+          }
         }
 
-        const locParam = searchParams.get('location_id');
-        const linkedProvider = safeArray(instructorsRes).find((inst) =>
-          String(inst.id) === linkedInstructorId && Boolean(inst.is_examiner) === Boolean(forcedIsTest)
-        );
-        setPreferredInstructorId(linkedProvider ? linkedInstructorId : '');
-        const initialLoc = locParam
-          ? safeArray(locationsRes).find((l) => l.id?.toString() === locParam)
-          : (linkedProvider || mapFirstBooking) ? undefined : locationsRes[0];
-
-        setSelectedLocationId(initialLoc ? String(initialLoc.id) : '');
-        setLocationQuery(initialLoc?.name?.toUpperCase() || '');
-      } catch (err) {
-        console.warn('Booking wizard init caught error, using fallbacks:', err);
-        setServices([]);
-        setSelectedServiceId('');
-        setLocations([]);
-        setSelectedLocationId('');
-        setLocationQuery('');
-        setPackages([]);
-        setCatalogInstructors(mockInstructors);
+        if (queryUsePackageId && custPkgs.some((cp) => String(cp.id) === String(queryUsePackageId))) {
+          const cp = custPkgs.find((c) => String(c.id) === String(queryUsePackageId));
+          setSelectedMode('customer_package');
+          setSelectedCustomerPackageId(String(cp.id));
+          setSelectedDurationMinutes(Number(cp.default_lesson_minutes || 60));
+        } else if (queryPackageId && pkgs.some((p) => String(p.id) === String(queryPackageId))) {
+          const pkg = pkgs.find((p) => String(p.id) === String(queryPackageId));
+          setSelectedMode('package');
+          setSelectedPackageId(String(pkg.id));
+          setSelectedDurationMinutes(Number(pkg.default_first_lesson_minutes || 60));
+        }
+      } catch {
+        if (active) setErrorMessage('Unable to load booking options right now. Please refresh and try again.');
       } finally {
-        setLoadingInitial(false);
+        if (active) setLoadingInitial(false);
       }
-    }
-    init();
-  }, [defaultServiceSlug, forcedIsTest, linkedInstructorId, mapFirstBooking, requestedPackageId, searchParams]);
+    })();
 
-  const showAvailability = !mapFirstBooking || step >= 2;
+    return () => { active = false; };
+  }, [isTestMode, isAuthenticated]);
+
   useEffect(() => {
-    if (showAvailability && selectedServiceId && selectedLocationId && selectedDate) {
-      fetchSlots();
+    if (!isAuthenticated || !isCustomer) {
+      setCustomerPackages([]);
+      return;
     }
-    return () => {
-      slotRequestId.current += 1;
-    };
-  }, [showAvailability, selectedServiceId, selectedLocationId, selectedDate, selectedTransmission]);
+    bookingService.getBookingCatalog()
+      .then((cat) => {
+        if (Array.isArray(cat?.customer_packages)) {
+          setCustomerPackages(cat.customer_packages);
+        }
+      })
+      .catch(() => {});
+  }, [isAuthenticated, isCustomer]);
 
-  const fetchSlots = async () => {
-    const requestId = ++slotRequestId.current;
-    setAvailableSlots([]);
-    setBookingInstructors([]);
+  // Step 2: Fetch active/approved instructors serving the chosen location
+  useEffect(() => {
+    if (!addressState?.locationId) {
+      setProviders([]);
+      return;
+    }
+    let active = true;
+    setLoadingProviders(true);
+    instructorService
+      .getInstructors({
+        location_id: addressState.locationId,
+        examiner_only: isTestMode ? 1 : 0,
+      })
+      .then((list) => {
+        if (!active) return;
+        const arr = Array.isArray(list) ? list : [];
+        setProviders(arr);
+        if (selectedInstructorId && !arr.some((p) => String(p.id) === String(selectedInstructorId))) {
+          setSelectedInstructorId('');
+          setSelectedSlot(null);
+        }
+      })
+      .catch(() => {
+        if (active) setProviders([]);
+      })
+      .finally(() => {
+        if (active) setLoadingProviders(false);
+      });
+
+    return () => { active = false; };
+  }, [addressState?.locationId, isTestMode]);
+
+  const baseServiceForAvailability = useMemo(() => {
+    const matching = services.filter((s) => Boolean(s.is_test) === isTestMode);
+    return matching.find((s) => String(s.id) === String(selectedServiceId)) || matching[0] || null;
+  }, [services, selectedServiceId, isTestMode]);
+
+  // Step 3: Load upcoming calendar dates whenever instructor changes
+  useEffect(() => {
+    if (!selectedInstructorId) {
+      setDateAvailabilityMap({});
+      return;
+    }
+    let active = true;
+    setLoadingDates(true);
+    bookingService
+      .getAvailableDates({
+        instructor_id: selectedInstructorId,
+        days: 14,
+        duration_minutes: isTestMode ? Number(baseServiceForAvailability?.duration_minutes || 60) : 60,
+      })
+      .then((res) => {
+        if (!active) return;
+        const map = {};
+        (res?.dates || []).forEach((item) => { map[item.date] = item; });
+        setDateAvailabilityMap(map);
+        if (res?.calendar_warning) setCalendarWarning(res.calendar_warning);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingDates(false);
+      });
+
+    return () => { active = false; };
+  }, [selectedInstructorId, isTestMode, baseServiceForAvailability?.duration_minutes]);
+
+  // Step 3: Load live Google Calendar time slots whenever instructor, date, or location changes
+  const refreshSlots = async () => {
+    if (!addressState?.locationId || !selectedInstructorId || !baseServiceForAvailability || !selectedDate) {
+      setSlots([]);
+      return;
+    }
     setLoadingSlots(true);
-    setErrorMessage('');
-    setCalendarWarning('');
-    setSelectedSlot(null);
+    setCalendarWarning(null);
     try {
+      const candidateDuration = isTestMode ? Number(baseServiceForAvailability.duration_minutes || 60) : 60;
       const res = await bookingService.searchAvailability(
         {
-          service_type_id: selectedServiceId,
-          location_id: selectedLocationId,
+          service_type_id: baseServiceForAvailability.id,
+          location_id: addressState.locationId,
+          instructor_id: selectedInstructorId,
           date: selectedDate,
-          transmission: selectedTransmission,
+          duration_minutes: candidateDuration,
         },
         { allowMock: false }
       );
-      if (requestId !== slotRequestId.current) return;
-      const slots = extractArray(res.slots, []).filter((slot) => Boolean(slot.is_examiner) === isTestService);
-      const instructors = extractArray(res.instructors, []).filter((instructor) => Boolean(instructor.is_examiner) === isTestService);
-      setAvailableSlots(slots);
-      setBookingInstructors(instructors);
-      setCalendarWarning(res.calendarWarning || '');
-      setPreferredInstructorId((id) =>
-        mapFirstBooking || !id ||
-        id === linkedInstructorId ||
-        instructors.some((instructor) => String(instructor.id) === id) ||
-        slots.some((slot) => String(slot.instructor_id) === id)
-          ? id
-          : ''
-      );
+      setSlots(res?.slots || []);
+      if (res?.calendarWarning) setCalendarWarning(res.calendarWarning);
     } catch (err) {
-      if (requestId !== slotRequestId.current) return;
-      setErrorMessage(
-        err.response?.data?.message || 'Booking availability is temporarily unavailable. Please refresh to try again.'
-      );
+      setSlots([]);
+      setCalendarWarning(err.response?.data?.message || 'Unable to verify live Google Calendar availability right now.');
     } finally {
-      if (requestId === slotRequestId.current) setLoadingSlots(false);
+      setLoadingSlots(false);
     }
   };
 
-  // Build 7-day strip from stripStartDate
-  const stripDays = useMemo(() => {
-    const start = parseIsoDate(stripStartDate);
-    const list = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(start);
-      d.setDate(start.getDate() + i);
-      list.push({
-        dateStr: toIsoDate(d),
-        dayShort: d.toLocaleDateString('en-AU', { weekday: 'short' }).toUpperCase(),
-        dayNum: d.getDate(),
-        monthShort: d.toLocaleDateString('en-AU', { month: 'short' }),
-      });
-    }
-    return list;
-  }, [stripStartDate]);
-
-  const canShiftPrevWeek = stripStartDate > todayStr;
-
-  const shiftWeek = (delta) => {
-    const start = parseIsoDate(stripStartDate);
-    start.setDate(start.getDate() + delta);
-    const todayObj = parseIsoDate(todayStr);
-    const clamped = start < todayObj ? todayObj : start;
-    const nextIso = toIsoDate(clamped);
-    setStripStartDate(nextIso);
-    if (selectedDate < nextIso || delta > 0) {
-      setSelectedDate(nextIso);
-    }
-  };
-
-  const handleNextDay = () => {
-    const next = parseIsoDate(selectedDate);
-    next.setDate(next.getDate() + 1);
-    const nextIso = toIsoDate(next);
-    setSelectedDate(nextIso);
-    const inStrip = stripDays.some((d) => d.dateStr === nextIso);
-    if (!inStrip) setStripStartDate(nextIso);
-  };
-
-  const handleCustomDatePick = (val) => {
-    if (!val) return;
-    setSelectedDate(val);
-    setStripStartDate(val);
-  };
-
-  // Derived selections
-  const selectedService = services.find((s) => s.id.toString() === selectedServiceId);
-  const selectedPackage = packages.find((p) => p.id.toString() === selectedPackageId);
-  const selectedLocation = locations.find((l) => l.id.toString() === selectedLocationId);
-  const isTestService = [true, 1, '1', 'true'].includes(selectedService?.is_test);
-  const providerLabel = isTestService ? 'Examiner' : 'Instructor';
-
-  const handleStep1MapSelect = (_, meta) => {
-    const location = matchBookingLocation(locations, meta, isTestService);
-    const nextId = location ? String(location.id) : '';
-    if (nextId !== selectedLocationId) {
-      setSelectedSlot(null);
-      setSelectedLocationId(nextId);
-    }
-    setLocationQuery(location?.name?.toUpperCase() || '');
-    setErrorMessage(location ? '' : 'This suburb is not on our booking list. Please choose a supported location.');
-  };
-
-  // Fetch street / address prefix suggestions for Step 1 location combobox
   useEffect(() => {
-    const q = locationQuery.trim();
-    const currentLocName = selectedLocation?.name?.toLowerCase() || '';
-
-    if (addressDebounceRef.current) clearTimeout(addressDebounceRef.current);
-    if (addressAbortRef.current) addressAbortRef.current.abort();
-
-    if (!locationDropdownOpen || q.length < 2 || q.toLowerCase() === currentLocName) {
-      setRemoteAddressSuggestions([]);
-      setLoadingRemoteAddresses(false);
-      return;
+    if (step >= 3 && selectedInstructorId && addressState?.locationId && baseServiceForAvailability && selectedDate) {
+      refreshSlots();
     }
+  }, [step, selectedInstructorId, addressState?.locationId, selectedDate, baseServiceForAvailability?.id]);
 
-    addressDebounceRef.current = setTimeout(async () => {
-      const controller = new AbortController();
-      addressAbortRef.current = controller;
-      setLoadingRemoteAddresses(true);
-      try {
-        const results = await searchAustralianAddresses(q, {
-          limit: 6,
-          biasSouthAustralia: true,
-          signal: controller.signal,
-        });
-        if (!controller.signal.aborted) {
-          setRemoteAddressSuggestions(Array.isArray(results) ? results : []);
-        }
-      } catch {
-        if (!controller.signal.aborted) {
-          setRemoteAddressSuggestions([]);
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoadingRemoteAddresses(false);
-        }
-      }
-    }, 180);
-
-    return () => {
-      if (addressDebounceRef.current) clearTimeout(addressDebounceRef.current);
-      if (addressAbortRef.current) addressAbortRef.current.abort();
-    };
-  }, [locationQuery, locationDropdownOpen, selectedLocation]);
-
-  const handleSelectRemoteLocation = async (item) => {
-    setLocationDropdownOpen(false);
-    setRemoteAddressSuggestions([]);
-    try {
-      const resolved = await resolveAddressSuggestion(item);
-      const data = resolved || item;
-      handleStep1MapSelect(data.formatted, {
-        suburb: data.suburb,
-        city: data.city,
-        postcode: data.postcode,
-        lat: data.lat,
-        lng: data.lng,
+  // Step 6: Calculate authoritative quote from server whenever reaching Review & Payment
+  useEffect(() => {
+    if (step !== 6 || !selectedInstructorId || !baseServiceForAvailability) return;
+    let active = true;
+    setLoadingQuote(true);
+    bookingService
+      .calculatePrice({
+        service_type_id: selectedServiceId || baseServiceForAvailability.id,
+        instructor_id: selectedInstructorId,
+        package_id: selectedMode === 'package' && selectedPackageId ? Number(selectedPackageId) : null,
+        customer_package_id: selectedMode === 'customer_package' && selectedCustomerPackageId ? Number(selectedCustomerPackageId) : null,
+        duration_minutes: selectedDurationMinutes,
+        vort_add_ons: selectedMode !== 'customer_package' && !isTestMode ? selectedAddOns : [],
+      })
+      .then((res) => {
+        if (active) setPriceQuote(res);
+      })
+      .catch((err) => {
+        if (active) setErrorMessage(err.response?.data?.message || 'Unable to calculate booking pricing.');
+      })
+      .finally(() => {
+        if (active) setLoadingQuote(false);
       });
-    } catch {
-      handleStep1MapSelect(item.formatted, {
-        suburb: item.suburb,
-        city: item.city,
-        postcode: item.postcode,
-      });
-    }
-  };
 
-  // Filtered locations for combobox
-  const filteredLocations = useMemo(() => {
-    const q = locationQuery.trim().toLowerCase();
-    const currentLocName = selectedLocation?.name?.toLowerCase() || '';
-    if (!q || q === currentLocName) return locations;
-    return locations.filter((loc) => matchesBookingLocationQuery(loc, q));
-  }, [locations, locationQuery, selectedLocation]);
+    return () => { active = false; };
+  }, [
+    step,
+    selectedInstructorId,
+    selectedServiceId,
+    selectedPackageId,
+    selectedCustomerPackageId,
+    selectedMode,
+    selectedDurationMinutes,
+    selectedAddOns,
+    baseServiceForAvailability?.id,
+  ]);
 
-  // Providers & slots
-  const availableProviders = useMemo(() => {
-    const map = new Map(availableSlots.map((slot) => [String(slot.instructor_id), slot.instructor_name]));
-    safeArray(bookingInstructors).forEach((inst) => map.set(String(inst.id), inst.name));
-    return map;
-  }, [availableSlots, bookingInstructors]);
-
-  // Rich list for Examiner / Instructor dropdown (merges live location providers with catalog metadata)
-  const selectableProviders = useMemo(() => {
-    const catalogById = new Map(safeArray(catalogInstructors).map((inst) => [String(inst.id), inst]));
-    const linkedProvider = preferredInstructorId === linkedInstructorId ? catalogById.get(linkedInstructorId) : null;
-    const slotCarById = new Map();
-    availableSlots.forEach((slot) => {
-      const key = String(slot.instructor_id);
-      if (!slotCarById.has(key) && slot.car_model) slotCarById.set(key, slot.car_model);
-    });
-
-    if (bookingInstructors.length > 0 || availableProviders.size > 0) {
-      const merged = new Map();
-      safeArray(bookingInstructors).forEach((inst) => {
-        const key = String(inst.id);
-        const cat = catalogById.get(key) || {};
-        merged.set(key, {
-          ...cat,
-          ...inst,
-          id: key,
-          car_model: inst.car_model || slotCarById.get(key) || cat.car_model,
-        });
-      });
-      availableProviders.forEach((name, key) => {
-        if (!merged.has(key)) {
-          const cat = catalogById.get(key) || {};
-          merged.set(key, {
-            ...cat,
-            id: key,
-            name,
-            car_model: slotCarById.get(key) || cat.car_model,
-          });
-        }
-      });
-      if (linkedProvider && !merged.has(linkedInstructorId)) {
-        merged.set(linkedInstructorId, { ...linkedProvider, id: linkedInstructorId });
-      }
-      return Array.from(merged.values());
-    }
-
-    if (selectedLocationId) return linkedProvider ? [{ ...linkedProvider, id: linkedInstructorId }] : [];
-
-    // Before choosing a location, show the catalog for the selected service.
-    return safeArray(catalogInstructors)
-      .filter((inst) => Boolean(inst.is_examiner) === isTestService)
-      .map((inst) => ({
-        ...inst,
-        id: String(inst.id),
-      }));
-  }, [availableSlots, bookingInstructors, availableProviders, catalogInstructors, isTestService, selectedLocationId, preferredInstructorId, linkedInstructorId]);
-
-  const matchingSlots = useMemo(() => {
-    const base = preferredInstructorId
-      ? availableSlots.filter((slot) => String(slot.instructor_id) === preferredInstructorId)
-      : availableSlots;
-    // Deduplicate identical start_time slots when viewing "Any instructor" for crisp grid matching
-    if (preferredInstructorId) return base;
-    const seen = new Set();
-    return base.filter((slot) => {
-      const key = slot.start_time || slot.display_time;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [availableSlots, preferredInstructorId]);
-
-  const groupedSlots = useMemo(() => {
-    const morning = [];
-    const afternoon = [];
-    const evening = [];
-    matchingSlots.forEach((slot) => {
-      const hour = getSlotHour(slot);
-      if (hour < 12) morning.push(slot);
-      else if (hour < 17) afternoon.push(slot);
-      else evening.push(slot);
-    });
-    return { morning, afternoon, evening };
-  }, [matchingSlots]);
-
-  const locationProviders = selectableProviders.filter((instructor) => availableProviders.has(instructor.id));
-
-  const displayedInstructorId =
-    preferredInstructorId || String(selectedSlot?.instructor_id ?? bookingInstructors[0]?.id ?? '');
-  const realInstructor =
-    selectableProviders.find((inst) => String(inst.id) === displayedInstructorId) ||
-    safeArray(bookingInstructors).find((inst) => String(inst.id) === displayedInstructorId) ||
-    safeArray(catalogInstructors).find((inst) => String(inst.id) === displayedInstructorId);
-  const selectedPreferredProvider = preferredInstructorId
-    ? selectableProviders.find((inst) => String(inst.id) === preferredInstructorId)
-    : null;
-  const showDemoProvider = import.meta.env.DEV && !selectedLocationId && !loadingSlots && availableProviders.size === 0;
-  const displayedInstructor = mapFirstBooking && !preferredInstructorId ? null : showDemoProvider ? demoBookingProvider : realInstructor;
-  const providerLanguages = safeArray(displayedInstructor?.languages);
-  const providerCar = displayedInstructor?.car_model || selectedSlot?.car_model;
-  const completedBookings = isTestService ? displayedInstructor?.completed_tests_count : displayedInstructor?.completed_lessons_count;
-  const providerTransmission = displayedInstructor?.car_transmission || selectedSlot?.car_transmission;
-
-  // Pricing calculations for Order Summary
-  const durationMins = Number(
-    selectedService?.default_duration_minutes || selectedService?.duration_minutes || (isTestService ? 90 : 60)
+  const selectedInstructor = useMemo(
+    () => providers.find((p) => String(p.id) === String(selectedInstructorId)) || null,
+    [providers, selectedInstructorId]
   );
-  const activePrice = Number((selectedPackage ? selectedPackage.current_price : selectedService?.default_price) ?? 0);
-  const selectedAddOns = hasAddOnStep
-    ? selectedAddOnKeys.filter((key) => addOnCatalog[key]).map((key) => ({ key, ...addOnCatalog[key] }))
-    : [];
-  const totalPrice = (Math.round(activePrice * 100) + selectedAddOns.reduce((sum, item) => sum + item.price_cents, 0)) / 100;
-  const regularPrice = Math.max(activePrice, Number(selectedPackage?.original_price ?? activePrice));
 
-  const discountAmount = Math.max(0, regularPrice - activePrice);
-  const summaryTitle = selectedPackage
-    ? selectedPackage.name
-    : selectedService?.name || (isTestService ? 'VORT Driving Test' : 'First Lesson & Assessment');
+  const selectedService = useMemo(
+    () => services.find((s) => String(s.id) === String(selectedServiceId)) || baseServiceForAvailability,
+    [services, selectedServiceId, baseServiceForAvailability]
+  );
 
-  const summaryChecklist = isTestService
-    ? [
-        { text: `${durationMins}-Minute Authorised VORT Assessment`, bold: false },
-        { text: 'Dual-Control 5-Star ANCAP Vehicle Hire', bold: false },
-        { text: 'Comprehensive Commercial Test Insurance', bold: false },
-        { text: 'Electronic Service SA Certificate Submission', bold: false },
-        { text: 'Instant Slot Confirmation Guarantee', bold: true },
-      ]
-    : [
-        { text: `${durationMins}-Minute One-on-One Driving Lesson`, bold: false },
-        { text: 'Personalised Lesson Plan', bold: false },
-        { text: 'Driving Skills Progress Assessment, every lesson', bold: false },
-        { text: 'Love-Your-Instructor Guarantee', bold: true },
-      ];
+  const selectedPackage = useMemo(
+    () => packages.find((p) => String(p.id) === String(selectedPackageId)) || null,
+    [packages, selectedPackageId]
+  );
 
-  // Scroll helper when transitioning steps
-  const goToStep = (nextStep) => {
-    setErrorMessage('');
-    setStep(nextStep);
-    if (wizardTopRef.current) {
-      wizardTopRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const selectedCustomerPackage = useMemo(
+    () => customerPackages.find((cp) => String(cp.id) === String(selectedCustomerPackageId)) || null,
+    [customerPackages, selectedCustomerPackageId]
+  );
+
+  const handleCheckEmail = async (rawEmail) => {
+    const clean = String(rawEmail || '').trim();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) || (isAuthenticated && isCustomer)) {
+      setEmailConflict(null);
+      return false;
     }
-  };
-
-  // Switch service on Step 2 and keep selectedSlot synchronized
-  const handleSelectService = (svc) => {
-    setSelectedPackageId('');
-    setSelectedServiceId(svc.id.toString());
-    if (mapFirstBooking && svc.id.toString() !== selectedServiceId) {
-      setSelectedSlot(null);
-    } else if (!mapFirstBooking && selectedSlot) {
-      const mins = Number(svc.default_duration_minutes || svc.duration_minutes || 60);
-      setSelectedSlot((prev) =>
-        prev
-          ? {
-              ...prev,
-              service_type_id: svc.id,
-              service_name: svc.name,
-              duration_minutes: mins,
-              end_time: addMinutesToSqlDateTime(prev.start_time, mins),
-              price: svc.default_price,
-            }
-          : null
-      );
-    }
-  };
-
-  const handleSelectPackage = (pkg) => {
-    if (selectedPackageId === pkg.id.toString()) {
-      setSelectedPackageId('');
-    } else {
-      setSelectedPackageId(pkg.id.toString());
-    }
-  };
-
-  // Unified Continue handler (driven by Order Summary CTA or mobile CTA)
-  const handleContinue = () => {
-    setErrorMessage('');
-    if (step === 1) {
-      if (!selectedServiceId) {
-        setErrorMessage('Booking services could not be loaded. Please refresh and try again.');
-        return;
-      }
-      if (!selectedLocationId) {
-        setErrorMessage(mapFirstBooking ? 'Please select your booking location first.' : 'Please select your suburb or test centre first.');
-        return;
-      }
-      if (!mapFirstBooking && !selectedSlot) {
-        setErrorMessage('Please choose an available time slot to continue.');
-        return;
-      }
-      goToStep(2);
-      return;
-    }
-
-    if (mapFirstBooking && step === providerStep) {
-      if (!preferredInstructorId || !locationProviders.some((instructor) => instructor.id === preferredInstructorId)) {
-        setErrorMessage(isTestService ? 'Please choose an examiner to continue.' : 'Please choose an instructor to continue.');
-        return;
-      }
-      goToStep(scheduleStep);
-      return;
-    }
-
-    if (mapFirstBooking && step === scheduleStep) {
-      if (!selectedSlot) {
-        setErrorMessage('Please choose an available time slot to continue.');
-        return;
-      }
-      goToStep(packageStep ?? detailsStep);
-      return;
-    }
-
-    if (step === packageStep) {
-      if (!selectedServiceId) {
-        setErrorMessage('Please choose a driving service option.');
-        return;
-      }
-      if (mapFirstBooking && !selectedSlot) {
-        goToStep(scheduleStep);
-        setErrorMessage('Please choose a time for the selected booking option.');
-        return;
-      }
-      goToStep(mapFirstBooking ? detailsStep : 3);
-      return;
-    }
-
-    if (!mapFirstBooking && step === 3) {
-      goToStep(detailsStep);
-      return;
-    }
-
-    if (step === detailsStep) {
-      if (!customerDetails.name.trim() || !customerDetails.email.trim() || !customerDetails.phone.trim()) {
-        setErrorMessage('Please enter your full name, email address, and mobile number.');
-        return;
-      }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerDetails.email.trim())) {
-        setErrorMessage('Please enter a valid email address.');
-        return;
-      }
-      goToStep(addOnStep ?? payStep);
-      return;
-    }
-
-    if (step === addOnStep) {
-      goToStep(payStep);
-      return;
-    }
-
-    if (step === payStep) handlePayAndBookStripe();
-  };
-
-  const handlePayAndBookStripe = async () => {
-    if (!selectedSlot) {
-      goToStep(mapFirstBooking ? scheduleStep : 1);
-      setErrorMessage('Please select a date and time slot before paying.');
-      return;
-    }
-
-    setProcessingPayment(true);
-    setErrorMessage('');
-
     try {
+      const res = await authService.checkBookingEmail(clean);
+      setEmailConflict(res);
+      return Boolean(res?.exists);
+    } catch {
+      return false;
+    }
+  };
+
+  const handleBack = () => {
+    setErrorMessage('');
+    setDurationError('');
+    setStep((prev) => Math.max(1, prev - 1));
+  };
+
+  const handleContinue = async () => {
+    setErrorMessage('');
+    setDurationError('');
+
+    if (step === 1) {
+      if (!addressState?.locationId || !addressState?.matchedLocation) {
+        setErrorMessage('Please search for an address, drop the pin on the map, or pick a supported South Australia suburb first.');
+        return;
+      }
+      setStep(2);
+      return;
+    }
+
+    if (step === 2) {
+      if (!selectedInstructorId || !selectedInstructor) {
+        setErrorMessage(`Please select an ${isTestMode ? 'examiner' : 'instructor'} to continue.`);
+        return;
+      }
+      setStep(3);
+      return;
+    }
+
+    if (step === 3) {
+      if (!selectedSlot) {
+        setErrorMessage('Please choose an available date and start time to continue.');
+        return;
+      }
+      setStep(4);
+      return;
+    }
+
+    if (step === 4) {
+      if (selectedMode === 'package' && !selectedPackage) {
+        setErrorMessage('Please select a lesson package.');
+        return;
+      }
+      if (selectedMode === 'customer_package' && !selectedCustomerPackage) {
+        setErrorMessage('Please select one of your active packages.');
+        return;
+      }
+      if (selectedMode === 'service' && !selectedService) {
+        setErrorMessage('Please select a lesson or test option.');
+        return;
+      }
+
+      const effectiveDuration = selectedMode === 'service'
+        ? Number(selectedService?.duration_minutes || 60)
+        : Number(selectedDurationMinutes || 60);
+
+      setValidatingDuration(true);
+      try {
+        await bookingService.validateSlotDuration({
+          instructor_id: Number(selectedInstructorId),
+          location_id: Number(addressState.locationId),
+          service_type_id: Number(selectedMode === 'service' ? selectedService.id : baseServiceForAvailability.id),
+          start_time: selectedSlot.start_time,
+          duration_minutes: effectiveDuration,
+        });
+        setSelectedDurationMinutes(effectiveDuration);
+        setStep(5);
+      } catch (err) {
+        const msg = err.response?.data?.message || 'This duration does not fit inside the instructor\'s open availability for the chosen start time.';
+        setDurationError(msg);
+      } finally {
+        setValidatingDuration(false);
+      }
+      return;
+    }
+
+    if (step === 5) {
+      if (!customerDetails.firstName.trim() || !customerDetails.lastName.trim() || !customerDetails.phone.trim()) {
+        setErrorMessage('Please fill in your First Name, Last Name, and Phone Number.');
+        return;
+      }
+      if (!(isAuthenticated && isCustomer)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerDetails.email.trim())) {
+          setErrorMessage('Please enter a valid Email Address.');
+          return;
+        }
+        const exists = await handleCheckEmail(customerDetails.email.trim());
+        if (exists) {
+          setErrorMessage('Please sign in or verify your email ownership above before proceeding to payment.');
+          return;
+        }
+      }
+      if (!customerDetails.termsAccepted) {
+        setErrorMessage('Please accept the Booking Terms, Cancellation Policy, and Privacy Policy.');
+        return;
+      }
+      setStep(6);
+    }
+  };
+
+  const computeEndTimeString = (startTimeStr, mins) => {
+    const m = String(startTimeStr).match(/^(\d{4})-(\d{2})-(\d{2})\s(\d{2}):(\d{2}):(\d{2})$/);
+    if (!m) return selectedSlot?.end_time;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]) + Number(mins), 0);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+  };
+
+  const handleConfirmStripe = async () => {
+    setErrorMessage('');
+    setProcessingPayment(true);
+    try {
+      const endTimeStr = computeEndTimeString(selectedSlot.start_time, selectedDurationMinutes);
       const payload = {
-        service_type_id: selectedServiceId || selectedSlot.service_type_id,
-        instructor_id: selectedSlot.instructor_id,
-        location_id: selectedLocationId || selectedSlot.location_id,
-        package_id: selectedPackage?.id,
-        vort_add_ons: selectedAddOns.map((item) => item.key),
+        service_type_id: Number(selectedMode === 'service' ? selectedService.id : baseServiceForAvailability.id),
+        instructor_id: Number(selectedInstructorId),
+        location_id: Number(addressState.locationId),
+        package_id: selectedMode === 'package' && selectedPackage ? Number(selectedPackage.id) : null,
+        vort_add_ons: !isTestMode ? selectedAddOns : [],
         start_time: selectedSlot.start_time,
-        end_time: selectedSlot.end_time,
-        notes: customerDetails.notes,
-        customer_name: customerDetails.name.trim(),
-        customer_email: customerDetails.email.trim(),
+        end_time: endTimeStr,
+        lesson_duration_minutes: selectedDurationMinutes,
+        pickup_address: addressState.formattedAddress || addressState.matchedLocation?.name,
+        pickup_suburb: addressState.suburb || addressState.matchedLocation?.name || '',
+        pickup_postcode: addressState.postcode || addressState.matchedLocation?.postcode || '',
+        pickup_latitude: addressState.lat,
+        pickup_longitude: addressState.lng,
+        first_name: customerDetails.firstName.trim(),
+        last_name: customerDetails.lastName.trim(),
+        customer_name: `${customerDetails.firstName.trim()} ${customerDetails.lastName.trim()}`.trim(),
+        customer_email: (isAuthenticated && isCustomer && user?.email) ? user.email : customerDetails.email.trim(),
         customer_phone: customerDetails.phone.trim(),
-        licence_number: customerDetails.licence_number,
-        licence_type: customerDetails.licence_type,
+        terms_accepted: customerDetails.termsAccepted ? 1 : 0,
       };
 
       const res = await paymentService.createStripeCheckoutSession(payload);
-      if (res && res.checkout_url) {
+      if (res?.checkout_url) {
+        sessionStorage.removeItem(draftStorageKey);
         window.location.href = res.checkout_url;
       } else {
-        throw new Error('Unable to create Stripe checkout session. Please try again.');
+        throw new Error('Unable to create Stripe checkout session.');
       }
     } catch (err) {
-      setErrorMessage(err.response?.data?.message || err.message || 'Payment initiation failed. Please try again.');
+      setErrorMessage(err.response?.data?.message || err.message || 'Unable to start payment. Please check slot availability.');
       setProcessingPayment(false);
     }
   };
 
-  const stepLabels = mapFirstBooking
-    ? forcedIsTest
-      ? ['Location', 'Examiner', 'Date & Time', 'Test Option', 'Details', 'Pay']
-      : ['Location', 'Instructor', 'Date & Time', ...(hasPreselectedPackage ? [] : ['Package']), 'Details', ...(hasAddOnStep ? ['Add-ons'] : []), 'Pay']
-    : ['Time', 'Package', 'Notes', 'Details', 'Pay'];
-  const stepsMeta = stepLabels.map((label, index) => ({ num: index + 1, label }));
+  const handleConfirmCredits = async () => {
+    setErrorMessage('');
+    setProcessingPayment(true);
+    try {
+      const res = await bookingService.bookWithPackageCredits({
+        customer_package_id: Number(selectedCustomerPackageId),
+        service_type_id: Number(baseServiceForAvailability.id),
+        instructor_id: Number(selectedInstructorId),
+        location_id: Number(addressState.locationId),
+        start_time: selectedSlot.start_time,
+        duration_minutes: selectedDurationMinutes,
+        pickup_address: addressState.formattedAddress || addressState.matchedLocation?.name,
+        pickup_suburb: addressState.suburb || addressState.matchedLocation?.name || '',
+        pickup_postcode: addressState.postcode || addressState.matchedLocation?.postcode || '',
+        pickup_latitude: addressState.lat,
+        pickup_longitude: addressState.lng,
+      });
+      setConfirmedBooking(res?.booking || res);
+      setStep(7);
+      sessionStorage.removeItem(draftStorageKey);
+    } catch (err) {
+      setErrorMessage(err.response?.data?.message || 'Unable to confirm package credit booking.');
+    } finally {
+      setProcessingPayment(false);
+    }
+  };
 
-  const mainHeadingStep1 = isTestService
-    ? 'When works for your VORT test?'
-    : defaultServiceSlug === 'first-lesson-assessment'
-    ? 'When works for your first lesson?'
-    : 'When works for your driving lesson?';
-
-  const renderProviderProfile = (inline = false) => (
-    <section className={inline ? "bw-provider-box bw-provider-box--inline" : "bw-provider-box"} aria-label="Selected provider profile">
-      <div className="bw-provider-row">
-        {displayedInstructor?.profile_image ? (
-          <img src={displayedInstructor.profile_image} alt="" className="bw-provider-avatar" />
-        ) : (
-          <span className="bw-provider-avatar" aria-hidden="true"><User size={21} /></span>
-        )}
-        <div>
-          <span className="bw-provider-kicker">{showDemoProvider ? 'Demo' : preferredInstructorId ? 'Selected' : 'Featured'} {providerLabel}</span>
-          <strong>{displayedInstructor?.name || selectedSlot?.instructor_name}</strong>
-        </div>
-      </div>
-
-      {providerCar && (
-        <div className="bw-provider-row bw-provider-car">
-          {displayedInstructor?.vehicle_photo_url ? (
-            <img src={displayedInstructor.vehicle_photo_url} alt="" className="bw-provider-avatar" />
-          ) : (
-            <span className="bw-provider-avatar" aria-hidden="true"><Car size={21} /></span>
-          )}
-          <div>
-            <span className="bw-provider-kicker">Your car</span>
-            <strong>{providerCar}</strong>
-            {providerTransmission && <div>{providerTransmission === 'auto' ? 'Automatic' : providerTransmission}</div>}
-          </div>
-          {displayedInstructor?.vehicle_photo_url && (
-            <a className="bw-provider-view" href={displayedInstructor.vehicle_photo_url} target="_blank"
-              rel="noreferrer" aria-label={'View photo of ' + providerCar}>
-              View <ChevronRight size={15} aria-hidden="true" />
-            </a>
-          )}
-        </div>
-      )}
-
-      <ul className="bw-provider-chips" aria-label="Provider credentials and experience">
-        {displayedInstructor?.wwcc_verified && (
-          <li className="bw-provider-verified"><ShieldCheck size={14} aria-hidden="true" /> WWCC verified</li>
-        )}
-        {Number.isInteger(completedBookings) && (
-          <li><Check size={14} aria-hidden="true" /> {completedBookings} completed {isTestService ? 'tests' : 'lessons'}</li>
-        )}
-        {providerLanguages.length > 0 && (
-          <li title={providerLanguages.join(', ')}>{providerLanguages.length} {providerLanguages.length === 1 ? 'language' : 'languages'}</li>
-        )}
-      </ul>
-
-      {(displayedInstructor?.bio || providerLanguages.length > 0) && (
-        <details open={inline || undefined} className="bw-provider-about" key={displayedInstructor?.id || displayedInstructor?.name}>
-          <summary>About {displayedInstructor?.name}</summary>
-          {displayedInstructor?.bio && <p>{displayedInstructor.bio}</p>}
-          {providerLanguages.length > 0 && <p>Languages: {providerLanguages.join(', ')}</p>}
-        </details>
-      )}
-      {inline && (
-          <button type="button" className="button button-primary bw-profile-availability flash-sweep" onClick={handleContinue}>
-            Continue to Date &amp; Time <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        )}
-        {showDemoProvider && <small>Sample details for local preview.</small>}
-    </section>
-  );
-
-  const renderNotes = () => (
-    <div className="bw-step-card-panel">
-      <div className="form-group" style={{ marginBottom: 0 }}>
-        <label className="bw-field-label">Special Notes / Focus Areas (Optional)</label>
-        <textarea
-          className="form-control"
-          rows="3"
-          value={customerDetails.notes}
-          onChange={(e) => setCustomerDetails({ ...customerDetails, notes: e.target.value })}
-          placeholder="Mention logbook hours, 3-point turns, parallel parking, or test day notes..."
-        />
-      </div>
-    </div>
-  );
-
-  const renderSchedule = () => (
-    <>
-      {/* Choose a Date */}
-      <div className="bw-section-head">
-        <div className="bw-section-head-left">
-          <Calendar size={18} />
-          <span className="bw-section-head-title">Choose a date</span>
-        </div>
-
-        <div className="bw-cal-btn-wrap" title="Pick a custom date">
-          <span className="bw-cal-btn" aria-hidden="true">
-            <Calendar size={15} />
-          </span>
-          <input
-            ref={datePickerRef}
-            type="date"
-            className="bw-hidden-date-input"
-            aria-label="Pick custom date"
-            min={todayStr}
-            value={selectedDate}
-                                onClick={() => {
-              try {
-                datePickerRef.current?.showPicker?.();
-              } catch {}
-            }}
-            onChange={(e) => handleCustomDatePick(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="bw-date-strip">
-        <button
-          type="button"
-          className="bw-strip-arrow"
-          aria-label="Previous 7 days"
-          disabled={!canShiftPrevWeek}
-          onClick={() => shiftWeek(-7)}
-        >
-          <ChevronLeft size={16} />
-        </button>
-
-        <div className="bw-date-cards">
-          {stripDays.map((d) => {
-            const isSelected = selectedDate === d.dateStr;
-            return (
-              <button
-                key={d.dateStr}
-                type="button"
-                onClick={() => setSelectedDate(d.dateStr)}
-                className={`bw-date-card ${isSelected ? 'is-selected' : ''}`}
-              >
-                <span className="bw-date-day">{d.dayShort}</span>
-                <span className="bw-date-num">{d.dayNum}</span>
-                <span className="bw-date-month">{d.monthShort}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          className="bw-strip-arrow"
-          aria-label="Next 7 days"
-          onClick={() => shiftWeek(7)}
-        >
-          <ChevronRight size={16} />
-        </button>
-      </div>
-
-      {/* Choose a Time */}
-      <div className="bw-section-head">
-        <div className="bw-section-head-left">
-          <Clock size={18} />
-          <span className="bw-section-head-title">Choose a time</span>
-          <span className="bw-section-head-sub">
-            ({durationMins} min {isTestService ? 'test' : 'lesson'})
-          </span>
-        </div>
-
-        {!loadingSlots && !errorMessage && matchingSlots.length > 0 && (
-          <span className="bw-slots-count-pill">
-            {matchingSlots.length} {matchingSlots.length === 1 ? 'slot' : 'slots'} available
-          </span>
-        )}
-      </div>
-
-      {loadingSlots ? (
-        <div>
-          <div className="bw-time-period-label">
-            <Sunrise size={14} />
-            <span>Checking live availability...</span>
-          </div>
-          <div className="bw-time-grid">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="bw-slot-skeleton skeleton-shimmer" />
-            ))}
-          </div>
-        </div>
-      ) : errorMessage ? (
-        <div className="bw-empty-slots">
-          <AlertCircle size={28} aria-hidden="true" />
-          <h4>Availability could not load</h4>
-          <button type="button" onClick={fetchSlots} className="button button-primary button-sm">
-            Retry availability
-          </button>
-        </div>
-      ) : matchingSlots.length === 0 ? (
-        <div className="bw-empty-slots">
-          <Clock size={32} color="var(--color-text-muted)" />
-          <h4>No available slots on {formatAdelaideDate(selectedDate)}</h4>
-          <p>
-            {mapFirstBooking
-              ? 'Try another date or choose a different provider.'
-              : preferredInstructorId
-              ? `Try another date or select "Any available ${providerLabel.toLowerCase()}".`
-              : 'Try selecting another day in the calendar strip above.'}
-          </p>
-          <button type="button" onClick={handleNextDay} className="button button-primary button-sm">
-            Check Next Day <ArrowRight size={15} />
-          </button>
-        </div>
-      ) : (
-        <div>
-          {groupedSlots.morning.length > 0 && (
-            <div className="bw-time-group bw-time-group--morning">
-              <div className="bw-time-period-label">
-                <span className="bw-time-sticker" aria-hidden="true">🌅</span>
-                <span>Morning</span>
-              </div>
-              <div className="bw-time-grid">
-                {groupedSlots.morning.map((slot, idx) => {
-                  const isSelected =
-                    selectedSlot?.start_time === slot.start_time &&
-                    selectedSlot?.instructor_id === slot.instructor_id;
-                  return (
-                    <button
-                      key={`m-${idx}`}
-                      type="button"
-                      aria-pressed={isSelected}
-                      className={`bw-slot-pill flash-sweep ${isSelected ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        setSelectedSlot(slot);
-                        setErrorMessage('');
-                      }}
-                    >
-                      {formatPillTime(slot)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {groupedSlots.afternoon.length > 0 && (
-            <div className="bw-time-group bw-time-group--afternoon">
-              <div className="bw-time-period-label">
-                <span className="bw-time-sticker" aria-hidden="true">☀️</span>
-                <span>Afternoon</span>
-              </div>
-              <div className="bw-time-grid">
-                {groupedSlots.afternoon.map((slot, idx) => {
-                  const isSelected =
-                    selectedSlot?.start_time === slot.start_time &&
-                    selectedSlot?.instructor_id === slot.instructor_id;
-                  return (
-                    <button
-                      key={`a-${idx}`}
-                      type="button"
-                      aria-pressed={isSelected}
-                      className={`bw-slot-pill flash-sweep ${isSelected ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        setSelectedSlot(slot);
-                        setErrorMessage('');
-                      }}
-                    >
-                      {formatPillTime(slot)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {groupedSlots.evening.length > 0 && (
-            <div className="bw-time-group bw-time-group--evening">
-              <div className="bw-time-period-label">
-                <span className="bw-time-sticker" aria-hidden="true">🌙</span>
-                <span>Evening</span>
-              </div>
-              <div className="bw-time-grid">
-                {groupedSlots.evening.map((slot, idx) => {
-                  const isSelected =
-                    selectedSlot?.start_time === slot.start_time &&
-                    selectedSlot?.instructor_id === slot.instructor_id;
-                  return (
-                    <button
-                      key={`e-${idx}`}
-                      type="button"
-                      aria-pressed={isSelected}
-                      className={`bw-slot-pill flash-sweep ${isSelected ? 'is-selected' : ''}`}
-                      onClick={() => {
-                        setSelectedSlot(slot);
-                        setErrorMessage('');
-                      }}
-                    >
-                      {formatPillTime(slot)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </>
-  );
-
-  if (loadingInitial) {
-    return (
-      <div className="bw-shell">
-        <div className="flex-center" style={{ minHeight: '360px' }}>
-          <div className="loading-spinner" />
-        </div>
-      </div>
-    );
-  }
+  const stepHeading = [
+    '1. Choose Your Address',
+    isTestMode ? '2. Choose Authorised VORT Examiner' : '2. Choose Your Driving Instructor',
+    '3. Choose Date and Time',
+    isTestMode ? '4. Choose VORT Test Service' : '4. Choose Lesson or Package',
+    '5. Your Details',
+    '6. Review and Payment',
+    '7. Booking Confirmed',
+  ][step - 1];
 
   return (
-    <div className="bw-shell" ref={wizardTopRef}>
-      {requestedPackageId && !hasPreselectedPackage && (
-        <p role="status">This package is unavailable for online booking. <a href="/contact">Contact us to confirm the details.</a></p>
-      )}
-      {/* TOP HORIZONTAL 5-STEP BAR */}
+    <div className="bw-shell">
+      {/* Responsive 7-Step Progress Stepper */}
       <nav className="bw-stepper-bar" aria-label="Booking progress">
         <div className="bw-stepper-track">
-          {stepsMeta.map((item, idx) => {
-            const isActive = step === item.num;
-            const isCompleted = step > item.num;
-            const isClickable = item.num < step && step <= payStep;
+          {stepsMeta.map((s, idx) => {
+            const isActive = step === s.num;
+            const isCompleted = step > s.num || step === 7;
+            const clickable = step < 7 && s.num < step;
             return (
-              <React.Fragment key={item.num}>
+              <React.Fragment key={s.num}>
                 <button
                   type="button"
-                  disabled={!isClickable}
-                  onClick={() => isClickable && goToStep(item.num)}
-                  className={`bw-step-item ${isActive ? 'is-active' : ''} ${isCompleted ? 'is-completed' : ''} ${isClickable ? 'is-clickable' : ''}`}
-                  aria-current={isActive ? 'step' : undefined}
+                  disabled={!clickable}
+                  onClick={() => clickable && setStep(s.num)}
+                  className={`bw-step-item ${isActive ? 'is-active' : ''} ${isCompleted ? 'is-completed' : ''} ${clickable ? 'is-clickable' : ''}`}
                 >
                   <span className="bw-step-circle">
-                    {isCompleted ? <Check size={14} strokeWidth={3} /> : item.num}
+                    {isCompleted && !isActive ? <Check size={14} strokeWidth={2.8} /> : s.num}
                   </span>
-                  <span className="bw-step-label">{item.label}</span>
+                  <span className="bw-step-label">{s.label}</span>
                 </button>
                 {idx < stepsMeta.length - 1 && (
-                  <div
-                    className={`bw-step-connector ${step > item.num ? 'is-completed' : ''}`}
-                    aria-hidden="true"
-                  />
+                  <span className={`bw-step-connector ${isCompleted ? 'is-completed' : ''}`} />
                 )}
               </React.Fragment>
             );
@@ -1155,835 +704,298 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         </div>
       </nav>
 
-      {/* MAIN TWO-COLUMN BODY */}
-      <div className={`bw-workspace ${step === confirmedStep ? 'is-confirmed' : ''}`}>
-        {/* LEFT COLUMN: ACTIVE STEP FORM */}
+      {/* Main 2-Column Workspace */}
+      <div className={`bw-workspace ${step === 7 ? 'is-confirmed' : ''}`}>
         <div className="bw-main-col">
+          <h2 id="vort-booking-title" className="bw-main-title">{stepHeading}</h2>
+
           {errorMessage && (
             <div className="bw-alert-banner" role="alert">
-              <AlertCircle size={18} style={{ flexShrink: 0 }} />
+              <AlertCircle size={18} />
               <span>{errorMessage}</span>
             </div>
           )}
-          {calendarWarning && !errorMessage && (
-            <div className="alert alert-warning" role="status" style={{ marginBottom: '1rem' }}>
-              <AlertCircle size={16} style={{ flexShrink: 0 }} />
-              <span>{calendarWarning}</span>
-            </div>
-          )}
 
-          {/* ===================== STEP 1: TIME & SUBURB ===================== */}
-          {step === 1 && (
-            <div>
-              <h2 className="bw-main-title">{mapFirstBooking ? (isTestService ? 'Choose your VORT test location' : 'Where would you like your lesson?') : mainHeadingStep1}</h2>
+          {loadingInitial ? (
+            <div className="skeleton-shimmer" style={{ height: '340px', borderRadius: '14px' }} />
+          ) : (
+            <>
+              {step === 1 && (
+                <AddressMapStep
+                  locations={locations}
+                  addressState={addressState}
+                  isTestMode={isTestMode}
+                  googleMapsApiKey={publicSettings?.google_maps_api_key || ''}
+                  onChangeAddress={(next) => {
+                    const locChanged = String(next.locationId || '') !== String(addressState?.locationId || '');
+                    setAddressState(next);
+                    if (locChanged) {
+                      setSelectedInstructorId('');
+                      setSelectedSlot(null);
+                    }
+                  }}
+                />
+              )}
 
-              {!mapFirstBooking && (
-                <>
-              <div className="bw-top-fields-grid">
-                {/* Suburb or Postcode Search Combobox */}
-                <div className="bw-location-wrap" ref={locationWrapRef}>
-                  <label className="bw-field-label" htmlFor={suburbInputId} style={{ display: 'block', marginBottom: '0.45rem' }}>
-                    Your suburb or postcode
-                  </label>
-                  <div className="bw-input-icon-wrap">
-                    <span className="bw-input-icon">
-                      <MapPin size={17} />
-                    </span>
-                    <input
-                      id={suburbInputId}
-                      type="text"
-                      className="bw-location-input"
-                      value={locationQuery}
-                      onFocus={() => setLocationDropdownOpen(true)}
-                      onChange={(e) => {
-                        setLocationQuery(e.target.value);
-                        setLocationDropdownOpen(true);
-                      }}
-                      placeholder="Start typing suburb or postcode (e.g. Thebarton, 5031)"
-                      autoComplete="off"
-                    />
-                    {locationQuery && (
-                      <button
-                        type="button"
-                        className="bw-location-clear"
-                        aria-label="Search another suburb"
-                        onClick={() => {
-                          setLocationQuery('');
-                          setLocationDropdownOpen(true);
-                        }}
-                      >
-                        <X size={15} />
-                      </button>
-                    )}
+              {step === 2 && (
+                <InstructorStep
+                  providers={providers}
+                  loading={loadingProviders}
+                  isTestMode={isTestMode}
+                  selectedLocation={addressState?.matchedLocation}
+                  selectedInstructorId={selectedInstructorId}
+                  onSelectInstructor={(prov) => {
+                    if (String(prov.id) !== String(selectedInstructorId)) {
+                      setSelectedInstructorId(String(prov.id));
+                      setSelectedSlot(null);
+                    }
+                  }}
+                />
+              )}
+
+              {step === 3 && (
+                <DateTimeStep
+                  dateRange={dateRange}
+                  dateAvailabilityMap={dateAvailabilityMap}
+                  selectedDate={selectedDate}
+                  minDate={adelaideToday}
+                  slots={slots}
+                  loadingSlots={loadingSlots}
+                  loadingDates={loadingDates}
+                  calendarWarning={calendarWarning}
+                  selectedSlot={selectedSlot}
+                  selectedInstructor={selectedInstructor}
+                  onSelectDate={(d) => { setSelectedDate(d); setSelectedSlot(null); }}
+                  onSelectSlot={(slot) => setSelectedSlot(slot)}
+                  onRefresh={refreshSlots}
+                />
+              )}
+
+              {step === 4 && (
+                <LessonPackageStep
+                  isTestMode={isTestMode}
+                  services={services}
+                  packages={packages}
+                  customerPackages={customerPackages}
+                  vortAddOnsCatalog={publicSettings?.vort_add_ons || {}}
+                  selectedMode={selectedMode}
+                  selectedServiceId={selectedServiceId}
+                  selectedPackageId={selectedPackageId}
+                  selectedCustomerPackageId={selectedCustomerPackageId}
+                  selectedDurationMinutes={selectedDurationMinutes}
+                  selectedAddOns={selectedAddOns}
+                  durationError={durationError}
+                  validatingDuration={validatingDuration}
+                  onSelectService={(svc) => {
+                    setSelectedMode('service');
+                    setSelectedServiceId(String(svc.id));
+                    setSelectedDurationMinutes(Number(svc.duration_minutes || 60));
+                    setDurationError('');
+                  }}
+                  onSelectPackage={(pkg) => {
+                    setSelectedMode('package');
+                    setSelectedPackageId(String(pkg.id));
+                    setSelectedDurationMinutes(Number(pkg.default_first_lesson_minutes || 60));
+                    setDurationError('');
+                  }}
+                  onSelectCustomerPackage={(cp) => {
+                    setSelectedMode('customer_package');
+                    setSelectedCustomerPackageId(String(cp.id));
+                    setSelectedDurationMinutes(Number(cp.default_lesson_minutes || 60));
+                    setDurationError('');
+                  }}
+                  onSelectDuration={(mins) => {
+                    setSelectedDurationMinutes(mins);
+                    setDurationError('');
+                  }}
+                  onToggleAddOn={(key) => {
+                    setSelectedAddOns((prev) =>
+                      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+                    );
+                  }}
+                  onReturnToDateTime={() => {
+                    setDurationError('');
+                    setSelectedSlot(null);
+                    setStep(3);
+                  }}
+                />
+              )}
+
+              {step === 5 && (
+                <CustomerDetailsStep
+                  customerDetails={customerDetails}
+                  onChangeDetails={(patch) => setCustomerDetails((prev) => ({ ...prev, ...patch }))}
+                  emailConflict={emailConflict}
+                  onCheckEmail={handleCheckEmail}
+                  onClearConflict={() => setEmailConflict(null)}
+                />
+              )}
+
+              {step === 6 && (
+                <ReviewPaymentStep
+                  addressState={addressState}
+                  selectedInstructor={selectedInstructor}
+                  selectedDate={selectedDate}
+                  selectedSlot={selectedSlot}
+                  selectedMode={selectedMode}
+                  selectedService={selectedService}
+                  selectedPackage={selectedPackage}
+                  selectedCustomerPackage={selectedCustomerPackage}
+                  selectedDurationMinutes={selectedDurationMinutes}
+                  selectedAddOns={selectedAddOns}
+                  vortAddOnsCatalog={publicSettings?.vort_add_ons || {}}
+                  customerDetails={customerDetails}
+                  priceQuote={priceQuote}
+                  loadingQuote={loadingQuote}
+                  processingPayment={processingPayment}
+                  onJumpToStep={(target) => { setErrorMessage(''); setStep(target); }}
+                  onConfirmStripe={handleConfirmStripe}
+                  onConfirmCredits={handleConfirmCredits}
+                />
+              )}
+
+              {step === 7 && confirmedBooking && (
+                <div className="bw-confirmed-card">
+                  <div className="bw-confirmed-badge">
+                    <CheckCircle2 size={36} />
                   </div>
-
-                  {locationDropdownOpen && (
-                    <div className="bw-location-dropdown" role="listbox" aria-label="Available suburbs and addresses">
-                      {filteredLocations.map((loc) => {
-                        const isSel = loc.id?.toString() === selectedLocationId;
-                        return (
-                          <button
-                            key={loc.id}
-                            type="button"
-                            role="option"
-                            aria-selected={isSel}
-                            className={`bw-location-option ${isSel ? 'is-selected' : ''}`}
-                            onClick={() => {
-                              setSelectedLocationId(loc.id.toString());
-                              setLocationQuery(loc.name.toUpperCase());
-                              setLocationDropdownOpen(false);
-                              setSelectedSlot(null);
-                            }}
-                          >
-                            <span>
-                              <strong>{loc.name}</strong> · SA {loc.postcode}
-                            </span>
-                            {Boolean(loc.is_test_centre) && (
-                              <span className="bw-location-hub-tag">DIT Test Hub</span>
-                            )}
-                          </button>
-                        );
-                      })}
-
-                      {remoteAddressSuggestions.map((addr, idx) => (
-                        <button
-                          key={addr.id || `remote-${idx}`}
-                          type="button"
-                          role="option"
-                          aria-selected={false}
-                          className="bw-location-option"
-                          onClick={() => handleSelectRemoteLocation(addr)}
-                        >
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
-                            <MapPin size={14} style={{ color: 'var(--color-primary, #1B6C31)', flexShrink: 0 }} />
-                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              <strong>{addr.primaryText || addr.formatted}</strong>
-                              {addr.secondaryText ? (
-                                <span style={{ color: 'var(--color-text-muted)', marginLeft: '0.35rem', fontSize: '0.8rem' }}>
-                                  {addr.secondaryText}
-                                </span>
-                              ) : null}
-                            </span>
-                          </span>
-                        </button>
-                      ))}
-
-                      {filteredLocations.length === 0 && remoteAddressSuggestions.length === 0 && (
-                        <div style={{ padding: '0.65rem 0.75rem', fontSize: '0.84rem', color: 'var(--color-text-muted)' }}>
-                          {loadingRemoteAddresses
-                            ? 'Searching Australian addresses...'
-                            : 'No matching Adelaide suburbs or addresses found.'}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <p className="bw-field-hint">
-                    Pick your suburb or search your street address from the list.
+                  <h3>Your Lesson Is Confirmed!</h3>
+                  <p>
+                    Booking Reference: <strong>{confirmedBooking.booking_reference}</strong>
                   </p>
-                </div>
-
-                {/* Examiner / Instructor Dropdown */}
-                <div className="bw-examiner-wrap">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.45rem' }}>
-                    <label className="bw-field-label" htmlFor={instructorSelectId} style={{ marginBottom: 0 }}>
-                      {isTestService ? 'Select Authorised VORT Examiner' : 'Choose Your Driving Instructor'}
-                    </label>
-                    {preferredInstructorId && (
-                      <button
-                        type="button"
-                        className="bw-clear-provider-btn"
-                        onClick={() => {
-                          setPreferredInstructorId('');
-                          setSelectedSlot(null);
-                        }}
-                      >
-                        Show all
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="bw-examiner-select-wrap">
-                    <span className="bw-input-icon">
-                      {isTestService ? <ShieldCheck size={17} /> : <User size={17} />}
-                    </span>
-                    <select
-                      id={instructorSelectId}
-                      className="bw-examiner-select"
-                      disabled={loadingInitial}
-                      value={
-                        selectableProviders.some((p) => String(p.id) === preferredInstructorId)
-                          ? preferredInstructorId
-                          : ''
-                      }
-                      onChange={(e) => {
-                        setPreferredInstructorId(e.target.value);
-                        setSelectedSlot(null);
-                      }}
-                    >
-                      <option value="">
-                        {loadingSlots && selectableProviders.length === 0
-                          ? `Loading ${providerLabel.toLowerCase()}s…`
-                          : selectableProviders.length > 0
-                            ? `Any available ${providerLabel.toLowerCase()} (${selectableProviders.length})`
-                            : `Any available ${providerLabel.toLowerCase()}`}
-                      </option>
-                      {selectableProviders.map((prov) => {
-                        const carText = prov.car_model ? ` · ${prov.car_model}` : '';
-                        return (
-                          <option key={prov.id} value={prov.id}>
-                            {prov.name}{carText}
-                          </option>
-                        );
-                      })}
-                    </select>
-                    <span className="bw-select-chevron" aria-hidden="true">
-                      <ChevronDown size={17} />
-                    </span>
-                  </div>
-
-                  <p className="bw-field-hint">
-                    {selectedPreferredProvider
-                      ? `Filtering available times for ${selectedPreferredProvider.name}.`
-                      : `Choose a preferred ${providerLabel.toLowerCase()} or leave on Any available.`}
-                  </p>
-                </div>
-              </div>
-
-              {/* Selected Examiner / Instructor Compact Preview Card */}
-              {selectedPreferredProvider && (
-                <div className="bw-selected-provider-bar">
-                  <div className="bw-selected-provider-info">
-                    {selectedPreferredProvider.profile_image ? (
-                      <img src={selectedPreferredProvider.profile_image} alt="" className="bw-selected-provider-avatar" />
-                    ) : (
-                      <span className="bw-selected-provider-avatar" aria-hidden="true">
-                        <User size={18} />
-                      </span>
-                    )}
+                  <div className="bw-confirmed-grid">
                     <div>
-                      <div className="bw-selected-provider-name">
-                        <strong>{selectedPreferredProvider.name}</strong>
-                        <span className="bw-provider-badge">
-                          <ShieldCheck size={12} /> {isTestService ? 'Authorised VORT Examiner' : 'Accredited Instructor'}
-                        </span>
-                      </div>
-                      <div className="bw-selected-provider-meta">
-                        <Car size={13} />
-                        <span>
-                          {selectedPreferredProvider.car_model || 'Dual-Control Automatic Vehicle'}
-                        </span>
-                      </div>
+                      <span>Instructor</span>
+                      <strong>{confirmedBooking.instructor?.name || displayProviderName(selectedInstructor)}</strong>
+                    </div>
+                    <div>
+                      <span>Address</span>
+                      <strong>{confirmedBooking.pickup_address || addressState?.formattedAddress}</strong>
+                    </div>
+                    <div>
+                      <span>Date &amp; Time</span>
+                      <strong>{selectedDate} &bull; {selectedSlot?.display_time} ({selectedDurationMinutes} mins)</strong>
+                    </div>
+                    <div>
+                      <span>Payment</span>
+                      <strong>Package Credits Applied ($0.00 AUD)</strong>
                     </div>
                   </div>
+                  <div className="bw-confirmed-actions">
+                    <Link to="/dashboard" className="button button-primary flash-sweep">
+                      View Dashboard <ArrowRight size={15} />
+                    </Link>
+                    <Link to="/dashboard/bookings" className="button button-outline">
+                      View Booking <ExternalLink size={15} />
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {/* Navigation Buttons (Back / Continue) */}
+              {step < 6 && (
+                <div className="bw-nav-footer">
+                  {step > 1 ? (
+                    <button type="button" className="button button-outline" onClick={handleBack}>
+                      <ArrowLeft size={16} /> Back
+                    </button>
+                  ) : <span />}
+
                   <button
                     type="button"
-                    className="bw-clear-provider-btn"
-                    onClick={() => {
-                      setPreferredInstructorId('');
-                      setSelectedSlot(null);
-                    }}
+                    className="bw-continue-btn flash-sweep"
+                    style={{ width: 'auto', minWidth: '180px' }}
+                    disabled={validatingDuration}
+                    onClick={handleContinue}
                   >
-                    <X size={13} /> Clear filter
+                    {validatingDuration ? 'Validating Slot...' : 'Continue'}
+                    <ArrowRight size={16} />
                   </button>
                 </div>
               )}
 
-                </>
-              )}
-
-              {mapFirstBooking && (
-                <div className="bw-step1-map-panel">
-                  <Suspense
-                    fallback={
-                      <div
-                        className="skeleton-shimmer"
-                        style={{ height: '64px', borderRadius: '10px', border: '1px solid var(--color-border)' }}
-                      />
-                    }
-                  >
-                    <LocationPickerMap
-                      compact={true}
-                      selectedLocation={selectedLocation}
-                      bookingLocations={locations}
-                      pickupAddress={selectedLocation ? `${selectedLocation.name}${selectedLocation.postcode ? ` · SA ${selectedLocation.postcode}` : ''}` : ''}
-                      isTestService={isTestService}
-                      onSelectAddress={handleStep1MapSelect}
-                    />
-                  </Suspense>
-                  {selectedLocation && (
-                    <div className="bw-step1-pinned-note">
-                      <MapPin size={14} />
-                      <span>
-                        Selected: <strong>{selectedLocation.name}</strong>
-                        {selectedLocation.postcode ? ` · SA ${selectedLocation.postcode}` : ''}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {!mapFirstBooking && renderSchedule()}
-
-              <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
-                  Continue <ArrowRight size={17} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {mapFirstBooking && step === providerStep && (
-            <div>
-              <h2 className="bw-main-title">{isTestService ? 'Choose your VORT examiner' : 'Choose your driving instructor'}</h2>
-              {loadingSlots ? (
-                <p role="status">Loading {providerLabel.toLowerCase()}s…</p>
-              ) : locationProviders.length === 0 ? (
-                <p>No {providerLabel.toLowerCase()}s are available for this location.</p>
-              ) : (
-                <div className="bw-instructor-grid" aria-label={isTestService ? 'VORT examiners' : 'Driving instructors'}>
-                  {locationProviders.map((instructor) => (
-                    <button
-                      key={instructor.id}
-                      type="button"
-                      aria-pressed={preferredInstructorId === instructor.id}
-                      className="bw-instructor-choice"
-                      onClick={() => {
-                        if (preferredInstructorId === instructor.id) return;
-                        setPreferredInstructorId(instructor.id);
-                        setSelectedSlot(null);
-                        setErrorMessage('');
-                      }}
-                    >
-                      {instructor.profile_image
-                        ? <img className="bw-provider-avatar" src={instructor.profile_image} alt="" />
-                        : <span className="bw-provider-avatar"><User size={22} aria-hidden="true" /></span>}
-                      <strong>{instructor.name}</strong>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {preferredInstructorId && displayedInstructor && renderProviderProfile(true)}
-              <button type="button" className="bw-back-link" onClick={() => goToStep(1)}>
-                <ArrowLeft size={15} /> Back to Location
-              </button>
-              {!(preferredInstructorId && displayedInstructor) && (
-                <div className="bw-mobile-continue">
-                  <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
-                    Continue <ArrowRight size={17} />
+              {step === 6 && (
+                <div className="bw-nav-footer">
+                  <button type="button" className="button button-outline" onClick={handleBack}>
+                    <ArrowLeft size={16} /> Back to Details
                   </button>
                 </div>
               )}
-            </div>
-          )}
-
-          {mapFirstBooking && step === scheduleStep && (
-            <div>
-              <h2 className="bw-main-title">Choose Date and Timing</h2>
-              <div className="bw-schedule-panel">{renderSchedule()}</div>
-              <button type="button" className="bw-back-link" onClick={() => goToStep(providerStep)}>
-                <ArrowLeft size={15} /> Back to {providerLabel}
-              </button>
-              <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
-                  Continue <ArrowRight size={17} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Package and service selection */}
-          {step === packageStep && (
-            <div>
-              <h2 className="bw-main-title">
-                {isTestService ? 'Choose your VORT test option' : 'Choose your lesson or package'}
-              </h2>
-
-              <div className="bw-step-card-panel">
-                <div className="bw-field-label" style={{ marginBottom: '0.75rem' }}>
-                  Available Services
-                </div>
-                <div className="bw-option-list">
-                  {safeArray(services).map((svc) => {
-                    const isSelected = selectedServiceId === svc.id.toString() && !selectedPackageId;
-                    const dur = svc.default_duration_minutes || svc.duration_minutes || 60;
-                    return (
-                      <button
-                        key={svc.id}
-                        type="button"
-                        onClick={() => handleSelectService(svc)}
-                        className={`bw-option-card flash-sweep ${isSelected ? 'is-selected' : 'flash-sweep--light'}`}
-                      >
-                        <div>
-                          <div className="bw-option-title">
-                            <span>{svc.name}</span>
-                          </div>
-                          <p className="bw-option-desc">
-                            {dur} min · {svc.description}
-                          </p>
-                        </div>
-                        <div className="bw-option-price-wrap">
-                          <span className="bw-option-price">${formatCurrencyShort(svc.default_price)}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {!forcedIsTest && safeArray(packages).length > 0 && (
-                <div className="bw-step-card-panel">
-                  <div className="bw-field-label" style={{ marginBottom: '0.75rem' }}>
-                    Available Lesson Packages
-                  </div>
-                  <div className="bw-option-list bw-package-grid">
-                    {safeArray(packages).map((pkg) => {
-                      const isSelected = selectedPackageId === pkg.id.toString();
-                      return (
-                        <button
-                          key={pkg.id}
-                          type="button"
-                          onClick={() => handleSelectPackage(pkg)}
-                          className={`bw-option-card flash-sweep ${isSelected ? 'is-selected' : 'flash-sweep--light'}`}
-                        >
-                          <div>
-                            <div className="bw-option-title">
-                              <span>{pkg.name}</span>
-                              {Boolean(pkg.is_featured) && <span className="bw-option-badge">Most Popular</span>}
-                            </div>
-                            <p className="bw-option-desc">
-                              {pkg.lesson_hours} hrs ({pkg.lesson_count} lessons) · {pkg.short_description}
-                            </p>
-                            {safeArray(pkg.features).length > 0 && (
-                              <ul className="bw-package-features">
-                                {pkg.features.map((feature) => (
-                                  <li key={feature.id ?? feature.feature_text}>{feature.feature_text}</li>
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                          <div className="bw-option-price-wrap">
-                            <span className="bw-option-price">${formatCurrencyShort(pkg.current_price)}</span>
-                            {pkg.original_price && Number(pkg.original_price) > Number(pkg.current_price) && (
-                              <span className="bw-option-orig">${formatCurrencyShort(pkg.original_price)}</span>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <button type="button" onClick={() => goToStep(mapFirstBooking ? scheduleStep : 1)} className="bw-back-link">
-                <ArrowLeft size={15} /> Back to Time
-              </button>
-
-              <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
-                  Continue <ArrowRight size={17} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ===================== STEP 3: BOOKING NOTES ===================== */}
-          {!mapFirstBooking && step === 3 && (
-            <div>
-              <h2 className="bw-main-title">{isTestService ? 'Test day notes' : 'Lesson notes'}</h2>
-              {renderNotes()}
-
-              <button type="button" onClick={() => goToStep(2)} className="bw-back-link">
-                <ArrowLeft size={15} /> Back to Package
-              </button>
-
-              <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
-                  Continue <ArrowRight size={17} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ===================== STEP 4: LEARNER DETAILS ===================== */}
-          {step === detailsStep && (
-            <div>
-              <h2 className="bw-main-title">Enter your learner details</h2>
-
-              <div className="bw-step-card-panel">
-                <div className="bw-form-grid-2">
-                  <div className="form-group">
-                    <label className="bw-field-label">Full Name *</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      required
-                      value={customerDetails.name}
-                      onChange={(e) => setCustomerDetails({ ...customerDetails, name: e.target.value })}
-                      placeholder="e.g. Liam Smith"
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="bw-field-label">Email Address *</label>
-                    <input
-                      type="email"
-                      className="form-control"
-                      required
-                      value={customerDetails.email}
-                      onChange={(e) => setCustomerDetails({ ...customerDetails, email: e.target.value })}
-                      placeholder="name@example.com"
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="bw-field-label">Mobile Phone Number *</label>
-                    <input
-                      type="tel"
-                      className="form-control"
-                      required
-                      value={customerDetails.phone}
-                      onChange={(e) => setCustomerDetails({ ...customerDetails, phone: e.target.value })}
-                      placeholder="0412 345 678"
-                    />
-                  </div>
-
-                  <div className="form-group">
-                    <label className="bw-field-label">SA Licence / Client Number</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      value={customerDetails.licence_number}
-                      onChange={(e) => setCustomerDetails({ ...customerDetails, licence_number: e.target.value })}
-                      placeholder="Optional (e.g. P1234567)"
-                    />
-                  </div>
-                </div>
-
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="bw-field-label">Current Licence Type</label>
-                  <select
-                    className="form-select"
-                    value={customerDetails.licence_type}
-                    onChange={(e) => setCustomerDetails({ ...customerDetails, licence_type: e.target.value })}
-                  >
-                    <option value="learner">South Australian Learner&apos;s Permit</option>
-                    <option value="international">Overseas Licence Conversion</option>
-                    <option value="provisional_1">Provisional P1 Licence</option>
-                    <option value="provisional_2">Provisional P2 Licence</option>
-                    <option value="full">Full Licence (Refresher)</option>
-                  </select>
-                </div>
-              </div>
-
-              {mapFirstBooking && renderNotes()}
-
-              <button type="button" onClick={() => goToStep(mapFirstBooking ? packageStep ?? scheduleStep : 3)} className="bw-back-link">
-                <ArrowLeft size={15} /> {hasPreselectedPackage ? 'Back to Date & Time' : mapFirstBooking ? 'Back to Package' : 'Back to Test Day'}
-              </button>
-
-              <div className="bw-mobile-continue">
-                <button type="button" onClick={handleContinue} className="bw-continue-btn flash-sweep">
-                  Continue <ArrowRight size={17} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ===================== STEP 5: REVIEW & PAY ===================== */}
-          {step === addOnStep && (
-            <div>
-              <h2 className="bw-main-title">VORT Test Add-ons</h2>
-              <p className="bw-field-hint">Optional extras. Our team will confirm any test-day appointments separately.</p>
-              <div className="bw-option-list">
-                {Object.entries(addOnCatalog).map(([key, item]) => {
-                  const selected = selectedAddOnKeys.includes(key);
-                  return (
-                    <label key={key} className={selected ? 'bw-option-card bw-add-on-option is-selected' : 'bw-option-card bw-add-on-option'}>
-                      <input type="checkbox" checked={selected} onChange={() => setSelectedAddOnKeys((current) =>
-                        current.includes(key) ? current.filter((value) => value !== key) : [...current, key]
-                      )} />
-                      <span>
-                        <strong className="bw-option-title">{item.name}</strong>
-                        <span className="bw-option-desc">{item.description}</span>
-                      </span>
-                      <span className="bw-option-price">${formatCurrencyShort(item.price_cents / 100)}</span>
-                    </label>
-                  );
-                })}
-              </div>
-              <button type="button" className="bw-back-link" onClick={() => goToStep(detailsStep)}>
-                <ArrowLeft size={15} /> Back to Details
-              </button>
-              <div className="bw-mobile-continue">
-                <button type="button" className="bw-continue-btn flash-sweep" onClick={handleContinue}>
-                  Continue to Payment <ArrowRight size={17} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step === payStep && selectedSlot && (
-            <div>
-              <h2 className="bw-main-title">Review &amp; complete booking</h2>
-
-              <div className="bw-step-card-panel">
-                <div className="bw-form-grid-2" style={{ fontSize: '0.88rem', color: 'var(--color-secondary)' }}>
-                  <div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>Service / Package</div>
-                    <strong>{summaryTitle}</strong>
-                  </div>
-                  <div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>Date &amp; Time</div>
-                    <strong>
-                      {formatAdelaideDate(selectedSlot.start_time)} at {formatPillTime(selectedSlot)}
-                    </strong>
-                  </div>
-                  <div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>{providerLabel}</div>
-                    <strong>{selectedSlot.instructor_name}</strong>
-                  </div>
-                  <div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>Suburb / Hub</div>
-                    <strong>{selectedLocation?.name || selectedSlot.location_name}</strong>
-                  </div>
-                  <div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>Learner</div>
-                    <strong>
-                      {customerDetails.name} ({customerDetails.phone})
-                    </strong>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  backgroundColor: 'var(--color-primary-light)',
-                  border: '1px solid var(--color-primary-subtle)',
-                  borderRadius: '12px',
-                  padding: '1rem 1.15rem',
-                  marginBottom: '1rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.75rem',
-                }}
-              >
-                <ShieldCheck size={22} color="var(--color-primary)" style={{ flexShrink: 0 }} />
-                <div style={{ fontSize: '0.82rem', color: 'var(--color-secondary)' }}>
-                  <strong>256-Bit Stripe Checkout:</strong> Clicking Pay locks your appointment slot immediately and redirects to Stripe to pay in AUD via Card, Apple Pay, Google Pay, Afterpay, or Klarna.
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={processingPayment}
-                onClick={() => goToStep(addOnStep ?? detailsStep)}
-                className="bw-back-link"
-              >
-                <ArrowLeft size={15} /> {hasAddOnStep ? 'Back to Add-ons' : 'Back to Details'}
-              </button>
-
-              <div className="bw-mobile-continue">
-                <button
-                  type="button"
-                  disabled={processingPayment}
-                  onClick={handlePayAndBookStripe}
-                  className="bw-continue-btn"
-                >
-                  <CreditCard size={17} />
-                  {processingPayment
-                    ? 'Redirecting to Stripe...'
-                    : `Pay $${formatCurrencyShort(totalPrice)} AUD`}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* ===================== STEP 6: CONFIRMED ===================== */}
-          {step === confirmedStep && confirmedBooking && (
-            <div className="bw-step-card-panel" style={{ textAlign: 'center', padding: '2.5rem 1.5rem' }}>
-              <CheckCircle size={48} color="var(--color-primary)" style={{ margin: '0 auto 1rem' }} />
-              <h2 className="bw-main-title">Booking Confirmed!</h2>
-              <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.5rem' }}>
-                Reference: <strong>{confirmedBooking.booking_reference}</strong>
-              </p>
-              <button type="button" onClick={() => navigate('/dashboard/bookings')} className="bw-continue-btn" style={{ maxWidth: '280px' }}>
-                View in My Dashboard
-              </button>
-            </div>
+            </>
           )}
         </div>
 
-        {/* RIGHT COLUMN: ORDER SUMMARY & TRUST STACK */}
-        {step <= payStep && (
-          <aside className="bw-sidebar" aria-label="Order summary and highlights">
-            {/* 1. ORDER SUMMARY CARD */}
-            <div className="bw-card">
-              <div className="bw-summary-header">Order Summary</div>
+        {/* Sticky Live Booking Summary Sidebar (hidden on final confirmed view) */}
+        {step < 7 && (
+          <aside className="bw-sidebar" aria-label="Booking Summary">
+            <div className="bw-card bw-summary-card">
+              <div className="bw-summary-header">
+                <h3>Booking Summary</h3>
+                <span>{isTestMode ? 'VORT Test' : 'Driving Lesson'}</span>
+              </div>
+
               <div className="bw-summary-body">
-                <div className="bw-summary-item-row">
-                  <div>
-                    <div className="bw-summary-item-name">{summaryTitle}</div>
-                    <div className="bw-summary-item-sub">
-                      {selectedPackage
-                        ? `${selectedPackage.lesson_hours} hrs · ${selectedPackage.lesson_count} Lessons`
-                        : `${durationMins} min · ${isTestService ? 'Official VORT Test' : 'Driving Lesson'}`}
-                    </div>
-                  </div>
-                  <div className="bw-summary-item-price">${formatCurrencyShort(regularPrice)}</div>
-                </div>
-
-                {discountAmount > 0 && (
-                  <div className="bw-summary-promo">
-                    <span className="bw-summary-promo-left">
-                      <Tag size={13} />
-                      <span>Package bundle offer</span>
-                    </span>
-                    <span>-${formatCurrencyShort(discountAmount)}</span>
-                  </div>
-                )}
-
-                <hr className="bw-divider" />
-
-                {selectedAddOns.map((item) => (
-                  <div className="bw-summary-item-row bw-summary-add-on" key={item.key}>
-                    <span>{item.name}</span>
-                    <strong>${formatCurrencyShort(item.price_cents / 100)}</strong>
-                  </div>
-                ))}
-
-                <div className="bw-total-row">
-                  <div>
-                    <div className="bw-total-label">Total due</div>
-                  </div>
-                  <div className="bw-total-amount">${formatCurrencyShort(totalPrice)}</div>
-                </div>
-
-                <hr className="bw-divider" />
-
-                {selectedSlot && (!mapFirstBooking || step > 1) && (
-                  <div className="bw-selected-slot-chip">
-                    <strong>
-                      {formatAdelaideDate(selectedSlot.start_time)} · {formatPillTime(selectedSlot)}
-                    </strong>
-                    <span>
-                      {selectedLocation?.name || selectedSlot.location_name} · {selectedSlot.instructor_name}
-                    </span>
-                  </div>
-                )}
-
-                <ul className="bw-summary-checklist">
-                  {summaryChecklist.map((item, i) => (
-                    <li key={i}>
-                      <Check size={14} strokeWidth={2.8} />
-                      {item.bold ? <strong>{item.text}</strong> : <span>{item.text}</span>}
-                    </li>
-                  ))}
-                </ul>
-
-                {!(mapFirstBooking && step === providerStep && preferredInstructorId && displayedInstructor) && <button
-                  type="button"
-                  disabled={processingPayment}
-                  onClick={handleContinue}
-                  className={`bw-continue-btn bw-summary-continue ${step === payStep ? '' : 'flash-sweep'}`}
-                >
-                  {step === payStep ? (
-                    <>
-                      <span>
-                        {processingPayment
-                          ? 'Redirecting to Stripe...'
-                          : `Pay $${formatCurrencyShort(totalPrice)}`}
-                      </span>
-                      <ArrowRight size={16} />
-                    </>
-                  ) : (
-                    <>
-                      <span>{step === addOnStep ? 'Continue to Payment' : 'Continue'}</span>
-                      <ArrowRight size={16} />
-                    </>
+                <div className="bw-summary-item">
+                  <span><MapPin size={14} /> Address</span>
+                  <strong>{addressState?.matchedLocation?.name || addressState?.suburb || 'Not selected yet'}</strong>
+                  {step > 1 && (
+                    <button type="button" className="bw-change-inline" onClick={() => setStep(1)}>Change</button>
                   )}
-                </button>}
-              </div>
-            </div>
+                </div>
 
-            {/* 3. WHY BOOK WITH A1 SMART DRIVING CARD */}
-            <div className="bw-card">
-              <div className="bw-side-card-body">
-                <h3 className="bw-side-card-title">Why book with A1 Smart Driving?</h3>
-                <div className="bw-why-list">
-                  <div className="bw-why-item">
-                    <span className="bw-why-icon">
-                      <Star size={14} />
-                    </span>
-                    <div>
-                      <div className="bw-why-title">98.4% pass first-go</div>
-                      <div className="bw-why-desc">Across our verified Adelaide instructors.</div>
-                    </div>
-                  </div>
-                  <div className="bw-why-item">
-                    <span className="bw-why-icon">
-                      <Check size={14} strokeWidth={2.8} />
-                    </span>
-                    <div>
-                      <div className="bw-why-title">Personal P-Plate Plan</div>
-                      <div className="bw-why-desc">
-                        Your instructor builds your test-prep plan after lesson 1.
-                      </div>
-                    </div>
-                  </div>
-                  <div className="bw-why-item">
-                    <span className="bw-why-icon">
-                      <Clock size={14} />
-                    </span>
-                    <div>
-                      <div className="bw-why-title">Flexible rebooking</div>
-                      <div className="bw-why-desc">Reschedule online up to 24 hours before.</div>
-                    </div>
-                  </div>
-                  <div className="bw-why-item">
-                    <span className="bw-why-icon">
-                      <CreditCard size={14} />
-                    </span>
-                    <div>
-                      <div className="bw-why-title">Manage lessons online</div>
-                      <div className="bw-why-desc">
-                        Book, reschedule, view your roadmap — one dashboard.
-                      </div>
-                    </div>
-                  </div>
+                <div className="bw-summary-item">
+                  <span><User size={14} /> {isTestMode ? 'Examiner' : 'Instructor'}</span>
+                  <strong>{selectedInstructor ? displayProviderName(selectedInstructor) : 'Not selected yet'}</strong>
+                  {step > 2 && (
+                    <button type="button" className="bw-change-inline" onClick={() => setStep(2)}>Change</button>
+                  )}
+                </div>
+
+                <div className="bw-summary-item">
+                  <span><Calendar size={14} /> Date &amp; Time</span>
+                  <strong>{selectedSlot ? `${selectedDate} · ${selectedSlot.display_time}` : 'Not selected yet'}</strong>
+                  {step > 3 && (
+                    <button type="button" className="bw-change-inline" onClick={() => setStep(3)}>Change</button>
+                  )}
+                </div>
+
+                <div className="bw-summary-item">
+                  <span><Package size={14} /> Option</span>
+                  <strong>
+                    {selectedMode === 'customer_package' && selectedCustomerPackage
+                      ? `${selectedCustomerPackage.package_name} (Credit)`
+                      : selectedMode === 'package' && selectedPackage
+                        ? `${selectedPackage.name}`
+                        : selectedService?.name || 'Pending Step 4'}
+                  </strong>
+                  {step > 4 && (
+                    <button type="button" className="bw-change-inline" onClick={() => setStep(4)}>Change</button>
+                  )}
                 </div>
               </div>
-            </div>
 
-            {/* 4. VERIFIED LEARNER REVIEW CARD */}
-            <div className="bw-card">
-              <div className="bw-side-card-body">
-                <div className="bw-review-head">
-                  <div className="bw-review-avatar" aria-hidden="true">
-                    T
-                  </div>
-                  <div>
-                    <div className="bw-review-name">Tanisha</div>
-                    <div className="bw-review-verified">
-                      <Check size={12} strokeWidth={3} />
-                      <span>Verified learner</span>
-                    </div>
-                  </div>
+              <div className="bw-total-row">
+                <span>Estimated Total</span>
+                <span className="bw-total-amount">
+                  {selectedMode === 'customer_package'
+                    ? '$0.00 AUD'
+                    : selectedMode === 'package' && selectedPackage
+                      ? `$${Number(selectedPackage.current_price).toFixed(2)}`
+                      : selectedService
+                        ? `$${Number(selectedService.price).toFixed(2)}`
+                        : '—'}
+                </span>
+              </div>
+
+              <div className="bw-summary-footer">
+                <div className="bw-trust-mini">
+                  <ShieldCheck size={15} />
+                  <span>Live Google Calendar verified &amp; Stripe encrypted checkout</span>
                 </div>
-                <div className="bw-review-stars" aria-label="5 out of 5 stars">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} size={14} fill="currentColor" strokeWidth={0} />
-                  ))}
-                </div>
-                <p className="bw-review-quote">
-                  &ldquo;Booked my slot online in 2 minutes. Patient Adelaide instructor and dual-control car — passed first go!&rdquo;
-                </p>
               </div>
             </div>
           </aside>
         )}
-
-        {step <= payStep && (!mapFirstBooking || step > scheduleStep) && (displayedInstructor || selectedSlot) && renderProviderProfile()}
       </div>
     </div>
   );

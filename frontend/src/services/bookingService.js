@@ -125,12 +125,8 @@ export const bookingService = {
   },
 
   async calculatePrice(payload) {
-    try {
-      const res = await api.post('/bookings/calculate-price', payload);
-      return res.data;
-    } catch {
-      return { status: 'success', total_price: '99.00', formatted_price: '$99.00 AUD' };
-    }
+    const res = await api.post('/bookings/calculate-price', payload, { skipDemoAuth: true });
+    return res.data;
   },
 
   async createBooking(bookingData) {
@@ -184,6 +180,31 @@ export const bookingService = {
       if (!isBackendOfflineError(err)) throw err;
       return { status: 'success', message: 'Booking cancelled' };
     }
+  },
+
+  async getBookingCatalog() {
+    const res = await api.get('/catalog/booking-options', { skipDemoAuth: true });
+    return res.data;
+  },
+
+  async getAvailableDates(params) {
+    const res = await api.get('/availability/dates', { params, skipDemoAuth: true });
+    return res.data;
+  },
+
+  async validateSlotDuration(payload) {
+    const res = await api.post('/availability/validate-duration', payload, { skipDemoAuth: true });
+    return res.data;
+  },
+
+  async bookWithPackageCredits(payload) {
+    const res = await api.post('/bookings/package-credit-checkout', payload, { skipDemoAuth: true });
+    return res.data;
+  },
+
+  async getCustomerDashboard() {
+    const res = await api.get('/customer/dashboard', { skipDemoAuth: true });
+    return res.data;
   },
 
   async getPublicSettings() {

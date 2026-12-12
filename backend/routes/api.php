@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminTestimonialController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\AvailabilityController;
 use App\Http\Controllers\Api\V1\BookingController;
+use App\Http\Controllers\Api\V1\CustomerDashboardController;
 use App\Http\Controllers\Api\V1\GoogleCalendarController;
 use App\Http\Controllers\Api\V1\InstructorAuthController;
 use App\Http\Controllers\Api\V1\InstructorController;
@@ -29,9 +30,16 @@ use App\Http\Controllers\Api\V1\ServiceTypeController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    // Public authentication
+    // Public authentication & customer password setup / booking OTP verification
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::get('/auth/password-setup/verify', [AuthController::class, 'verifyPasswordSetup']);
+    Route::post('/auth/password-setup', [AuthController::class, 'completePasswordSetup'])->middleware('throttle:10,1');
+
+    Route::post('/booking-auth/check-email', [AuthController::class, 'checkBookingEmail'])->middleware('throttle:20,1');
+    Route::post('/booking-auth/send-otp', [AuthController::class, 'sendBookingVerificationOtp'])->middleware('throttle:5,1');
+    Route::post('/booking-auth/verify-otp', [AuthController::class, 'verifyBookingVerificationOtp'])->middleware('throttle:10,1');
 
     // Instructor & Examiner Signup & Email OTP Login
     Route::post('/instructors/signup', [InstructorAuthController::class, 'signup']);
@@ -51,11 +59,14 @@ Route::prefix('v1')->group(function () {
     Route::get('/instructors/{id}', [InstructorController::class, 'show']);
 
     Route::get('/passed-wall', [PassedWallController::class, 'show']);
+    Route::get('/catalog/booking-options', [PackageController::class, 'bookingOptions']);
     Route::get('/packages', [PackageController::class, 'index']);
     Route::get('/packages/{idOrSlug}', [PackageController::class, 'show']);
     Route::post('/packages/quiz-recommendation', [PackageController::class, 'quizRecommendation']);
 
     Route::get('/availability/search', [AvailabilityController::class, 'searchSlots']);
+    Route::get('/availability/dates', [AvailabilityController::class, 'availableDates']);
+    Route::post('/availability/validate-duration', [AvailabilityController::class, 'validateDuration']);
 
     // Booking workflow & payments
     Route::post('/bookings/calculate-price', [BookingController::class, 'calculatePrice']);
@@ -110,8 +121,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/instructors/me/resubmit', [InstructorAuthController::class, 'resubmitApplication']);
         Route::get('/instructors/{id}/documents/{type}', [InstructorAuthController::class, 'viewDocument']);
 
+        Route::get('/customer/dashboard', [CustomerDashboardController::class, 'index']);
         Route::get('/customer/bookings', [BookingController::class, 'customerBookings']);
         Route::post('/customer/bookings/{id}/cancel', [BookingController::class, 'cancel']);
+        Route::post('/bookings/package-credit-checkout', [BookingController::class, 'bookWithPackageCredits']);
     });
 
     // Admin protected routes
@@ -144,8 +157,12 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/customers', [AdminCustomerController::class, 'index']);
         Route::get('/customers/{id}', [AdminCustomerController::class, 'show']);
+        Route::post('/customer-packages/{customerPackageId}/adjust', [AdminCustomerController::class, 'adjustPackageCredits']);
         Route::patch('/customers/{id}/toggle', [AdminCustomerController::class, 'toggleStatus']);
         Route::delete('/customers/{id}', [AdminCustomerController::class, 'destroy']);
+
+        Route::get('/emails', [AdminCustomerController::class, 'emailLogs']);
+        Route::post('/emails/{emailLogId}/retry', [AdminCustomerController::class, 'retryEmail']);
 
         Route::get('/services', [AdminServiceController::class, 'index']);
         Route::post('/services', [AdminServiceController::class, 'store']);

@@ -9,6 +9,7 @@ use App\Models\Instructor;
 use App\Models\Location;
 use App\Services\CalendarAvailabilityService;
 use App\Services\CalendarSyncService;
+use App\Services\PackageCreditService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class AdminBookingController extends Controller
             'location_id' => 'nullable|integer|exists:locations,id',
         ]);
 
-        $query = Booking::with(['customer', 'instructor', 'serviceType', 'package', 'location', 'latestPayment'])
+        $query = Booking::with(['customer', 'instructor', 'serviceType', 'package', 'customerPackage', 'location', 'latestPayment', 'emailLogs'])
             ->whereNull('admin_deleted_at');
 
         if ($request->filled('type')) {
@@ -63,8 +64,17 @@ class AdminBookingController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $booking = Booking::with(['customer.customerProfile', 'instructor', 'serviceType', 'package', 'location', 'items', 'payments.refunds'])
-            ->findOrFail($id);
+        $booking = Booking::with([
+            'customer.customerProfile',
+            'instructor',
+            'serviceType',
+            'package',
+            'customerPackage.transactions.actor',
+            'location',
+            'items',
+            'payments.refunds',
+            'emailLogs',
+        ])->findOrFail($id);
 
         return response()->json([
             'status' => 'success',
@@ -174,7 +184,17 @@ class AdminBookingController extends Controller
             'user_agent' => $request->userAgent(),
         ]);
 
-        if ($booking->booking_status === 'cancelled') {
+        if ($booking->booking_status === 'completed' && !empty($booking->customer_package_id)) {
+            app(PackageCreditService::class)->consumeCreditsForCompletedBooking($booking, $request->user()->id);
+        } elseif ($booking->booking_status === 'cancelled') {
+            if (!empty($booking->customer_package_id)) {
+                app(PackageCreditService::class)->releaseCreditsForCancelledBooking(
+                    $booking,
+                    true,
+                    $request->user()->id,
+                    $booking->cancellation_reason ?? 'Cancelled by administrator.'
+                );
+            }
             app(CalendarSyncService::class)->cancelBookingEvent($booking->fresh());
         } elseif ($oldStatus !== 'confirmed' && $booking->booking_status === 'confirmed' && $booking->payment_status === 'paid') {
             app(CalendarSyncService::class)->syncConfirmedBooking($booking->fresh());
@@ -183,7 +203,7 @@ class AdminBookingController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Booking status updated successfully.',
-            'booking' => $booking->load(['latestPayment', 'customer']),
+            'booking' => $booking->load(['latestPayment', 'customer', 'customerPackage']),
         ]);
     }
 

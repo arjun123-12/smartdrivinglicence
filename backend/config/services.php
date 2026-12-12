@@ -49,6 +49,10 @@ return [
         ],
     ],
 
+    'google_maps' => [
+        'api_key' => env('GOOGLE_MAPS_API_KEY', env('VITE_GOOGLE_MAPS_API_KEY')),
+    ],
+
     'google_calendar' => [
         'enabled' => (bool) env('GOOGLE_CALENDAR_ENABLED', false),
         'client_id' => env('GOOGLE_CLIENT_ID', env('GOOGLE_CALENDAR_CLIENT_ID')),

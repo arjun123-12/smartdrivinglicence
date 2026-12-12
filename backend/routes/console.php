@@ -13,3 +13,7 @@ Schedule::command('google-calendar:sync')
     ->everyFiveMinutes()
     ->withoutOverlapping()
     ->runInBackground();
+
+Schedule::command('emails:retry-failed')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

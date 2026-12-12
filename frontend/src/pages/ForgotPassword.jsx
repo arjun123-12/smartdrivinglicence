@@ -1,17 +1,26 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, CheckCircle, ArrowLeft } from 'lucide-react';
+import { CheckCircle, ArrowLeft } from 'lucide-react';
+import { authService } from '../services/authService';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const subject = encodeURIComponent('Password Reset Request — A1 Smart Driving');
-    const body = encodeURIComponent(`Hello A1 Smart Driving Support,\n\nPlease help reset the password for my account: ${email}\n\nThank you.`);
-    window.location.href = `mailto:enquiries@a1smartdriving.com.au?subject=${subject}&body=${body}`;
-    setSubmitted(true);
+    setLoading(true);
+    setError('');
+    try {
+      await authService.forgotPassword(email.trim());
+      setSubmitted(true);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to send password reset email right now.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -59,9 +68,9 @@ export default function ForgotPassword() {
             <div style={{ width: '48px', height: '48px', borderRadius: '50%', backgroundColor: 'var(--color-success-bg)', color: 'var(--color-success)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem auto' }}>
               <CheckCircle size={28} />
             </div>
-            <h4>Support Email Ready</h4>
+            <h4>Reset Link Sent</h4>
             <p style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-muted)', margin: '0.5rem 0 1.5rem 0' }}>
-              Your email client should open a password reset request for <strong>{email}</strong> to <strong>enquiries@a1smartdriving.com.au</strong>. For immediate help, call <a href="tel:0430580111" style={{ fontWeight: 700 }}>0430 580 111</a>.
+              If a customer account exists for <strong>{email}</strong>, we have emailed a secure single-use password reset link expiring in 60 minutes.
             </p>
             <Link to="/login" className="button button-outline button-full">
               <ArrowLeft size={16} /> Return to Sign In
@@ -69,6 +78,7 @@ export default function ForgotPassword() {
           </div>
         ) : (
           <form onSubmit={handleSubmit}>
+            {error && <div className="alert alert-danger" style={{ marginBottom: '1rem' }}>{error}</div>}
             <div className="form-group">
               <label className="form-label">Email Address</label>
               <input
@@ -81,8 +91,8 @@ export default function ForgotPassword() {
               />
             </div>
 
-            <button type="submit" className="button button-primary button-full button-lg" style={{ marginTop: '1rem' }}>
-              Send Reset Link
+            <button type="submit" disabled={loading} className="button button-primary button-full button-lg" style={{ marginTop: '1rem' }}>
+              {loading ? 'Sending Reset Link...' : 'Send Reset Link'}
             </button>
 
             <div style={{ textAlign: 'center', marginTop: '1.5rem' }}>

@@ -11,7 +11,8 @@ class InstructorController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Instructor::where('is_active', true)
+        $query = Instructor::whereNull('instructors.admin_deleted_at')
+            ->where('is_active', true)
             ->whereIn('verification_status', ['approved', 'verified'])
             ->with(['locations' => fn ($locations) => $locations->publiclyAvailable(), 'examinerCredentials'])
             ->withCount([
@@ -31,8 +32,12 @@ class InstructorController extends Controller
             });
         }
 
-        if ($request->has('examiner_only') && $request->boolean('examiner_only')) {
-            $query->where('is_examiner', true);
+        if ($request->has('examiner_only')) {
+            if ($request->boolean('examiner_only')) {
+                $query->where('is_examiner', true);
+            } else {
+                $query->where('is_examiner', false);
+            }
         }
 
         if ($request->filled('location_id')) {
@@ -54,7 +59,8 @@ class InstructorController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $instructor = Instructor::where('is_active', true)
+        $instructor = Instructor::whereNull('instructors.admin_deleted_at')
+            ->where('is_active', true)
             ->whereIn('verification_status', ['approved', 'verified'])
             ->with(['locations' => fn ($locations) => $locations->publiclyAvailable(), 'examinerCredentials', 'availabilities' => function ($q) {
                 $q->where('is_active', true);

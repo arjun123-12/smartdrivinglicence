@@ -66,9 +66,25 @@ class User extends Authenticatable
         return $this->isAdmin() || $this->isAuthorizedTester();
     }
 
+    public function firstName(): string
+    {
+        $parts = preg_split('/\s+/', trim((string) $this->name)) ?: [];
+        return $parts[0] ?? 'there';
+    }
+
     public function customerProfile()
     {
         return $this->hasOne(CustomerProfile::class);
+    }
+
+    public function customerPackages()
+    {
+        return $this->hasMany(CustomerPackage::class, 'customer_id')->orderByDesc('id');
+    }
+
+    public function setupTokens()
+    {
+        return $this->hasMany(CustomerSetupToken::class);
     }
 
     public function instructor()

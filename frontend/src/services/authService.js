@@ -90,6 +90,46 @@ export const authService = {
     }
   },
 
+  async checkBookingEmail(email) {
+    const response = await api.post('/booking-auth/check-email', { email }, { skipDemoAuth: true });
+    return response.data;
+  },
+
+  async sendBookingOtp(email) {
+    const response = await api.post('/booking-auth/send-otp', { email }, { skipDemoAuth: true });
+    return response.data;
+  },
+
+  async verifyBookingOtp(email, code) {
+    const response = await api.post('/booking-auth/verify-otp', { email, code }, { skipDemoAuth: true });
+    const { token, user } = response.data;
+    if (token && !token.startsWith('static-') && user?.role === 'customer') {
+      localStorage.setItem('smartdriving_token', token);
+      localStorage.setItem('smartdriving_user', JSON.stringify(user));
+    }
+    return response.data;
+  },
+
+  async verifyPasswordSetup(params) {
+    const response = await api.get('/auth/password-setup/verify', { params, skipDemoAuth: true });
+    return response.data;
+  },
+
+  async completePasswordSetup(payload) {
+    const response = await api.post('/auth/password-setup', payload, { skipDemoAuth: true });
+    const { token, user } = response.data;
+    if (token && !token.startsWith('static-') && user) {
+      localStorage.setItem('smartdriving_token', token);
+      localStorage.setItem('smartdriving_user', JSON.stringify(user));
+    }
+    return response.data;
+  },
+
+  async forgotPassword(email) {
+    const response = await api.post('/auth/forgot-password', { email }, { skipDemoAuth: true });
+    return response.data;
+  },
+
   getCurrentUser() {
     const userStr = localStorage.getItem('smartdriving_user');
     try {

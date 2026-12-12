@@ -68,5 +68,10 @@ class LessonPackage extends Model
     {
         return $this->hasMany(Booking::class, 'package_id');
     }
+
+    public function customerPackages()
+    {
+        return $this->hasMany(CustomerPackage::class, 'package_id');
+    }
 }
 

@@ -76,8 +76,10 @@ class PublicDataController extends Controller
             'business_address',
             'currency',
             'booking_lead_time_hours',
+            'cancellation_hours',
             'cancellation_cutoff_hours',
             'vort_notice_period_days',
+            'google_maps_api_key',
             'hero_search_title',
             'hero_search_subtitle',
             'hero_search_location_label',
@@ -90,6 +92,12 @@ class PublicDataController extends Controller
         $settings = Setting::whereIn('key', $keys)->pluck('value', 'key');
         $settings['development_mode'] = (bool) config('services.site.development_mode', false);
         $settings['vort_add_ons'] = config('booking.vort_add_ons', []);
+        if (empty($settings['google_maps_api_key']) && config('services.google_maps.api_key')) {
+            $settings['google_maps_api_key'] = config('services.google_maps.api_key');
+        }
+        if (empty($settings['cancellation_hours'])) {
+            $settings['cancellation_hours'] = (string) ($settings['cancellation_cutoff_hours'] ?? 24);
+        }
 
         return response()->json([
             'status' => 'success',

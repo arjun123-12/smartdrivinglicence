@@ -68,6 +68,13 @@ class PaymentController extends Controller
             return response()->json($result);
         }
 
+        // Allow first_name + last_name assembly while keeping backwards compatibility with customer_name
+        if (!$request->filled('customer_name') && ($request->filled('first_name') || $request->filled('last_name'))) {
+            $request->merge([
+                'customer_name' => trim(($request->input('first_name', '') . ' ' . $request->input('last_name', ''))),
+            ]);
+        }
+
         $validated = $request->validate([
             'service_type_id' => 'required|exists:service_types,id',
             'instructor_id' => 'required|exists:instructors,id',
@@ -77,12 +84,20 @@ class PaymentController extends Controller
             'vort_add_ons.*' => ['required', 'string', 'distinct', \Illuminate\Validation\Rule::in(array_keys(config('booking.vort_add_ons', [])))],
             'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
+            'lesson_duration_minutes' => 'nullable|integer|min:15|max:360',
             'pickup_address' => 'nullable|string|max:255',
+            'pickup_suburb' => 'nullable|string|max:120',
+            'pickup_postcode' => 'nullable|string|max:16',
+            'pickup_latitude' => 'nullable|numeric',
+            'pickup_longitude' => 'nullable|numeric',
             'notes' => 'nullable|string|max:1000',
             // Customer details
+            'first_name' => 'nullable|string|max:120',
+            'last_name' => 'nullable|string|max:120',
             'customer_name' => 'required|string|max:255',
             'customer_email' => 'required|email|max:255',
             'customer_phone' => 'required|string|max:25',
+            'terms_accepted' => 'sometimes|accepted',
             'licence_number' => 'nullable|string|max:50',
             'licence_type' => 'nullable|string|in:learner,provisional_1,provisional_2,full,international',
         ]);
@@ -185,7 +200,7 @@ class PaymentController extends Controller
     public function getBookingPaymentStatus(Request $request, StripePaymentService $stripeService, string $reference): JsonResponse
     {
         $booking = Booking::where('booking_reference', $reference)
-            ->with(['customer', 'instructor.user', 'serviceType', 'package', 'location', 'latestPayment', 'payments'])
+            ->with(['customer', 'instructor.user', 'serviceType', 'package', 'customerPackage', 'location', 'latestPayment', 'payments'])
             ->firstOrFail();
 
         $user = $this->resolveSanctumUser($request);
@@ -284,9 +299,16 @@ class PaymentController extends Controller
             'timezone' => $tz,
             'service_name' => $booking->serviceType?->name,
             'service_type' => $booking->serviceType ? ['id' => $booking->serviceType->id, 'name' => $booking->serviceType->name] : null,
+            'package_name' => $booking->package?->name ?? $booking->customerPackage?->package_name,
+            'duration_minutes' => $booking->durationMinutes(),
+            'booking_payment_type' => $booking->booking_payment_type ?: 'stripe',
+            'customer_name' => $booking->customer?->name,
+            'customer_package' => $booking->customerPackage?->toSummaryArray(),
             'instructor_name' => $instructorName,
             'instructor' => $instructorData,
             'pickup_address' => $booking->pickup_address,
+            'pickup_suburb' => $booking->pickup_suburb,
+            'pickup_postcode' => $booking->pickup_postcode,
             'location_name' => $booking->location?->name,
             'amount' => $amountFormatted ?? $priceSnapshotFormatted,
             'paid_amount' => $amountFormatted,

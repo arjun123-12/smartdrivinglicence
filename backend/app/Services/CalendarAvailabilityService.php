@@ -31,12 +31,13 @@ class CalendarAvailabilityService
         Location $location,
         string $dateString,
         ?int $instructorId = null,
-        ?string $transmission = null
+        ?string $transmission = null,
+        ?int $customDurationMinutes = null
     ): array {
         $tz = config('google_calendar.timezone', 'Australia/Adelaide');
         $targetDate = Carbon::parse($dateString, $tz)->startOfDay();
         $dayOfWeek = $targetDate->dayOfWeek;
-        $durationMinutes = max(15, (int) ($service->default_duration_minutes ?? 60));
+        $durationMinutes = max(15, (int) ($customDurationMinutes ?? $service->default_duration_minutes ?? 60));
 
         $instructorQuery = Instructor::whereNull('admin_deleted_at')
             ->where('is_active', true)
@@ -293,6 +294,96 @@ class CalendarAvailabilityService
         }
 
         return ['available' => true, 'http_status' => 200, 'reason' => null, 'message' => null];
+    }
+
+    /**
+     * Inspect upcoming calendar dates for a specific instructor/examiner so the Step 3 calendar
+     * highlights working vs unavailable dates cleanly in Australia/Adelaide time.
+     *
+     * @return array{dates: array<int, array<string, mixed>>, calendar_warning: ?string}
+     */
+    public function getUpcomingDateSummary(
+        Instructor $instructor,
+        int $days = 21,
+        int $durationMinutes = 60
+    ): array {
+        $tz = config('google_calendar.timezone', 'Australia/Adelaide');
+        $startDay = Carbon::now($tz)->startOfDay();
+        $endDay = $startDay->copy()->addDays(max(1, min(45, $days)));
+        $bufferMinutes = max(0, (int) ($instructor->travel_buffer_minutes ?? 15));
+        $globalLeadHours = (int) Setting::get('booking_lead_time_hours', 12);
+        $noticeHours = $instructor->min_booking_notice_hours !== null
+            ? max(0, (int) $instructor->min_booking_notice_hours)
+            : $globalLeadHours;
+        $minimumStartTime = Carbon::now($tz)->addHours($noticeHours);
+
+        $calendarWarning = null;
+        $rangeBusyPeriods = [];
+        if ($instructor->hasGoogleCalendarConnected()) {
+            try {
+                $rangeBusyPeriods = $this->calendar->busyPeriods($instructor, $startDay, $endDay);
+            } catch (\Throwable) {
+                $calendarWarning = 'Live Google Calendar verification was temporarily unavailable for this provider.';
+                return ['dates' => [], 'calendar_warning' => $calendarWarning];
+            }
+        }
+
+        $exceptions = AvailabilityException::where('instructor_id', $instructor->id)
+            ->whereDate('date', '>=', $startDay->toDateString())
+            ->whereDate('date', '<=', $endDay->toDateString())
+            ->where('is_unavailable', true)
+            ->get()
+            ->groupBy(fn ($ex) => $ex->date instanceof Carbon ? $ex->date->toDateString() : (string) $ex->date);
+
+        $dates = [];
+        for ($i = 0; $i < max(1, min(45, $days)); $i++) {
+            $day = $startDay->copy()->addDays($i);
+            $dateStr = $day->toDateString();
+
+            try {
+                $windows = $this->resolveWorkingWindowsForDate($instructor, $day, $tz);
+            } catch (\Throwable) {
+                $calendarWarning = 'Live Google Calendar verification was temporarily unavailable for this provider.';
+                continue;
+            }
+
+            $dayExceptions = $exceptions->get($dateStr, collect());
+            $isFullDayOff = $dayExceptions->contains(fn ($ex) => empty($ex->start_time) && empty($ex->end_time));
+            $hasCandidateWindow = !$isFullDayOff && count($windows) > 0;
+
+            if ($hasCandidateWindow) {
+                $dayBookings = $this->activeBookingsForDate($instructor->id, $day);
+                $hasOpen = false;
+                foreach ($windows as [$wStart, $wEnd]) {
+                    $cursor = $wStart->copy();
+                    while ($cursor->copy()->addMinutes($durationMinutes)->lte($wEnd)) {
+                        $sEnd = $cursor->copy()->addMinutes($durationMinutes);
+                        if (
+                            $cursor->gte($minimumStartTime)
+                            && !$this->hasWebsiteBookingOverlap($dayBookings, $cursor, $sEnd, $bufferMinutes, $tz)
+                            && !$this->hasExceptionOverlap($dayExceptions, $day, $cursor, $sEnd, $bufferMinutes, $tz)
+                            && !$this->calendar->overlaps($rangeBusyPeriods, $cursor, $sEnd, $bufferMinutes)
+                        ) {
+                            $hasOpen = true;
+                            break 2;
+                        }
+                        $cursor->addMinutes(30);
+                    }
+                }
+                $hasCandidateWindow = $hasOpen;
+            }
+
+            $dates[] = [
+                'date' => $dateStr,
+                'has_slots' => $hasCandidateWindow,
+                'is_today' => $i === 0,
+            ];
+        }
+
+        return [
+            'dates' => $dates,
+            'calendar_warning' => $calendarWarning,
+        ];
     }
 
     /**

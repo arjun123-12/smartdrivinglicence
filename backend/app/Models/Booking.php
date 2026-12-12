@@ -12,18 +12,27 @@ class Booking extends Model
         'instructor_id',
         'service_type_id',
         'package_id',
+        'customer_package_id',
         'location_id',
         'start_time',
         'end_time',
+        'lesson_duration_minutes',
+        'package_credits_used_minutes',
         'timezone',
         'booking_status',
         'price_snapshot',
         'vort_add_ons',
         'currency',
         'payment_status',
+        'booking_payment_type',
         'expires_at',
         'pickup_address',
+        'pickup_suburb',
+        'pickup_postcode',
+        'pickup_latitude',
+        'pickup_longitude',
         'notes',
+        'was_newly_registered',
         'cancellation_reason',
         'cancelled_at',
         'rescheduled_from_id',
@@ -42,9 +51,25 @@ class Booking extends Model
         'expires_at' => 'datetime',
         'google_synced_at' => 'datetime',
         'google_sync_attempts' => 'integer',
+        'lesson_duration_minutes' => 'integer',
+        'package_credits_used_minutes' => 'integer',
+        'was_newly_registered' => 'boolean',
+        'pickup_latitude' => 'float',
+        'pickup_longitude' => 'float',
         'price_snapshot' => 'decimal:2',
         'vort_add_ons' => 'array',
     ];
+
+    public function durationMinutes(): int
+    {
+        if ($this->lesson_duration_minutes && $this->lesson_duration_minutes > 0) {
+            return (int) $this->lesson_duration_minutes;
+        }
+        if ($this->start_time && $this->end_time) {
+            return max(15, (int) $this->start_time->diffInMinutes($this->end_time));
+        }
+        return max(15, (int) ($this->serviceType?->default_duration_minutes ?? 60));
+    }
 
     public function customer()
     {
@@ -64,6 +89,21 @@ class Booking extends Model
     public function package()
     {
         return $this->belongsTo(LessonPackage::class, 'package_id');
+    }
+
+    public function customerPackage()
+    {
+        return $this->belongsTo(CustomerPackage::class, 'customer_package_id');
+    }
+
+    public function emailLogs()
+    {
+        return $this->hasMany(EmailLog::class);
+    }
+
+    public function creditTransactions()
+    {
+        return $this->hasMany(PackageCreditTransaction::class);
     }
 
     public function location()
