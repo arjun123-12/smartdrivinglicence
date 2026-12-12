@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import adminService from '../../services/adminService';
 import useTableDelete from '../../components/admin/useTableDelete';
 import api from '../../services/api';
+import RecordProviderPayout from './RecordProviderPayout';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import {
   RotateCcw,
@@ -143,6 +144,8 @@ export default function AdminPayments() {
           </button>
         </div>
       </div>
+
+      <RecordProviderPayout />
 
       {/* Underline Tabs matching LicenceMate Payouts */}
       <div className="lm-tabs-bar">

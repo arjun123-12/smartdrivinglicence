@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import instructorService from '../../services/instructorService';
 import GoogleCalendarConnection from './GoogleCalendarConnection';
+import ProviderRecords from './ProviderRecords';
 import {
   Clock,
   AlertTriangle,
@@ -47,6 +48,7 @@ class CalendarErrorBoundary extends React.Component {
 export default function InstructorStatus() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const [section, setSection] = useState('calendar');
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
@@ -223,9 +225,26 @@ export default function InstructorStatus() {
         {/* STATUS CARDS */}
 
         {isApproved && (
-          <CalendarErrorBoundary>
-            <GoogleCalendarConnection />
-          </CalendarErrorBoundary>
+          <>
+            <nav aria-label="Provider portal" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+              {[
+                ['calendar', 'Calendar'],
+                ['students', data?.is_examiner ? 'My Candidates' : 'My Students'],
+                ['payouts', 'My Payouts'],
+              ].map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={section === key}
+                  className={`button button-sm ${section === key ? 'button-primary' : 'button-outline'}`}
+                  onClick={() => setSection(key)}>
+                  {label}
+                </button>
+              ))}
+            </nav>
+            {section === 'calendar' ? (
+              <CalendarErrorBoundary>
+                <GoogleCalendarConnection />
+              </CalendarErrorBoundary>
+            ) : <ProviderRecords key={section} section={section} isExaminer={Boolean(data?.is_examiner)} />}
+          </>
         )}
 
         {/* 1. APPROVED */}

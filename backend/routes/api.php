@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\V1\LocationController;
 use App\Http\Controllers\Api\V1\PackageController;
 use App\Http\Controllers\Api\V1\PassedWallController;
 use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\ProviderPortalController;
 use App\Http\Controllers\Api\V1\PublicDataController;
 use App\Http\Controllers\Api\V1\ServiceTypeController;
 use Illuminate\Support\Facades\Route;
@@ -118,6 +119,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/instructors/me/calendar/complete', [GoogleCalendarController::class, 'complete'])->middleware('throttle:10,1');
         Route::delete('/instructors/me/calendar', [GoogleCalendarController::class, 'disconnect']);
         Route::get('/instructors/me/application', [InstructorAuthController::class, 'getApplicationStatus']);
+        Route::get('/instructors/me/students', [ProviderPortalController::class, 'students']);
+        Route::get('/instructors/me/payouts', [ProviderPortalController::class, 'payouts']);
         Route::post('/instructors/me/resubmit', [InstructorAuthController::class, 'resubmitApplication']);
         Route::get('/instructors/{id}/documents/{type}', [InstructorAuthController::class, 'viewDocument']);
 
@@ -189,6 +192,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/google-calendar/bookings/{bookingId}/retry-sync', [AdminGoogleCalendarController::class, 'retryBookingSync']);
 
         Route::get('/payments', [AdminPaymentController::class, 'index']);
+        Route::post('/provider-payouts', [ProviderPortalController::class, 'recordPayout']);
         Route::delete('/payments/{id}', [AdminPaymentController::class, 'destroy']);
         Route::post('/payments/{id}/refund', [AdminPaymentController::class, 'refund']);
 
