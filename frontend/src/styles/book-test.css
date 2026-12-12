@@ -186,6 +186,11 @@
   font-size: 0.95rem;
 }
 
+.vort-booking-wizard .bw-summary-header h3 {
+  color: #ffffff !important;
+  margin: 0;
+}
+
 .vort-booking-wizard .bw-total-row {
   border-block: 1px dashed #a6c3b4;
   padding: 0.95rem 1.25rem;

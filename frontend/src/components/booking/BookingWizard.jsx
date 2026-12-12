@@ -133,6 +133,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [selectedCustomerPackageId, setSelectedCustomerPackageId] = useState(() => queryUsePackageId || savedDraft?.selectedCustomerPackageId || '');
   const [selectedDurationMinutes, setSelectedDurationMinutes] = useState(() => Number(savedDraft?.selectedDurationMinutes || 60));
   const [selectedAddOns, setSelectedAddOns] = useState(() => (Array.isArray(savedDraft?.selectedAddOns) ? savedDraft.selectedAddOns : []));
+  const [hasChosenPlan, setHasChosenPlan] = useState(() => Boolean(savedDraft?.hasChosenPlan || queryPackageId || queryServiceId || queryUsePackageId));
   const [durationError, setDurationError] = useState('');
   const [validatingDuration, setValidatingDuration] = useState(false);
 
@@ -185,6 +186,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           selectedCustomerPackageId,
           selectedDurationMinutes,
           selectedAddOns,
+          hasChosenPlan,
         })
       );
     } catch {
@@ -202,6 +204,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     selectedCustomerPackageId,
     selectedDurationMinutes,
     selectedAddOns,
+    hasChosenPlan,
     draftStorageKey,
   ]);
 
@@ -272,12 +275,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         }
 
         const matchingServices = svcs.filter((s) => Boolean(s.is_test) === isTestMode);
-        if (matchingServices.length > 0 && !selectedServiceId) {
-          const preferred =
-            matchingServices.find((s) => s.slug === defaultServiceSlug) || matchingServices[0];
-          setSelectedServiceId(String(preferred.id));
-          if (!queryPackageId && !queryUsePackageId && selectedMode === 'service') {
+        if (matchingServices.length > 0 && queryServiceId && !selectedServiceId) {
+          const preferred = matchingServices.find((s) => String(s.id) === String(queryServiceId));
+          if (preferred) {
+            setSelectedServiceId(String(preferred.id));
             setSelectedDurationMinutes(Number(preferred.duration_minutes || 60));
+            setHasChosenPlan(true);
           }
         }
 
@@ -286,11 +289,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           setSelectedMode('customer_package');
           setSelectedCustomerPackageId(String(cp.id));
           setSelectedDurationMinutes(Number(cp.default_lesson_minutes || 60));
+          setHasChosenPlan(true);
         } else if (queryPackageId && pkgs.some((p) => String(p.id) === String(queryPackageId))) {
           const pkg = pkgs.find((p) => String(p.id) === String(queryPackageId));
           setSelectedMode('package');
           setSelectedPackageId(String(pkg.id));
           setSelectedDurationMinutes(Number(pkg.default_first_lesson_minutes || 60));
+          setHasChosenPlan(true);
         }
       } catch {
         if (active) setErrorMessage('Unable to load booking options right now. Please refresh and try again.');
@@ -461,8 +466,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   );
 
   const selectedService = useMemo(
-    () => services.find((s) => String(s.id) === String(selectedServiceId)) || baseServiceForAvailability,
-    [services, selectedServiceId, baseServiceForAvailability]
+    () => services.find((s) => String(s.id) === String(selectedServiceId)) || null,
+    [services, selectedServiceId]
   );
 
   const selectedPackage = useMemo(
@@ -502,7 +507,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
     if (step === 1) {
       if (!addressState?.locationId || !addressState?.matchedLocation) {
-        setErrorMessage('Please search for an address, drop the pin on the map, or pick a supported South Australia suburb first.');
+        setErrorMessage('Please search and select a supported South Australia street address or suburb, or use your current location.');
         return;
       }
       setStep(2);
@@ -802,18 +807,21 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     setSelectedMode('service');
                     setSelectedServiceId(String(svc.id));
                     setSelectedDurationMinutes(Number(svc.duration_minutes || 60));
+                    setHasChosenPlan(true);
                     setDurationError('');
                   }}
                   onSelectPackage={(pkg) => {
                     setSelectedMode('package');
                     setSelectedPackageId(String(pkg.id));
                     setSelectedDurationMinutes(Number(pkg.default_first_lesson_minutes || 60));
+                    setHasChosenPlan(true);
                     setDurationError('');
                   }}
                   onSelectCustomerPackage={(cp) => {
                     setSelectedMode('customer_package');
                     setSelectedCustomerPackageId(String(cp.id));
                     setSelectedDurationMinutes(Number(cp.default_lesson_minutes || 60));
+                    setHasChosenPlan(true);
                     setDurationError('');
                   }}
                   onSelectDuration={(mins) => {
@@ -970,33 +978,37 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   )}
                 </div>
 
-                <div className="bw-summary-item">
-                  <span><Package size={14} /> Option</span>
-                  <strong>
-                    {selectedMode === 'customer_package' && selectedCustomerPackage
-                      ? `${selectedCustomerPackage.package_name} (Credit)`
-                      : selectedMode === 'package' && selectedPackage
-                        ? `${selectedPackage.name}`
-                        : selectedService?.name || 'Pending Step 4'}
-                  </strong>
-                  {step > 4 && (
-                    <button type="button" className="bw-change-inline" onClick={() => setStep(4)}>Change</button>
-                  )}
-                </div>
+                {hasChosenPlan && (selectedService || selectedPackage || selectedCustomerPackage) && (
+                  <div className="bw-summary-item">
+                    <span><Package size={14} /> Option</span>
+                    <strong>
+                      {selectedMode === 'customer_package' && selectedCustomerPackage
+                        ? `${selectedCustomerPackage.package_name} (Credit)`
+                        : selectedMode === 'package' && selectedPackage
+                          ? `${selectedPackage.name}`
+                          : selectedService?.name}
+                    </strong>
+                    {step > 4 && (
+                      <button type="button" className="bw-change-inline" onClick={() => setStep(4)}>Change</button>
+                    )}
+                  </div>
+                )}
               </div>
 
-              <div className="bw-total-row">
-                <span>Estimated Total</span>
-                <span className="bw-total-amount">
-                  {selectedMode === 'customer_package'
-                    ? '$0.00 AUD'
-                    : selectedMode === 'package' && selectedPackage
-                      ? `$${Number(selectedPackage.current_price).toFixed(2)}`
-                      : selectedService
-                        ? `$${Number(selectedService.price).toFixed(2)}`
-                        : '—'}
-                </span>
-              </div>
+              {hasChosenPlan && (selectedService || selectedPackage || selectedCustomerPackage) && (
+                <div className="bw-total-row">
+                  <span>Estimated Total</span>
+                  <span className="bw-total-amount">
+                    {selectedMode === 'customer_package'
+                      ? '$0.00 AUD'
+                      : selectedMode === 'package' && selectedPackage
+                        ? `$${Number(selectedPackage.current_price).toFixed(2)}`
+                        : selectedService
+                          ? `$${Number(selectedService.price).toFixed(2)}`
+                          : '—'}
+                  </span>
+                </div>
+              )}
 
               <div className="bw-summary-footer">
                 <div className="bw-trust-mini">

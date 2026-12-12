@@ -224,6 +224,11 @@
   font-size: 0.95rem;
 }
 
+.fl-booking-section .bw-summary-header h3 {
+  color: #ffffff !important;
+  margin: 0;
+}
+
 .fl-booking-section .bw-continue-btn {
   background: linear-gradient(125deg, #217848, #155b35);
   border-radius: 11px;

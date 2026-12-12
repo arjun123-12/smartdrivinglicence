@@ -1,12 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 import {
   MapPin,
   Navigation,
   Search,
   Loader2,
-  Building2,
   X,
   CheckCircle2,
   AlertTriangle,
@@ -17,24 +14,6 @@ import {
   searchLocalSuburbs,
 } from '../../utils/addressSearch';
 import { matchBookingLocation } from '../../utils/matchBookingLocation';
-
-const ADELAIDE_CENTER = { lat: -34.9285, lng: 138.6007 };
-
-const SUBURB_COORDS = {
-  adelaide: { lat: -34.9285, lng: 138.6007 },
-  thebarton: { lat: -34.9094, lng: 138.5742 },
-  marion: { lat: -35.0124, lng: 138.5453 },
-  'port adelaide': { lat: -34.8473, lng: 138.5062 },
-  elizabeth: { lat: -34.7165, lng: 138.6708 },
-  gawler: { lat: -34.5982, lng: 138.7450 },
-  modbury: { lat: -34.8325, lng: 138.6852 },
-  'noarlunga centre': { lat: -35.1419, lng: 138.4978 },
-  'mount barker': { lat: -35.0688, lng: 138.8602 },
-  mitcham: { lat: -34.9808, lng: 138.6203 },
-  prospect: { lat: -34.8834, lng: 138.5942 },
-};
-
-const QUICK_TEST_HUBS = ['Thebarton', 'Marion', 'Port Adelaide', 'Modbury', 'Elizabeth'];
 
 let googleMapsScriptPromise = null;
 function loadGoogleMapsSdk(apiKey) {
@@ -75,15 +54,6 @@ function formatNominatimAddress(data) {
   return { formatted, suburb, state, postcode };
 }
 
-function createPinIcon() {
-  return L.divIcon({
-    className: 'bw-leaflet-pin-icon',
-    html: `<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;background:#1B6C31;border:3px solid #ffffff;box-shadow:0 4px 12px rgba(13,38,69,0.35);transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:50%;background:#ffffff;transform:rotate(45deg);"></div></div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 28],
-  });
-}
-
 export default function AddressMapStep({
   locations = [],
   addressState,
@@ -96,29 +66,19 @@ export default function AddressMapStep({
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [resolvingPin, setResolvingPin] = useState(false);
-  const [usingGoogleMaps, setUsingGoogleMaps] = useState(false);
   const [notice, setNotice] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [suburbFilter, setSuburbFilter] = useState('');
 
   const wrapRef = useRef(null);
   const inputRef = useRef(null);
-  const mapContainerRef = useRef(null);
-  const leafletMapRef = useRef(null);
-  const leafletMarkerRef = useRef(null);
-  const gmapRef = useRef(null);
-  const gmarkerRef = useRef(null);
   const lastSearchRef = useRef(0);
 
-  // Keep input synced when returning or loading from sessionStorage
   useEffect(() => {
     if (addressState?.formattedAddress && !searchTerm) {
       setSearchTerm(addressState.formattedAddress);
     }
   }, [addressState?.formattedAddress]);
 
-  // Outside click closes dropdown
   useEffect(() => {
     const onOutside = (e) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target)) {
@@ -158,173 +118,50 @@ export default function AddressMapStep({
     if (isOutOfSA) {
       setNotice('We currently operate only in supported South Australia service areas.');
     } else if (!matched) {
-      setNotice('This address is outside our currently active suburbs. Please select one of our supported South Australian areas below.');
+      setNotice('This address is outside our currently active suburbs. Please search a nearby South Australian suburb.');
     } else {
       setNotice('');
     }
   };
 
-  const panMapTo = (lat, lng) => {
-    if (lat == null || lng == null) return;
-    if (gmapRef.current && gmarkerRef.current) {
-      const pos = { lat: Number(lat), lng: Number(lng) };
-      gmapRef.current.panTo(pos);
-      gmapRef.current.setZoom(15);
-      gmarkerRef.current.setPosition(pos);
-    } else if (leafletMapRef.current && leafletMarkerRef.current) {
-      leafletMapRef.current.setView([Number(lat), Number(lng)], 15, { animate: true });
-      leafletMarkerRef.current.setLatLng([Number(lat), Number(lng)]);
-    }
-  };
-
-  const reverseLookupCoordinates = async (lat, lng) => {
-    setResolvingPin(true);
-    setNotice('');
-    try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1`
-      );
-      const data = await res.json();
-      const parsed = formatNominatimAddress(data);
-      const cleanAddress = parsed.formatted || `${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`;
-      setSearchTerm(cleanAddress);
-      commitLocation({
-        formattedAddress: cleanAddress,
-        suburb: parsed.suburb,
-        postcode: parsed.postcode,
-        state: parsed.state,
-        lat,
-        lng,
-      });
-    } catch {
-      setNotice('Dropped pin location could not be reverse-looked up. Select a suburb or search an address.');
-    } finally {
-      setResolvingPin(false);
-    }
-  };
-
-  // Initialize Google Maps (if API key configured) or interactive Leaflet Map fallback
+  // Attach Google Places Autocomplete silently to the input when configured
   useEffect(() => {
     let active = true;
-    const initLat = addressState?.lat ?? ADELAIDE_CENTER.lat;
-    const initLng = addressState?.lng ?? ADELAIDE_CENTER.lng;
+    if (!effectiveKey || !inputRef.current) return undefined;
 
-    const mountLeafletFallback = () => {
-      if (!active || !mapContainerRef.current || leafletMapRef.current) return;
-      const map = L.map(mapContainerRef.current, {
-        center: [initLat, initLng],
-        zoom: addressState?.lat ? 14 : 11,
-        zoomControl: true,
+    loadGoogleMapsSdk(effectiveKey).then((gmaps) => {
+      if (!active || !inputRef.current || !gmaps?.places?.Autocomplete) return;
+      const ac = new gmaps.places.Autocomplete(inputRef.current, {
+        componentRestrictions: { country: 'au' },
+        fields: ['formatted_address', 'address_components', 'geometry'],
       });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors',
-        maxZoom: 19,
-      }).addTo(map);
-
-      const marker = L.marker([initLat, initLng], {
-        draggable: true,
-        icon: createPinIcon(),
-      }).addTo(map);
-
-      marker.on('dragend', () => {
-        const pos = marker.getLatLng();
-        reverseLookupCoordinates(pos.lat, pos.lng);
+      ac.addListener('place_changed', () => {
+        const place = ac.getPlace();
+        const loc = place?.geometry?.location;
+        if (!loc) return;
+        const components = place.address_components || [];
+        const suburbComp = components.find((c) => c.types.includes('locality'))
+          || components.find((c) => c.types.includes('sublocality'));
+        const postcodeComp = components.find((c) => c.types.includes('postal_code'));
+        const stateComp = components.find((c) => c.types.includes('administrative_area_level_1'));
+        const formatted = place.formatted_address || inputRef.current.value;
+        setSearchTerm(formatted);
+        setDropdownOpen(false);
+        commitLocation({
+          formattedAddress: formatted,
+          suburb: suburbComp?.long_name || '',
+          postcode: postcodeComp?.long_name || '',
+          state: stateComp?.short_name || 'SA',
+          lat: loc.lat(),
+          lng: loc.lng(),
+        });
       });
+    });
 
-      map.on('click', (ev) => {
-        marker.setLatLng(ev.latlng);
-        reverseLookupCoordinates(ev.latlng.lat, ev.latlng.lng);
-      });
-
-      leafletMapRef.current = map;
-      leafletMarkerRef.current = marker;
-      setUsingGoogleMaps(false);
-    };
-
-    if (effectiveKey) {
-      loadGoogleMapsSdk(effectiveKey).then((gmaps) => {
-        if (!active || !mapContainerRef.current) return;
-        if (!gmaps) {
-          mountLeafletFallback();
-          return;
-        }
-
-        const map = new gmaps.Map(mapContainerRef.current, {
-          center: { lat: initLat, lng: initLng },
-          zoom: addressState?.lat ? 15 : 11,
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: false,
-        });
-
-        const marker = new gmaps.Marker({
-          position: { lat: initLat, lng: initLng },
-          map,
-          draggable: true,
-          title: 'Selected pickup location',
-        });
-
-        marker.addListener('dragend', () => {
-          const pos = marker.getPosition();
-          if (pos) reverseLookupCoordinates(pos.lat(), pos.lng());
-        });
-
-        map.addListener('click', (ev) => {
-          if (!ev.latLng) return;
-          marker.setPosition(ev.latLng);
-          reverseLookupCoordinates(ev.latLng.lat(), ev.latLng.lng());
-        });
-
-        if (inputRef.current && gmaps.places?.Autocomplete) {
-          const ac = new gmaps.places.Autocomplete(inputRef.current, {
-            componentRestrictions: { country: 'au' },
-            fields: ['formatted_address', 'address_components', 'geometry'],
-          });
-          ac.addListener('place_changed', () => {
-            const place = ac.getPlace();
-            const loc = place?.geometry?.location;
-            if (!loc) return;
-            const components = place.address_components || [];
-            const suburbComp = components.find((c) => c.types.includes('locality'))
-              || components.find((c) => c.types.includes('sublocality'));
-            const postcodeComp = components.find((c) => c.types.includes('postal_code'));
-            const stateComp = components.find((c) => c.types.includes('administrative_area_level_1'));
-            const formatted = place.formatted_address || inputRef.current.value;
-            const lat = loc.lat();
-            const lng = loc.lng();
-            setSearchTerm(formatted);
-            setDropdownOpen(false);
-            panMapTo(lat, lng);
-            commitLocation({
-              formattedAddress: formatted,
-              suburb: suburbComp?.long_name || '',
-              postcode: postcodeComp?.long_name || '',
-              state: stateComp?.short_name || 'SA',
-              lat,
-              lng,
-            });
-          });
-        }
-
-        gmapRef.current = map;
-        gmarkerRef.current = marker;
-        setUsingGoogleMaps(true);
-      });
-    } else {
-      mountLeafletFallback();
-    }
-
-    return () => {
-      active = false;
-      if (leafletMapRef.current) {
-        leafletMapRef.current.remove();
-        leafletMapRef.current = null;
-        leafletMarkerRef.current = null;
-      }
-    };
+    return () => { active = false; };
   }, [effectiveKey]);
 
-  // Live fallback SA autocomplete suggestions (works cleanly without billing keys too)
+  // Live SA address + active suburb autocomplete suggestions
   useEffect(() => {
     const q = searchTerm.trim();
     if (!dropdownOpen) return;
@@ -383,21 +220,16 @@ export default function AddressMapStep({
     try {
       const resolved = item.magicKey ? await resolveAddressSuggestion(item) : item;
       const formatted = resolved.formatted || resolved.display_name || resolved.primaryText || '';
-      const fallbackCoord = SUBURB_COORDS[(resolved.suburb || resolved.primaryText || '').toLowerCase()] || ADELAIDE_CENTER;
-      const lat = resolved.lat ?? fallbackCoord.lat;
-      const lng = resolved.lng ?? fallbackCoord.lng;
-
       setSearchTerm(formatted);
       setDropdownOpen(false);
-      panMapTo(lat, lng);
 
       commitLocation({
         formattedAddress: formatted,
         suburb: resolved.suburb || resolved.primaryText || '',
         postcode: resolved.postcode || '',
         state: resolved.state || 'SA',
-        lat,
-        lng,
+        lat: resolved.lat ?? null,
+        lng: resolved.lng ?? null,
         locationId: resolved.locationId,
       });
     } finally {
@@ -405,53 +237,45 @@ export default function AddressMapStep({
     }
   };
 
-  const handleSelectActiveLocationChip = (loc) => {
-    const coords = SUBURB_COORDS[(loc.name || '').toLowerCase()] || ADELAIDE_CENTER;
-    const formatted = loc.test_centre_name
-      ? `${loc.test_centre_name}, ${loc.name} SA ${loc.postcode || ''}`.trim()
-      : `${loc.name}, SA ${loc.postcode || ''}`.trim();
-    setSearchTerm(formatted);
-    setDropdownOpen(false);
-    panMapTo(coords.lat, coords.lng);
-    commitLocation({
-      formattedAddress: formatted,
-      suburb: loc.name,
-      postcode: loc.postcode || '',
-      state: loc.state || 'SA',
-      lat: coords.lat,
-      lng: coords.lng,
-      locationId: String(loc.id),
-    });
-  };
-
   const handleUseMyLocation = () => {
     if (!navigator.geolocation) {
-      setNotice('Geolocation is not supported by your browser. Search or tap on the map instead.');
+      setNotice('Geolocation is not supported by your browser. Search your address above instead.');
       return;
     }
     setLocating(true);
     setNotice('');
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const { latitude, longitude } = pos.coords;
-        panMapTo(latitude, longitude);
-        reverseLookupCoordinates(latitude, longitude).finally(() => setLocating(false));
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(latitude)}&lon=${encodeURIComponent(longitude)}&addressdetails=1`
+          );
+          const data = await res.json();
+          const parsed = formatNominatimAddress(data);
+          const cleanAddress = parsed.formatted || `${Number(latitude).toFixed(5)}, ${Number(longitude).toFixed(5)}`;
+          setSearchTerm(cleanAddress);
+          commitLocation({
+            formattedAddress: cleanAddress,
+            suburb: parsed.suburb,
+            postcode: parsed.postcode,
+            state: parsed.state,
+            lat: latitude,
+            lng: longitude,
+          });
+        } catch {
+          setNotice('Current location could not be resolved. Please search your street address or suburb above.');
+        } finally {
+          setLocating(false);
+        }
       },
       () => {
-        setNotice('Could not access GPS permission. Search for your address or click the map pin.');
+        setNotice('Could not access GPS permission. Search for your address above.');
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   };
-
-  const visibleLocations = locations
-    .filter((loc) => !isTestMode || Boolean(loc.is_test_centre))
-    .filter((loc) => {
-      if (!suburbFilter.trim()) return true;
-      const q = suburbFilter.toLowerCase();
-      return (loc.name || '').toLowerCase().includes(q) || (loc.postcode || '').includes(q);
-    });
 
   return (
     <div ref={wrapRef} className="bw-step1-address-shell">
@@ -479,11 +303,22 @@ export default function AddressMapStep({
             <button
               type="button"
               className="bw-map-clear-btn"
-              aria-label="Clear address"
               onClick={() => {
                 setSearchTerm('');
+                onChangeAddress({
+                  formattedAddress: '',
+                  suburb: '',
+                  postcode: '',
+                  state: 'SA',
+                  lat: null,
+                  lng: null,
+                  locationId: '',
+                  matchedLocation: null,
+                });
+                setNotice('');
                 setDropdownOpen(true);
               }}
+              aria-label="Clear address"
             >
               <X size={14} />
             </button>
@@ -528,30 +363,14 @@ export default function AddressMapStep({
         </div>
       )}
 
-      {/* Interactive Pin Map */}
-      <div className="bw-map-canvas-wrap">
-        <div ref={mapContainerRef} className="bw-map-canvas" />
-        {resolvingPin && (
-          <div className="bw-map-resolving-pill">
-            <Loader2 size={14} className="bw-spin" />
-            <span>Resolving exact address...</span>
-          </div>
-        )}
-      </div>
-
-      <div className="bw-map-footer-note">
-        <span>
-          <MapPin size={14} />
-          Click on the map or drag the pin to fine-tune your exact pickup spot.
-          {usingGoogleMaps ? ' Powered by Google Maps.' : ''}
-        </span>
-        {addressState?.matchedLocation && (
+      {addressState?.matchedLocation && (
+        <div className="bw-map-footer-note">
           <span className="bw-map-selected-badge">
-            <CheckCircle2 size={13} />
+            <CheckCircle2 size={14} />
             {addressState.matchedLocation.name} · SA {addressState.matchedLocation.postcode}
           </span>
-        )}
-      </div>
+        </div>
+      )}
 
       {notice && (
         <div className="bw-map-notice" role="alert">
@@ -559,49 +378,6 @@ export default function AddressMapStep({
           <span>{notice}</span>
         </div>
       )}
-
-      {/* Supported Active Service Locations (from Admin Panel) */}
-      <div className="bw-active-areas-box">
-        <div className="bw-active-areas-head">
-          <div>
-            <strong>
-              {isTestMode ? 'Active SA VORT Test Centres' : 'Supported South Australia Service Areas'}
-            </strong>
-            <small>Select a supported suburb below or confirm your street address above.</small>
-          </div>
-          {locations.length > 10 && (
-            <input
-              type="search"
-              className="bw-area-filter-input"
-              value={suburbFilter}
-              onChange={(e) => setSuburbFilter(e.target.value)}
-              placeholder="Filter suburb..."
-              aria-label="Filter supported suburbs"
-            />
-          )}
-        </div>
-
-        <div className="bw-map-hubs-row">
-          {visibleLocations.slice(0, 24).map((loc) => {
-            const isSel = String(addressState?.locationId) === String(loc.id);
-            const isQuickHub = QUICK_TEST_HUBS.some((h) => h.toLowerCase() === (loc.name || '').toLowerCase());
-            return (
-              <button
-                key={loc.id}
-                type="button"
-                className={`bw-map-hub-chip ${isSel ? 'is-primary' : ''}`}
-                onClick={() => handleSelectActiveLocationChip(loc)}
-              >
-                {(loc.is_test_centre || isQuickHub) ? <Building2 size={12} /> : <MapPin size={12} />}
-                <span>{loc.name}{loc.postcode ? ` (${loc.postcode})` : ''}</span>
-              </button>
-            );
-          })}
-          {visibleLocations.length === 0 && (
-            <p className="bw-empty-inline-hint">No matching active service locations found.</p>
-          )}
-        </div>
-      </div>
     </div>
   );
 }
