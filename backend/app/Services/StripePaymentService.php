@@ -51,6 +51,13 @@ class StripePaymentService
         return $this->stripe;
     }
 
+    private function checkoutCancelUrl(string $frontendUrl, Booking $booking): string
+    {
+        $service = $booking->serviceType?->is_test ? 'vort' : 'lesson';
+
+        return "{$frontendUrl}/booking/cancelled?session_id={CHECKOUT_SESSION_ID}&reference={$booking->booking_reference}&service={$service}";
+    }
+
     private function checkoutLineItems(Booking $booking, string $serviceName, string $instructorName): array
     {
         $addOns = $booking->vort_add_ons ?? [];
@@ -298,7 +305,7 @@ class StripePaymentService
 
             $frontendUrl = rtrim(config('app.frontend_url') ?: env('FRONTEND_URL', 'http://localhost:5173'), '/');
             $successUrl = "{$frontendUrl}/booking/confirmed?session_id={CHECKOUT_SESSION_ID}&reference={$booking->booking_reference}";
-            $cancelUrl = "{$frontendUrl}/booking/cancelled?session_id={CHECKOUT_SESSION_ID}&reference={$booking->booking_reference}";
+            $cancelUrl = $this->checkoutCancelUrl($frontendUrl, $booking);
 
             $amountInCents = (int) round($booking->price_snapshot * 100);
             $serviceName = $booking->serviceType?->name ?? 'Driving Lesson';
@@ -478,7 +485,7 @@ class StripePaymentService
             ],
             'expires_at' => $sessionExpiresAt,
             'success_url' => "{$frontendUrl}/booking/confirmed?session_id={CHECKOUT_SESSION_ID}&reference={$booking->booking_reference}",
-            'cancel_url' => "{$frontendUrl}/booking/cancelled?session_id={CHECKOUT_SESSION_ID}&reference={$booking->booking_reference}",
+            'cancel_url' => $this->checkoutCancelUrl($frontendUrl, $booking),
         ], [
             'idempotency_key' => $idempotencyKey,
         ]);

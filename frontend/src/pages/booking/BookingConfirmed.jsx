@@ -163,6 +163,14 @@ export default function BookingConfirmed() {
 
       // Webhook has confirmed payment
       if (b.payment_status === 'paid' || b.booking_status === 'confirmed') {
+        try {
+          for (const key of ['a1sd_booking_draft_lesson', 'a1sd_booking_draft_vort']) {
+            const draft = JSON.parse(sessionStorage.getItem(key));
+            if (draft?.checkoutReference === reference) sessionStorage.removeItem(key);
+          }
+        } catch {
+          // The booking remains confirmed when session storage is unavailable.
+        }
         setIsPolling(false);
         if (pollIntervalRef.current) {
           clearInterval(pollIntervalRef.current);

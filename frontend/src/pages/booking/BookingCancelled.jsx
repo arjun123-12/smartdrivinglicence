@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { paymentService } from '../../services/paymentService';
 import {
   formatPaymentAmount,
@@ -8,12 +8,7 @@ import {
 } from './BookingConfirmed';
 import {
   AlertTriangle,
-  Clock,
-  ArrowRight,
-  RefreshCw,
   XCircle,
-  Calendar,
-  User,
   CreditCard,
 } from 'lucide-react';
 
@@ -21,7 +16,18 @@ export default function BookingCancelled() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const reference = searchParams.get('reference');
-  const sessionId = searchParams.get('session_id');
+  const isVort = searchParams.get('service') === 'vort';
+  const retryPath = isVort ? '/book-test?retry=slot' : '/book-lesson?retry=slot';
+  const urlSessionId = searchParams.get('session_id');
+  let sessionId = urlSessionId?.startsWith('cs_') ? urlSessionId : null;
+  if (!sessionId && reference) {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(isVort ? 'a1sd_booking_draft_vort' : 'a1sd_booking_draft_lesson'));
+      if (draft?.checkoutReference === reference) sessionId = draft.checkoutSessionId;
+    } catch {
+      // An authenticated customer can still manage their own checkout.
+    }
+  }
 
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -76,17 +82,16 @@ export default function BookingCancelled() {
 
   const handleRelease = async () => {
     if (!reference) {
-      navigate('/book-lesson');
+      navigate(retryPath);
       return;
     }
     setReleasing(true);
     setError(null);
     try {
       await paymentService.cancelStripeCheckoutSession(reference, sessionId);
-      navigate('/book-lesson');
+      navigate(retryPath);
     } catch (err) {
-      // Regardless, go back to booking
-      navigate('/book-lesson');
+      setError(err.response?.data?.message || 'Could not release your slot. Please try again.');
     } finally {
       setReleasing(false);
     }

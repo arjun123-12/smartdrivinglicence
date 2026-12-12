@@ -76,10 +76,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const queryPackageId = searchParams.get('package_id') || '';
   const queryServiceId = searchParams.get('service_id') || '';
   const queryUsePackageId = searchParams.get('use_package') || '';
+  const choosingAnotherSlot = searchParams.get('retry') === 'slot';
 
   const [step, setStep] = useState(() => {
     const s = Number(savedDraft?.step || 1);
-    return s >= 1 && s <= 6 ? s : 1;
+    return s >= 1 && s <= 6 ? Math.min(s, choosingAnotherSlot ? 3 : 5) : 1;
   });
 
   // Catalog & server settings
@@ -119,7 +120,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [slots, setSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [calendarWarning, setCalendarWarning] = useState(null);
-  const [selectedSlot, setSelectedSlot] = useState(() => savedDraft?.selectedSlot || null);
+  const [selectedSlot, setSelectedSlot] = useState(() => choosingAnotherSlot ? null : savedDraft?.selectedSlot || null);
 
   // Step 4 — Lesson or Package State
   const [selectedMode, setSelectedMode] = useState(() => {
@@ -625,7 +626,18 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
       const res = await paymentService.createStripeCheckoutSession(payload);
       if (res?.checkout_url) {
-        sessionStorage.removeItem(draftStorageKey);
+        try {
+          const draft = JSON.parse(sessionStorage.getItem(draftStorageKey));
+          if (draft && res.booking_reference) {
+            sessionStorage.setItem(draftStorageKey, JSON.stringify({
+              ...draft,
+              checkoutReference: res.booking_reference,
+              checkoutSessionId: res.session_id,
+            }));
+          }
+        } catch {
+          // Checkout can still proceed when session storage is unavailable.
+        }
         window.location.href = res.checkout_url;
       } else {
         throw new Error('Unable to create Stripe checkout session.');
