@@ -53,7 +53,6 @@ export default function Footer() {
                 <li><Link to="/book-lesson">Driving Lessons</Link></li>
                 <li><Link to="/lesson-packages">Discount Packages</Link></li>
                 <li><Link to="/mock-test">Pre-VORT Mock Test</Link></li>
-                <li><Link to="/first-lesson">First Lesson Guide</Link></li>
                 <li><Link to="/how-it-works">Licence Roadmap</Link></li>
                 <li><Link to="/faqs">Frequently Asked Questions</Link></li>
               </ul>

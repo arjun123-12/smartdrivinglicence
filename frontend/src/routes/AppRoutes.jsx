@@ -19,7 +19,6 @@ import SecureLogin from '../pages/SecureLogin';
 import Home from '../pages/Home';
 import BookTest from '../pages/BookTest';
 import BookLesson from '../pages/BookLesson';
-import FirstLesson from '../pages/FirstLesson';
 import MockTest from '../pages/MockTest';
 import LessonPackages from '../pages/LessonPackages';
 import HowItWorks from '../pages/HowItWorks';
@@ -98,7 +97,7 @@ export default function AppRoutes() {
         <Route path="/securelogin" element={isDevelopmentMode ? <SecureLogin /> : <Navigate to="/admin/login" replace />} />
         <Route path="/book-test" element={<BookTest />} />
         <Route path="/book-lesson" element={<BookLesson />} />
-        <Route path="/first-lesson" element={<FirstLesson />} />
+        <Route path="/first-lesson" element={<Navigate to="/book-lesson" replace />} />
         <Route path="/mock-test" element={<MockTest />} />
         <Route path="/lesson-packages" element={<LessonPackages />} />
         <Route path="/how-it-works" element={<HowItWorks />} />

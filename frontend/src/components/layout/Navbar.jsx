@@ -104,7 +104,6 @@ export default function Navbar({ isHomePage = false }) {
   ];
 
   const resourceItems = [
-    { to: '/first-lesson', label: 'First Lesson Quiz' },
     { to: '/mock-test', label: 'VORT Mock Test' },
     { to: '/how-it-works', label: 'How It Works' },
     { to: '/instructor/signup', label: 'Become an Instructor' },

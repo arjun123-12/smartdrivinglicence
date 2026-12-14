@@ -263,11 +263,6 @@ export default function Home() {
             ))}
           </div>
 
-          <div style={{ textAlign: 'center', marginTop: '2.5rem' }}>
-            <Link to="/first-lesson" className="button button-outline button-lg">
-              Estimate your path to P-plates <ArrowRight size={16} />
-            </Link>
-          </div>
         </div>
       </section>
 
