@@ -10,7 +10,8 @@ class ServiceTypeController extends Controller
 {
     public function index(): JsonResponse
     {
-        $services = ServiceType::where('is_active', true)
+        $services = ServiceType::whereNull('admin_deleted_at')
+            ->where('is_active', true)
             ->orderBy('is_test', 'desc')
             ->orderBy('id', 'asc')
             ->get();

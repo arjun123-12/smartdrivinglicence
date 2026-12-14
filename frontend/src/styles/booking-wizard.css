@@ -2953,3 +2953,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+#booking-location {
+  scroll-margin-top: 6.5rem;
+}

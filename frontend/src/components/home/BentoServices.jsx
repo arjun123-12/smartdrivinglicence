@@ -16,7 +16,27 @@ import {
   Globe,
 } from 'lucide-react';
 
+const money = new Intl.NumberFormat('en-AU', {
+  style: 'currency',
+  currency: 'AUD',
+  currencyDisplay: 'narrowSymbol',
+});
+
+function getServicePrice(service) {
+  const value = service?.default_price;
+  if (value == null || String(value).trim() === '') return null;
+
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0 ? money.format(amount) : null;
+}
+
 export default function BentoServices({ services = [] }) {
+  const vort = services.find((service) => service.slug === 'vort-test' && service.is_test);
+  const lesson = services.find((service) => service.slug === 'driving-lesson-60' && !service.is_test);
+  const vortPrice = getServicePrice(vort);
+  const lessonPrice = getServicePrice(lesson);
+  const lessonMinutes = Number(lesson?.default_duration_minutes);
+
   return (
     <section className="public-pattern-surface"
       style={{
@@ -63,11 +83,11 @@ export default function BentoServices({ services = [] }) {
                   </div>
                   <div className="bento-vort__footer">
                     <div className="bento-vort__price">
-                      <span>From</span>
-                      <strong>$240.00</strong>
-                      <span>AUD</span>
+                      {vortPrice ? (
+                        <><span>From</span><strong>{vortPrice}</strong><span>AUD</span></>
+                      ) : <span>See booking options</span>}
                     </div>
-                    <Link to="/book-test" className="button button-primary bento-lesson-book flash-sweep">
+                    <Link to={`/book-test${vort ? `?service_id=${vort.id}` : ''}#booking-location`} className="button button-primary bento-lesson-book flash-sweep">
                       <span>Book VORT Test</span>
                       <ArrowRight size={16} aria-hidden="true" />
                     </Link>
@@ -131,9 +151,14 @@ export default function BentoServices({ services = [] }) {
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid #E2E8F0', paddingTop: '1.25rem' }}>
                   <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-primary, #1B6C31)' }}>
-                    $85.00 <span style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: 500 }}>/ hr</span>
+                    {lessonPrice || 'See booking options'}
+                    {lessonPrice && lessonMinutes > 0 && (
+                      <span style={{ fontSize: '0.8rem', color: '#64748B', fontWeight: 500 }}>
+                        {lessonMinutes === 60 ? ' / hr' : ` / ${lessonMinutes} min`}
+                      </span>
+                    )}
                   </div>
-                  <Link to="/book-lesson" className="button button-primary bento-lesson-book flash-sweep">
+                  <Link to={`/book-lesson${lesson ? `?service_id=${lesson.id}` : ''}#booking-location`} className="button button-primary bento-lesson-book flash-sweep">
                     Book Lesson <ArrowRight size={16} aria-hidden="true" />
                   </Link>
                 </div>
@@ -304,7 +329,7 @@ export default function BentoServices({ services = [] }) {
                       Bundle &amp; Save Packages
                     </h4>
                     <p style={{ color: 'var(--color-text-muted, #5A6E7F)', fontSize: '0.875rem', lineHeight: 1.5, marginBottom: '1rem' }}>
-                      Save up to $150 with our 5-hour and 10-hour discounted packs with priority weekend scheduling.
+                      Explore multi-hour lesson packages for ongoing practice.
                     </p>
                   </div>
 

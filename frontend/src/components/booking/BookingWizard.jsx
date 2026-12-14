@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,6 +43,9 @@ function getAdelaideDateStr(offsetDays = 0) {
 
 export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest = null }) {
   const [searchParams] = useSearchParams();
+  const { hash } = useLocation();
+  const bookingLocationRef = useRef(null);
+  const opensAtLocation = hash === '#booking-location';
   const { user, isAuthenticated, isCustomer } = useAuth();
 
   const isTestMode = forcedIsTest === true || defaultServiceSlug === 'vort-test';
@@ -79,6 +82,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const choosingAnotherSlot = searchParams.get('retry') === 'slot';
 
   const [step, setStep] = useState(() => {
+    if (opensAtLocation) return 1;
     const s = Number(savedDraft?.step || 1);
     return s >= 1 && s <= 6 ? Math.min(s, choosingAnotherSlot ? 3 : 5) : 1;
   });
@@ -90,6 +94,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [customerPackages, setCustomerPackages] = useState([]);
   const [publicSettings, setPublicSettings] = useState({});
   const [loadingInitial, setLoadingInitial] = useState(true);
+
+  useEffect(() => {
+    if (!opensAtLocation || loadingInitial) return;
+    const element = bookingLocationRef.current;
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [opensAtLocation, loadingInitial]);
 
   // Step 1 — Address State
   const [addressState, setAddressState] = useState(() => savedDraft?.addressState || {
@@ -691,7 +703,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   ][step - 1];
 
   return (
-    <div className="bw-shell">
+    <div className="bw-shell" id="booking-location" ref={bookingLocationRef} tabIndex={-1}>
       {/* Responsive 7-Step Progress Stepper */}
       <nav className="bw-stepper-bar" aria-label="Booking progress">
         <div className="bw-stepper-track">
