@@ -107,7 +107,7 @@ class ProviderPortalController extends Controller
         $query = (clone $base)->with([
             'customer:id,name,phone,email',
             'customer.customerPackages',
-            'serviceType:id,name,is_test,duration_minutes',
+            'serviceType:id,name,is_test,default_duration_minutes',
             'package:id,name',
             'location:id,name,postcode,state,test_centre_name',
         ]);
