@@ -3021,4 +3021,42 @@
   padding: .4rem .55rem;
   border-radius: .45rem;
   background: #edf7f0;
+  border-inline-start: 3px solid #80b695;
+}
+
+.bw-package-hour[data-filled="true"] {
+  background: linear-gradient(145deg, #207848, #155632);
+  border-color: #155632;
+}
+
+.bw-date-card.is-selected,
+.bw-slot-pill.is-selected {
+  box-shadow: 0 3px 10px rgb(25 96 57 / 18%);
+}
+
+.bw-shell :is(.bw-date-card, .bw-slot-pill, .bw-package-remove):focus-visible {
+  outline: 2px solid #196039;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bw-main-title,
+  .bw-package-summary-sessions li,
+  .bw-package-hour-session {
+    animation: bw-content-enter 230ms ease-out both;
+  }
+
+  .bw-date-card.is-selected,
+  .bw-slot-pill.is-selected {
+    animation: bw-selection-pop 210ms ease-out;
+  }
+
+  @keyframes bw-content-enter {
+    from { opacity: .5; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes bw-selection-pop {
+    50% { transform: scale(.97); }
+  }
 }

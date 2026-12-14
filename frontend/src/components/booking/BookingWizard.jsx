@@ -837,7 +837,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       {/* Main 2-Column Workspace */}
       <div className={`bw-workspace ${step === 7 ? 'is-confirmed' : ''}`}>
         <div className="bw-main-col">
-          <h2 id="vort-booking-title" className="bw-main-title">{stepHeading}</h2>
+          <h2 key={step} id="vort-booking-title" className="bw-main-title">{stepHeading}</h2>
 
           {errorMessage && (
             <div className="bw-alert-banner" role="alert">
