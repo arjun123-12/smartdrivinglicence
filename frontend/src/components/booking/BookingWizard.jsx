@@ -137,6 +137,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [selectedSlot, setSelectedSlot] = useState(() => (
     !opensAtLocation && !choosingAnotherSlot && savedDraft?.planBeforeTime ? savedDraft.selectedSlot || null : null
   ));
+  const [packageSlots, setPackageSlots] = useState(() => (
+    !opensAtLocation && !choosingAnotherSlot && Array.isArray(savedDraft?.packageSlots) ? savedDraft.packageSlots : []
+  ));
 
   // Step 4 — Lesson or Package State
   const [selectedMode, setSelectedMode] = useState(() => {
@@ -197,6 +200,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           selectedInstructorId,
           selectedDate,
           selectedSlot,
+          packageSlots,
           selectedMode,
           selectedServiceId,
           selectedPackageId,
@@ -215,6 +219,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     selectedInstructorId,
     selectedDate,
     selectedSlot,
+    packageSlots,
     selectedMode,
     selectedServiceId,
     selectedPackageId,
@@ -358,6 +363,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         if (selectedInstructorId && !arr.some((p) => String(p.id) === String(selectedInstructorId))) {
           setSelectedInstructorId('');
           setSelectedSlot(null);
+          setPackageSlots([]);
         }
       })
       .catch(() => {
@@ -375,10 +381,24 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     return matching.find((s) => String(s.id) === String(selectedServiceId)) || matching[0] || null;
   }, [services, selectedServiceId, isTestMode]);
 
+  const packagePlan = selectedMode === 'package' && !isTestMode;
+  const packageOption = packages.find((item) => String(item.id) === String(selectedPackageId));
+  const requiredMinutes = packagePlan ? Number(packageOption?.total_minutes || Math.round(Number(packageOption?.lesson_hours || 0) * 60)) : 0;
+  const scheduledMinutes = packageSlots.reduce((total, slot) => total + slot.minutes, 0);
+  const remainingMinutes = Math.max(0, requiredMinutes - scheduledMinutes);
+  const nextDuration = packagePlan
+    ? Math.min(remainingMinutes, selectedDurationMinutes)
+    : selectedDurationMinutes;
+  // Avoid leaving a remainder shorter than the minimum bookable session.
+  const slotDuration = packagePlan && remainingMinutes - nextDuration > 0 && remainingMinutes - nextDuration < 15
+    ? remainingMinutes
+    : nextDuration;
+
   // Step 4: Load dates for the selected booking duration.
   useEffect(() => {
-    if (step !== 4 || !selectedInstructorId) {
+    if (step !== 4 || !selectedInstructorId || slotDuration < 15) {
       setDateAvailabilityMap({});
+      setLoadingDates(false);
       return;
     }
     let active = true;
@@ -388,7 +408,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       .getAvailableDates({
         instructor_id: selectedInstructorId,
         days: 14,
-        duration_minutes: selectedDurationMinutes,
+        duration_minutes: slotDuration,
       })
       .then((res) => {
         if (!active) return;
@@ -403,13 +423,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       });
 
     return () => { active = false; };
-  }, [step, selectedInstructorId, selectedDurationMinutes]);
+  }, [step, selectedInstructorId, slotDuration]);
 
   // Step 4: Load start times that fit the selected booking duration.
   const refreshSlots = async () => {
     const request = ++slotRequest.current;
-    if (!addressState?.locationId || !selectedInstructorId || !baseServiceForAvailability || !selectedDate) {
+    if (!addressState?.locationId || !selectedInstructorId || !baseServiceForAvailability || !selectedDate || slotDuration < 15) {
       setSlots([]);
+      setLoadingSlots(false);
       return;
     }
     setLoadingSlots(true);
@@ -422,7 +443,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
           location_id: addressState.locationId,
           instructor_id: selectedInstructorId,
           date: selectedDate,
-          duration_minutes: selectedDurationMinutes,
+          duration_minutes: slotDuration,
         },
         { allowMock: false }
       );
@@ -442,7 +463,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     if (step !== 4) return;
     refreshSlots();
     return () => { slotRequest.current += 1; };
-  }, [step, selectedInstructorId, addressState?.locationId, selectedDate, baseServiceForAvailability?.id, selectedDurationMinutes]);
+  }, [step, selectedInstructorId, addressState?.locationId, selectedDate, baseServiceForAvailability?.id, slotDuration]);
 
   // Step 6: Calculate authoritative quote from server whenever reaching Review & Payment
   useEffect(() => {
@@ -500,6 +521,23 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     () => customerPackages.find((cp) => String(cp.id) === String(selectedCustomerPackageId)) || null,
     [customerPackages, selectedCustomerPackageId]
   );
+
+  const firstPackageSlot = packageSlots.find((slot) => slot.minutes >= 60);
+  const packageScheduleComplete = requiredMinutes > 0 && scheduledMinutes === requiredMinutes && Boolean(firstPackageSlot);
+
+  const selectPackageSlot = (slot) => {
+    setErrorMessage('');
+    if (loadingSlots || slotDuration < 15) return;
+    const end = computeEndTimeString(slot.start_time, slotDuration);
+    const buffer = Number(selectedInstructor?.travel_buffer_minutes ?? 15) * 60000;
+    const timestamp = (value) => Date.parse(value.replace(' ', 'T') + 'Z');
+    if (packageSlots.some((item) => timestamp(slot.start_time) < timestamp(item.end_time) + buffer
+      && timestamp(end) > timestamp(item.start_time) - buffer)) {
+      setErrorMessage('Choose a time that does not overlap another selected lesson or its travel buffer.');
+      return;
+    }
+    setPackageSlots((current) => [...current, { ...slot, end_time: end, minutes: slotDuration }]);
+  };
 
   const handleCheckEmail = async (rawEmail) => {
     const clean = String(rawEmail || '').trim();
@@ -571,6 +609,15 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     }
 
     if (step === 4) {
+      if (packagePlan) {
+        if (!packageScheduleComplete) {
+          setErrorMessage('Schedule all package hours before continuing.');
+          return;
+        }
+        setSelectedSlot(firstPackageSlot);
+        setStep(5);
+        return;
+      }
       if (!selectedSlot || !baseServiceForAvailability) {
         setErrorMessage('Please choose an available date and start time to continue.');
         return;
@@ -630,18 +677,27 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   const handleConfirmStripe = async () => {
     setErrorMessage('');
+    if (packagePlan && !packageScheduleComplete) {
+      setErrorMessage('Schedule all package hours before paying.');
+      setStep(4);
+      return;
+    }
     setProcessingPayment(true);
     try {
-      const endTimeStr = computeEndTimeString(selectedSlot.start_time, selectedDurationMinutes);
+      const first = packagePlan ? firstPackageSlot : selectedSlot;
+      const minutes = packagePlan ? first.minutes : selectedDurationMinutes;
+      const endTimeStr = computeEndTimeString(first.start_time, minutes);
       const payload = {
         service_type_id: Number(selectedMode === 'service' ? selectedService.id : baseServiceForAvailability.id),
         instructor_id: Number(selectedInstructorId),
         location_id: Number(addressState.locationId),
         package_id: selectedMode === 'package' && selectedPackage ? Number(selectedPackage.id) : null,
         vort_add_ons: !isTestMode ? selectedAddOns : [],
-        start_time: selectedSlot.start_time,
+        start_time: first.start_time,
         end_time: endTimeStr,
-        lesson_duration_minutes: selectedDurationMinutes,
+        lesson_duration_minutes: minutes,
+        ...(packagePlan ? { package_sessions: packageSlots.filter((slot) => slot !== first)
+          .map(({ start_time, end_time }) => ({ start_time, end_time })) } : {}),
         pickup_address: addressState.formattedAddress || addressState.matchedLocation?.name,
         pickup_suburb: addressState.suburb || addressState.matchedLocation?.name || '',
         pickup_postcode: addressState.postcode || addressState.matchedLocation?.postcode || '',
@@ -775,6 +831,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     if (locChanged) {
                       setSelectedInstructorId('');
                       setSelectedSlot(null);
+                      setPackageSlots([]);
                     }
                   }}
                 />
@@ -791,12 +848,37 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     if (String(prov.id) !== String(selectedInstructorId)) {
                       setSelectedInstructorId(String(prov.id));
                       setSelectedSlot(null);
+                      setPackageSlots([]);
                     }
                   }}
                 />
               )}
 
-              {step === 4 && (
+              {packagePlan && step >= 4 && step <= 6 && (
+                <section className="bw-card" style={{ padding: '1rem', marginBottom: '1rem' }} aria-label="Package lesson schedule">
+                  <h3>Package lesson schedule</h3>
+                  <p role="status">
+                    {scheduledMinutes / 60} of {requiredMinutes / 60} hours scheduled. {remainingMinutes} minutes remaining.
+                  </p>
+                  {step === 4 && remainingMinutes > 0 && <p>Choose a date and start time for your next {slotDuration}-minute lesson.</p>}
+                  {packageSlots.length > 0 && (
+                    <ol>
+                      {packageSlots.map((slot) => (
+                        <li key={slot.start_time}>
+                          {slot.start_time.slice(0, 10)} · {slot.display_time || slot.start_time.slice(11, 16)} · {slot.minutes} min
+                          {step === 4 && (
+                            <button type="button" className="bw-change-inline" aria-label={`Remove lesson on ${slot.start_time}`}
+                              onClick={() => setPackageSlots((current) => current.filter((item) => item !== slot))}>
+                              Remove
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              )}
+              {step === 4 && (!packagePlan || remainingMinutes > 0) && (
                 <DateTimeStep
                   dateRange={dateRange}
                   dateAvailabilityMap={dateAvailabilityMap}
@@ -806,10 +888,10 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   loadingSlots={loadingSlots}
                   loadingDates={loadingDates}
                   calendarWarning={calendarWarning}
-                  selectedSlot={selectedSlot}
+                  selectedSlot={packagePlan ? null : selectedSlot}
                   selectedInstructor={selectedInstructor}
                   onSelectDate={(d) => { setSelectedDate(d); setSelectedSlot(null); }}
-                  onSelectSlot={(slot) => setSelectedSlot(slot)}
+                  onSelectSlot={packagePlan ? selectPackageSlot : setSelectedSlot}
                   onRefresh={refreshSlots}
                 />
               )}
@@ -833,6 +915,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     setSelectedDurationMinutes(Number(svc.duration_minutes || 60));
                     setHasChosenPlan(true);
                     setSelectedSlot(null);
+                    setPackageSlots([]);
                   }}
                   onSelectPackage={(pkg) => {
                     setSelectedMode('package');
@@ -840,6 +923,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     setSelectedDurationMinutes(Number(pkg.default_first_lesson_minutes || 60));
                     setHasChosenPlan(true);
                     setSelectedSlot(null);
+                    setPackageSlots([]);
                   }}
                   onSelectCustomerPackage={(cp) => {
                     setSelectedMode('customer_package');
@@ -847,10 +931,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                     setSelectedDurationMinutes(Number(cp.default_lesson_minutes || 60));
                     setHasChosenPlan(true);
                     setSelectedSlot(null);
+                    setPackageSlots([]);
                   }}
                   onSelectDuration={(mins) => {
                     setSelectedDurationMinutes(mins);
                     setSelectedSlot(null);
+                    setPackageSlots([]);
                   }}
                   onToggleAddOn={(key) => {
                     setSelectedAddOns((prev) =>
@@ -874,13 +960,13 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <ReviewPaymentStep
                   addressState={addressState}
                   selectedInstructor={selectedInstructor}
-                  selectedDate={selectedDate}
-                  selectedSlot={selectedSlot}
+                  selectedDate={packagePlan ? firstPackageSlot?.start_time.slice(0, 10) : selectedDate}
+                  selectedSlot={packagePlan ? firstPackageSlot : selectedSlot}
                   selectedMode={selectedMode}
                   selectedService={selectedService}
                   selectedPackage={selectedPackage}
                   selectedCustomerPackage={selectedCustomerPackage}
-                  selectedDurationMinutes={selectedDurationMinutes}
+                  selectedDurationMinutes={packagePlan ? firstPackageSlot?.minutes : selectedDurationMinutes}
                   selectedAddOns={selectedAddOns}
                   vortAddOnsCatalog={publicSettings?.vort_add_ons || {}}
                   customerDetails={customerDetails}
@@ -943,7 +1029,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   <button
                     type="button"
                     className="bw-continue-btn flash-sweep"
-                    disabled={validatingDuration}
+                    disabled={validatingDuration || (step === 4 && packagePlan && !packageScheduleComplete)}
                     onClick={handleContinue}
                   >
                     {validatingDuration ? 'Validating Slot...' : 'Continue'}

@@ -85,6 +85,9 @@ class PaymentController extends Controller
             'start_time' => 'required|date',
             'end_time' => 'required|date|after:start_time',
             'lesson_duration_minutes' => 'nullable|integer|min:15|max:360',
+            'package_sessions' => 'nullable|array|list|max:120',
+            'package_sessions.*.start_time' => 'required|date_format:Y-m-d H:i:s',
+            'package_sessions.*.end_time' => 'required|date_format:Y-m-d H:i:s',
             'pickup_address' => 'nullable|string|max:255',
             'pickup_suburb' => 'nullable|string|max:120',
             'pickup_postcode' => 'nullable|string|max:16',
@@ -164,8 +167,11 @@ class PaymentController extends Controller
         if ($booking->payment_status === 'paid') {
             return response()->json(['status' => 'error', 'message' => 'Cannot release paid booking'], 400);
         }
+        if ($booking->checkout_booking_id) {
+            return response()->json(['status' => 'error', 'message' => 'Release the hold from the package checkout reference.'], 422);
+        }
 
-        $booking->update([
+        $booking->updateCheckoutHold([
             'booking_status' => 'cancelled',
             'payment_status' => 'failed',
             'cancellation_reason' => 'Customer cancelled Stripe checkout session.',

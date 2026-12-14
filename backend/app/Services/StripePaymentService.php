@@ -126,8 +126,10 @@ class StripePaymentService
             $package = !empty($validated['package_id']) ? LessonPackage::find($validated['package_id']) : null;
             $slotDuration = max(15, (int) $startTime->diffInMinutes($endTime));
             $requestedDuration = (int) ($validated['lesson_duration_minutes'] ?? $slotDuration);
+            $additionalSessions = [];
 
             if ($package) {
+                abort_if($service->is_test, 422, 'Select a driving lesson to use this package.');
                 $packageTotalMinutes = max(60, (int) round((float) $package->lesson_hours * 60));
                 abort_if(
                     $slotDuration > $packageTotalMinutes,
@@ -136,7 +138,18 @@ class StripePaymentService
                 );
                 abort_if($slotDuration < 60, 422, 'First scheduled lesson duration must be at least 60 minutes.');
                 $lessonDurationMinutes = $slotDuration;
+                $scheduledMinutes = $slotDuration;
+                foreach ($validated['package_sessions'] ?? [] as $session) {
+                    $start = Carbon::parse($session['start_time'], $tz);
+                    $end = Carbon::parse($session['end_time'], $tz);
+                    $minutes = (int) $start->diffInMinutes($end);
+                    abort_if($start->lte(Carbon::now($tz)) || $minutes < 15 || $minutes > 360, 422, 'One of the package sessions has an invalid time or duration.');
+                    $scheduledMinutes += $minutes;
+                    $additionalSessions[] = [$start, $end, $minutes];
+                }
+                abort_unless($scheduledMinutes === $packageTotalMinutes, 422, 'Select dates and times for all package hours before checkout.');
             } else {
+                abort_if(!empty($validated['package_sessions']), 422, 'Additional sessions require a lesson package.');
                 $requiredMinutes = max(15, (int) ($service->default_duration_minutes ?? 60));
                 abort_if(
                     $slotDuration < $requiredMinutes,
@@ -286,6 +299,24 @@ class StripePaymentService
                 'was_newly_registered' => $isNewCustomer,
             ]);
 
+            foreach ($additionalSessions as $index => [$start, $end, $minutes]) {
+                $availability = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking($instructor, $start, $end);
+                abort_unless($availability['available'], $availability['http_status'] ?? 422,
+                    $availability['message'] ?: 'A package session is no longer available. Choose a different time.');
+                $lesson = $newBooking->replicate(['vort_add_ons', 'was_newly_registered']);
+                $lesson->forceFill([
+                    'checkout_booking_id' => $newBooking->id,
+                    'booking_reference' => $reference . '-' . ($index + 2),
+                    'package_id' => null,
+                    'start_time' => $start,
+                    'end_time' => $end,
+                    'lesson_duration_minutes' => $minutes,
+                    'price_snapshot' => 0,
+                    'booking_payment_type' => 'package_credit',
+                    'was_newly_registered' => false,
+                ])->save();
+            }
+
             BookingItem::create([
                 'booking_id' => $newBooking->id,
                 'item_type' => $itemType,
@@ -332,7 +363,7 @@ class StripePaymentService
             ]);
 
             // Synchronize hold expiry with Stripe session expiry
-            $booking->update([
+            $booking->updateCheckoutHold([
                 'expires_at' => Carbon::createFromTimestamp($session->expires_at, 'Australia/Adelaide'),
             ]);
 
@@ -378,7 +409,7 @@ class StripePaymentService
             ];
         } catch (Exception $e) {
             // Session creation failed - release the slot immediately so no stranded slot is left
-            $booking->update([
+            $booking->updateCheckoutHold([
                 'booking_status' => 'cancelled',
                 'payment_status' => 'failed',
                 'cancellation_reason' => 'Stripe session creation failed: ' . $e->getMessage(),
@@ -399,6 +430,7 @@ class StripePaymentService
      */
     public function resumeBookingSession(Booking $booking, ?User $authenticatedUser = null, bool $authorizedBySession = false): array
     {
+        abort_if($booking->checkout_booking_id, 422, 'Resume payment from the package checkout reference.');
         $client = $this->getClient();
 
         // Customer access authorization
@@ -417,7 +449,7 @@ class StripePaymentService
         $tz = config('google_calendar.timezone', 'Australia/Adelaide');
         $rawExpiry = $booking->getRawOriginal('expires_at');
         if ($rawExpiry && Carbon::parse($rawExpiry, $tz)->lte(Carbon::now($tz))) {
-            $booking->update([
+            $booking->updateCheckoutHold([
                 'booking_status' => 'cancelled',
                 'payment_status' => 'failed',
                 'cancellation_reason' => 'Checkout session expired unpaid.',
@@ -490,7 +522,7 @@ class StripePaymentService
             'idempotency_key' => $idempotencyKey,
         ]);
 
-        $booking->update([
+        $booking->updateCheckoutHold([
             'expires_at' => Carbon::createFromTimestamp($session->expires_at, 'Australia/Adelaide'),
         ]);
 
@@ -761,13 +793,20 @@ class StripePaymentService
                 'expires_at' => null, // Slot permanently locked
             ]);
 
-            // Activate purchased package credits and reserve ONLY the first scheduled lesson duration
+            // Reserve credits for each lesson in the paid package.
             if (!empty($booking->package_id)) {
-                app(PackageCreditService::class)->activatePackageFromPurchase(
+                $credits = app(PackageCreditService::class);
+                $lessons = $booking->checkoutLessons()->lockForUpdate()->get();
+                $package = $credits->activatePackageFromPurchase(
                     $booking,
                     $payment,
-                    $booking->lesson_duration_minutes
+                    $booking->lesson_duration_minutes,
+                    $lessons->isNotEmpty() ? $booking->durationMinutes() + $lessons->sum('lesson_duration_minutes') : null
                 );
+                foreach ($lessons as $lesson) {
+                    $credits->reserveCreditsForBooking($package, $lesson, $lesson->durationMinutes());
+                    $lesson->update(['booking_status' => 'confirmed', 'payment_status' => 'paid', 'expires_at' => null]);
+                }
             }
 
             // In-app customer notification
@@ -835,6 +874,15 @@ class StripePaymentService
                 // Send Customer Booking Confirmation, Instructor New Booking, and New Customer Welcome Setup emails
                 // Idempotent via email_logs.idempotency_key and safe on Hostinger shared hosting.
                 app(BookingEmailService::class)->sendConfirmedBookingEmails($confirmedBooking);
+                foreach ($confirmedBooking->checkoutLessons()->get() as $lesson) {
+                    if ($confirmedBooking->instructor?->hasGoogleCalendarConnected()) {
+                        $sync->syncConfirmedBooking($lesson);
+                        if ($lesson->fresh()?->google_sync_status === 'failed') {
+                            \App\Jobs\SyncBookingToGoogleCalendarJob::dispatch($lesson->id);
+                        }
+                    }
+                    app(BookingEmailService::class)->sendConfirmedBookingEmails($lesson);
+                }
             }
         }
 
@@ -859,7 +907,7 @@ class StripePaymentService
             DB::transaction(function () use ($payment) {
                 $booking = Booking::where('id', $payment->booking_id)->lockForUpdate()->first();
                 if ($booking && $booking->payment_status !== 'paid') {
-                    $booking->update([
+                    $booking->updateCheckoutHold([
                         'booking_status' => 'cancelled',
                         'payment_status' => 'failed',
                         'cancellation_reason' => 'Stripe Checkout Session expired unpaid.',

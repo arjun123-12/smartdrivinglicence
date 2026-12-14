@@ -121,7 +121,7 @@ export default function LessonPackageStep({
               <h3>Multi-Hour Value Packages</h3>
             </div>
             <span className="bw-field-hint" style={{ margin: 0 }}>
-              Book your first lesson now; remaining hours stay as dashboard credits
+              Choose your preferred session length, then schedule all package hours
             </span>
           </div>
 
@@ -189,7 +189,7 @@ export default function LessonPackageStep({
                   : `Select lesson duration (from your ${selectedCustomerPkg.remaining_hours} hrs remaining)`}
               </strong>
               <p>
-                Only this first scheduled lesson is booked on your calendar today. Your remaining hours stay ready in your dashboard.
+                Choose a date and time for each session on the next step. The final session can be shorter to fit the package balance.
               </p>
             </div>
           </div>

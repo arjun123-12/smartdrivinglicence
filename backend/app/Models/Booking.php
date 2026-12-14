@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Booking extends Model
 {
@@ -74,6 +75,23 @@ class Booking extends Model
     public function customer()
     {
         return $this->belongsTo(User::class, 'customer_id');
+    }
+
+    public function checkoutLessons()
+    {
+        return $this->hasMany(self::class, 'checkout_booking_id');
+    }
+
+    public function updateCheckoutHold(array $attributes): void
+    {
+        DB::transaction(function () use ($attributes) {
+            $current = self::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            if ($current->payment_status === 'paid') {
+                return;
+            }
+            $this->update($attributes);
+            $this->checkoutLessons()->where('booking_status', 'pending')->update($attributes);
+        });
     }
 
     public function instructor()

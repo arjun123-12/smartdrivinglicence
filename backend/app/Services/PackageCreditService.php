@@ -17,13 +17,13 @@ class PackageCreditService
      * Activate a purchased multi-hour package and reserve ONLY the first scheduled lesson's duration.
      * Fully idempotent per booking purchase.
      */
-    public function activatePackageFromPurchase(Booking $booking, ?Payment $payment = null, ?int $firstLessonMinutes = null): ?CustomerPackage
+    public function activatePackageFromPurchase(Booking $booking, ?Payment $payment = null, ?int $firstLessonMinutes = null, ?int $purchaseMinutes = null): ?CustomerPackage
     {
         if (empty($booking->package_id)) {
             return null;
         }
 
-        return DB::transaction(function () use ($booking, $payment, $firstLessonMinutes) {
+        return DB::transaction(function () use ($booking, $payment, $firstLessonMinutes, $purchaseMinutes) {
             $lockedBooking = Booking::whereKey($booking->id)->with('package')->lockForUpdate()->firstOrFail();
 
             if (!empty($lockedBooking->customer_package_id)) {
@@ -41,7 +41,7 @@ class PackageCreditService
             }
 
             $tz = config('google_calendar.timezone', 'Australia/Adelaide');
-            $purchasedMinutes = max(60, (int) round((float) $package->lesson_hours * 60));
+            $purchasedMinutes = $purchaseMinutes ?? max(60, (int) round((float) $package->lesson_hours * 60));
             $requestedFirstMins = $firstLessonMinutes ?: $lockedBooking->durationMinutes();
             $reservedFirstMins = min($purchasedMinutes, max(15, (int) $requestedFirstMins));
 
