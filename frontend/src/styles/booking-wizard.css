@@ -2958,25 +2958,43 @@
 }
 .bw-package-hour-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
-  gap: .4rem;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: .6rem;
   margin: .75rem 0;
+  padding: 0;
+  list-style: none;
 }
 
 .bw-package-hour {
-  padding: .45rem .25rem;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  min-height: 104px;
+  padding: .65rem;
   border: 1px solid #b9d2c1;
   border-radius: .5rem;
-  background: linear-gradient(90deg, #ccebd5 var(--hour-fill), #f6f9f7 var(--hour-fill));
+  background: #f6f9f7;
   color: #17452b;
   font-size: .8rem;
   font-weight: 700;
-  text-align: center;
 }
 
 .bw-package-hour[data-filled="true"] {
   background: #196039;
   color: #fff;
+}
+
+.bw-package-hour-session { display: grid; gap: .2rem; }
+
+.bw-package-remove {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .bw-package-date-minutes {

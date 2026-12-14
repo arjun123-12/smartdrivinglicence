@@ -391,6 +391,22 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     return dates;
   }, {});
   const orderedPackageSlots = [...packageSlots].sort((a, b) => a.start_time.localeCompare(b.start_time));
+  let scheduleOffset = 0;
+  const packageHourBoxes = Array.from({ length: Math.ceil(requiredMinutes / 60) }, (_, index) => ({
+    capacity: Math.min(60, requiredMinutes - index * 60),
+    sessions: [],
+  }));
+  for (const slot of orderedPackageSlots) {
+    let minutesLeft = slot.minutes;
+    while (minutesLeft > 0 && packageHourBoxes[Math.floor(scheduleOffset / 60)]) {
+      const box = packageHourBoxes[Math.floor(scheduleOffset / 60)];
+      const minutes = Math.min(minutesLeft, box.capacity - scheduleOffset % 60);
+      if (minutes <= 0) break;
+      box.sessions.push({ slot, minutes, isFirst: minutesLeft === slot.minutes });
+      minutesLeft -= minutes;
+      scheduleOffset += minutes;
+    }
+  }
   const remainingMinutes = Math.max(0, requiredMinutes - scheduledMinutes);
   const nextDuration = packagePlan
     ? Math.min(remainingMinutes, selectedDurationMinutes)
@@ -864,34 +880,33 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <section className="bw-card" style={{ padding: '1rem', marginBottom: '1rem' }} aria-label="Package lesson schedule">
                   <h3>Package lesson schedule</h3>
                   <p role="status">{scheduledMinutes} of {requiredMinutes} minutes scheduled. {remainingMinutes} minutes remaining.</p>
-                  <div className="bw-package-hour-grid" aria-hidden="true">
-                    {Array.from({ length: Math.ceil(requiredMinutes / 60) }, (_, index) => {
-                      const capacity = Math.min(60, requiredMinutes - index * 60);
-                      const filled = Math.min(capacity, Math.max(0, scheduledMinutes - index * 60));
+                  <ol className="bw-package-hour-grid" aria-label="Scheduled package hours">
+                    {packageHourBoxes.map(({ capacity, sessions }, index) => {
+                      const filled = sessions.reduce((total, item) => total + item.minutes, 0);
                       return (
-                        <span key={index} className="bw-package-hour" data-filled={filled === capacity}
-                          style={{ '--hour-fill': `${filled / capacity * 100}%` }}>
-                          {capacity === 60 ? `Hour ${index + 1}` : `${capacity} min`}
-                        </span>
+                        <li key={index} className="bw-package-hour" data-filled={filled === capacity}>
+                          <strong>{capacity === 60 ? `Hour ${index + 1}` : `Hour ${index + 1} · ${capacity} min`}</strong>
+                          {sessions.length === 0 && <span>Pick a time</span>}
+                          {sessions.map(({ slot, minutes, isFirst }) => (
+                            <div className="bw-package-hour-session" key={slot.start_time}>
+                              <span>{new Date(slot.start_time.slice(0, 10) + 'T00:00:00Z')
+                                .toLocaleDateString('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                              <span>{slot.display_time || slot.start_time.slice(11, 16)} · {minutes} min</span>
+                              {!isFirst && <small>Same lesson</small>}
+                              {step === 4 && isFirst && (
+                                <button type="button" className="bw-package-remove" aria-label={`Remove lesson on ${slot.start_time}`}
+                                  onClick={() => setPackageSlots((current) => current.filter((item) => item !== slot))}>
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          {filled > 0 && filled < capacity && <small>{capacity - filled} min to schedule</small>}
+                        </li>
                       );
                     })}
-                  </div>
+                  </ol>
                   {step === 4 && remainingMinutes > 0 && <p>Choose a date and start time for your next {slotDuration}-minute lesson.</p>}
-                  {packageSlots.length > 0 && (
-                    <ol>
-                      {orderedPackageSlots.map((slot) => (
-                        <li key={slot.start_time}>
-                          {slot.start_time.slice(0, 10)} · {slot.display_time || slot.start_time.slice(11, 16)} · {slot.minutes} min
-                          {step === 4 && (
-                            <button type="button" className="bw-change-inline" aria-label={`Remove lesson on ${slot.start_time}`}
-                              onClick={() => setPackageSlots((current) => current.filter((item) => item !== slot))}>
-                              Remove
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
                 </section>
               )}
               {step === 4 && (!packagePlan || remainingMinutes > 0) && (
