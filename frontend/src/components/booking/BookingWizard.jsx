@@ -385,6 +385,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const packageOption = packages.find((item) => String(item.id) === String(selectedPackageId));
   const requiredMinutes = packagePlan ? Number(packageOption?.total_minutes || Math.round(Number(packageOption?.lesson_hours || 0) * 60)) : 0;
   const scheduledMinutes = packageSlots.reduce((total, slot) => total + slot.minutes, 0);
+  const minutesByDate = packageSlots.reduce((dates, slot) => {
+    const date = slot.start_time.slice(0, 10);
+    dates[date] = (dates[date] || 0) + slot.minutes;
+    return dates;
+  }, {});
+  const orderedPackageSlots = [...packageSlots].sort((a, b) => a.start_time.localeCompare(b.start_time));
   const remainingMinutes = Math.max(0, requiredMinutes - scheduledMinutes);
   const nextDuration = packagePlan
     ? Math.min(remainingMinutes, selectedDurationMinutes)
@@ -857,13 +863,23 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               {packagePlan && step >= 4 && step <= 6 && (
                 <section className="bw-card" style={{ padding: '1rem', marginBottom: '1rem' }} aria-label="Package lesson schedule">
                   <h3>Package lesson schedule</h3>
-                  <p role="status">
-                    {scheduledMinutes / 60} of {requiredMinutes / 60} hours scheduled. {remainingMinutes} minutes remaining.
-                  </p>
+                  <p role="status">{scheduledMinutes} of {requiredMinutes} minutes scheduled. {remainingMinutes} minutes remaining.</p>
+                  <div className="bw-package-hour-grid" aria-hidden="true">
+                    {Array.from({ length: Math.ceil(requiredMinutes / 60) }, (_, index) => {
+                      const capacity = Math.min(60, requiredMinutes - index * 60);
+                      const filled = Math.min(capacity, Math.max(0, scheduledMinutes - index * 60));
+                      return (
+                        <span key={index} className="bw-package-hour" data-filled={filled === capacity}
+                          style={{ '--hour-fill': `${filled / capacity * 100}%` }}>
+                          {capacity === 60 ? `Hour ${index + 1}` : `${capacity} min`}
+                        </span>
+                      );
+                    })}
+                  </div>
                   {step === 4 && remainingMinutes > 0 && <p>Choose a date and start time for your next {slotDuration}-minute lesson.</p>}
                   {packageSlots.length > 0 && (
                     <ol>
-                      {packageSlots.map((slot) => (
+                      {orderedPackageSlots.map((slot) => (
                         <li key={slot.start_time}>
                           {slot.start_time.slice(0, 10)} · {slot.display_time || slot.start_time.slice(11, 16)} · {slot.minutes} min
                           {step === 4 && (
@@ -882,6 +898,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <DateTimeStep
                   dateRange={dateRange}
                   dateAvailabilityMap={dateAvailabilityMap}
+                  minutesByDate={packagePlan ? minutesByDate : undefined}
                   selectedDate={selectedDate}
                   minDate={adelaideToday}
                   slots={slots}
@@ -1077,7 +1094,20 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
                 <div className="bw-summary-item">
                   <span><Calendar size={14} /> Date &amp; Time</span>
-                  <strong>{selectedSlot ? `${selectedDate} · ${selectedSlot.display_time}` : 'Not selected yet'}</strong>
+                  {!packagePlan && <strong>{selectedSlot ? `${selectedDate} · ${selectedSlot.display_time}` : 'Not selected yet'}</strong>}
+                  {packagePlan && (
+                    orderedPackageSlots.length > 0 ? (
+                      <ul className="bw-package-summary-sessions">
+                        {orderedPackageSlots.map((slot) => (
+                          <li key={slot.start_time}>
+                            <strong>{new Date(slot.start_time.slice(0, 10) + 'T00:00:00Z')
+                              .toLocaleDateString('en-AU', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })}</strong>
+                            <span>{slot.display_time || slot.start_time.slice(11, 16)} · {slot.minutes} min</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <strong>Not selected yet</strong>
+                  )}
                   {step > 4 && (
                     <button type="button" className="bw-change-inline" onClick={() => setStep(4)}>Change</button>
                   )}

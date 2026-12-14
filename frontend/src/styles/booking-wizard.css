@@ -2956,3 +2956,51 @@
 #booking-location {
   scroll-margin-top: 6.5rem;
 }
+.bw-package-hour-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: .4rem;
+  margin: .75rem 0;
+}
+
+.bw-package-hour {
+  padding: .45rem .25rem;
+  border: 1px solid #b9d2c1;
+  border-radius: .5rem;
+  background: linear-gradient(90deg, #ccebd5 var(--hour-fill), #f6f9f7 var(--hour-fill));
+  color: #17452b;
+  font-size: .8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.bw-package-hour[data-filled="true"] {
+  background: #196039;
+  color: #fff;
+}
+
+.bw-package-date-minutes {
+  padding: .12rem .32rem;
+  border-radius: .35rem;
+  background: #d9f0e0;
+  color: #17452b;
+  font-size: .65rem;
+  font-weight: 700;
+}
+
+.bw-package-summary-sessions {
+  display: grid;
+  gap: .4rem;
+  margin: .25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bw-package-summary-sessions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  padding: .4rem .55rem;
+  border-radius: .45rem;
+  background: #edf7f0;
+}

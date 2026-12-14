@@ -12,6 +12,7 @@ import {
 export default function DateTimeStep({
   dateRange = [],
   dateAvailabilityMap = {},
+  minutesByDate = {},
   selectedDate = '',
   minDate = '',
   slots = [],
@@ -78,6 +79,7 @@ export default function DateTimeStep({
           const info = formatDayChip(d);
           const dateMeta = dateAvailabilityMap[d];
           const noSlotsKnown = dateMeta && dateMeta.has_slots === false;
+          const scheduled = minutesByDate[d] || 0;
 
           return (
             <button
@@ -85,12 +87,13 @@ export default function DateTimeStep({
               type="button"
               role="radio"
               aria-checked={isSel}
-              className={`bw-date-card ${isSel ? 'is-selected' : ''} ${noSlotsKnown ? 'is-muted-date' : ''}`}
+              className={`bw-date-card ${isSel ? 'is-selected' : ''} ${noSlotsKnown && !scheduled ? 'is-muted-date' : ''}`}
               onClick={() => onSelectDate(d)}
             >
               <span className="bw-date-wk">{info.wk}</span>
               <span className="bw-date-num">{info.day}</span>
               <span className="bw-date-mo">{info.mo}</span>
+              {scheduled > 0 && <span className="bw-package-date-minutes">{scheduled} min</span>}
               {dateMeta && (
                 <span className={`bw-date-dot ${dateMeta.has_slots ? 'is-open' : 'is-closed'}`} aria-hidden="true" />
               )}
