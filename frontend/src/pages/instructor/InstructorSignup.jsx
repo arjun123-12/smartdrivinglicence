@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import instructorService from '../../services/instructorService';
+import SignupProviderRoster from './SignupProviderRoster';
 import {
   UserCheck,
   FileText,
@@ -241,6 +242,8 @@ export default function InstructorSignup({ examiner = false }) {
             Teach learner drivers across Adelaide with flexible scheduling, guaranteed weekly bookings, and competitive payouts.
           </p>
         </div>
+
+        <SignupProviderRoster examiner={examiner} />
 
         {/* Step Progress Indicators */}
         <div className="instructor-signup-steps">
