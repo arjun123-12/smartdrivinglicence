@@ -261,35 +261,56 @@ class AdminBookingController extends Controller
 
     public function updateStatus(Request $request, int $id): JsonResponse
     {
-        $booking = Booking::findOrFail($id);
-
         $validated = $request->validate([
             'booking_status' => 'required|in:pending,confirmed,in_progress,completed,cancelled',
             'notes' => 'nullable|string',
             'cancellation_reason' => 'nullable|string',
         ]);
 
-        $oldStatus = $booking->booking_status;
-        $booking->booking_status = $validated['booking_status'];
-        if ($validated['booking_status'] === 'cancelled' && empty($booking->cancelled_at)) {
-            $booking->cancelled_at = now();
-            $booking->cancellation_reason = $validated['cancellation_reason'] ?? 'Cancelled by administrator.';
-        }
-        if (!empty($validated['notes'])) {
-            $booking->notes = $validated['notes'];
-        }
-        $booking->save();
+        $instructorId = Booking::findOrFail($id)->instructor_id;
+        [$booking, $oldStatus] = DB::transaction(function () use ($request, $id, $validated, $instructorId) {
+            // The public checkout and reschedule flows acquire the same provider lock.
+            $instructor = $instructorId === null ? null : Instructor::whereKey($instructorId)->lockForUpdate()->first();
+            $booking = Booking::whereKey($id)->lockForUpdate()->firstOrFail();
+            abort_if($booking->instructor_id !== $instructorId, 409, 'The assigned provider changed. Reload the booking and try again.');
 
-        AuditLog::create([
-            'user_id' => $request->user()->id,
-            'action' => 'admin_updated_booking_status',
-            'entity_type' => 'Booking',
-            'entity_id' => (string) $booking->id,
-            'old_values' => ['status' => $oldStatus],
-            'new_values' => ['status' => $booking->booking_status],
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+            $oldStatus = $booking->booking_status;
+            $newStatus = $validated['booking_status'];
+            if ($oldStatus !== $newStatus && in_array($newStatus, ['pending', 'confirmed', 'in_progress'], true)) {
+                abort_if(!$instructor, 422, 'Assign an instructor or examiner before reserving this booking.');
+                $tz = $booking->timezone ?: config('google_calendar.timezone', 'Australia/Adelaide');
+                $start = Carbon::parse($booking->getRawOriginal('start_time'), $tz);
+                $end = Carbon::parse($booking->getRawOriginal('end_time'), $tz);
+                $availability = app(CalendarAvailabilityService::class)->isSlotAvailableForBooking(
+                    $instructor, $start, $end, $booking->id, false
+                );
+                abort_unless($availability['available'], $availability['http_status'] ?? 422,
+                    $availability['message'] ?: 'The selected time conflicts with another booking.');
+            }
+
+            $booking->booking_status = $newStatus;
+            if ($newStatus === 'cancelled' && empty($booking->cancelled_at)) {
+                $booking->cancelled_at = now();
+                $booking->cancellation_reason = $validated['cancellation_reason'] ?? 'Cancelled by administrator.';
+            }
+            if (!empty($validated['notes'])) {
+                $booking->notes = $validated['notes'];
+            }
+            $booking->save();
+
+            AuditLog::create([
+                'user_id' => $request->user()->id,
+                'action' => 'admin_updated_booking_status',
+                'entity_type' => 'Booking',
+                'entity_id' => (string) $booking->id,
+                'old_values' => ['status' => $oldStatus],
+                'new_values' => ['status' => $booking->booking_status],
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            return [$booking, $oldStatus];
+        });
 
         if ($booking->booking_status === 'completed' && !empty($booking->customer_package_id)) {
             app(PackageCreditService::class)->consumeCreditsForCompletedBooking($booking, $request->user()->id);
