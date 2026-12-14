@@ -351,7 +351,11 @@ export default function Hero({
                     )}
                   </div>
                   {selectedLocationObj && (
-                    <Link to={`${continuePath}${tabQueryStr}`} className="button button-primary sdh-map-next-button flash-sweep">
+                    <Link
+                      to={`${continuePath}${tabQueryStr}#booking-location`}
+                      state={{ homepageAddress: { locationId: String(selectedLocationObj.id), address: pinnedAddress } }}
+                      className="button button-primary sdh-map-next-button flash-sweep"
+                    >
                       Find
                       <ArrowRight size={17} aria-hidden="true" />
                     </Link>

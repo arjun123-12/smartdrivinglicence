@@ -43,8 +43,9 @@ function getAdelaideDateStr(offsetDays = 0) {
 
 export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest = null }) {
   const [searchParams] = useSearchParams();
-  const { hash } = useLocation();
+  const { hash, state } = useLocation();
   const bookingLocationRef = useRef(null);
+  const usedHomepageAddress = useRef(false);
   const opensAtLocation = hash === '#booking-location';
   const { user, isAuthenticated, isCustomer } = useAuth();
 
@@ -75,6 +76,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   }, [draftStorageKey]);
 
   const queryLocationId = searchParams.get('location_id') || '';
+  const hasHomepageAddress = Boolean(queryLocationId && state?.homepageAddress?.locationId === queryLocationId);
   const queryInstructorId = searchParams.get('instructor_id') || '';
   const queryPackageId = searchParams.get('package_id') || '';
   const queryServiceId = searchParams.get('service_id') || '';
@@ -106,7 +108,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   }, [opensAtLocation, loadingInitial]);
 
   // Step 1 — Address State
-  const [addressState, setAddressState] = useState(() => savedDraft?.addressState || {
+  const [addressState, setAddressState] = useState(() => (!hasHomepageAddress && savedDraft?.addressState) || {
     formattedAddress: '',
     suburb: '',
     postcode: '',
@@ -120,7 +122,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   // Step 2 — Instructor State
   const [providers, setProviders] = useState([]);
   const [loadingProviders, setLoadingProviders] = useState(false);
-  const [selectedInstructorId, setSelectedInstructorId] = useState(() => queryInstructorId || savedDraft?.selectedInstructorId || '');
+  const [selectedInstructorId, setSelectedInstructorId] = useState(() => queryInstructorId || (!hasHomepageAddress && savedDraft?.selectedInstructorId) || '');
 
   // Step 3 — Date & Time State
   const adelaideToday = useMemo(() => getAdelaideDateStr(0), []);
@@ -273,13 +275,14 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         setCustomerPackages(custPkgs);
         setPublicSettings(settings);
 
-        if (queryLocationId) {
+        if (queryLocationId && (!hasHomepageAddress || !usedHomepageAddress.current)) {
           const foundLoc = locs.find((l) => String(l.id) === String(queryLocationId));
           if (foundLoc) {
+            const homepageAddress = hasHomepageAddress ? String(state.homepageAddress.address || '').trim().slice(0, 255) : '';
             setAddressState({
-              formattedAddress: foundLoc.test_centre_name
+              formattedAddress: homepageAddress || (foundLoc.test_centre_name
                 ? `${foundLoc.test_centre_name}, ${foundLoc.name} SA ${foundLoc.postcode || ''}`.trim()
-                : `${foundLoc.name}, SA ${foundLoc.postcode || ''}`.trim(),
+                : `${foundLoc.name}, SA ${foundLoc.postcode || ''}`.trim()),
               suburb: foundLoc.name,
               postcode: foundLoc.postcode || '',
               state: foundLoc.state || 'SA',
@@ -288,6 +291,12 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               locationId: String(foundLoc.id),
               matchedLocation: foundLoc,
             });
+            if (hasHomepageAddress) {
+              usedHomepageAddress.current = true;
+              setStep(2);
+            }
+          } else if (hasHomepageAddress) {
+            setErrorMessage('This location is unavailable. Please choose another address.');
           }
         } else if (addressState?.locationId && !addressState?.matchedLocation) {
           const foundLoc = locs.find((l) => String(l.id) === String(addressState.locationId));
