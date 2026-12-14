@@ -76,7 +76,7 @@ export default function ReviewPaymentStep({
             </strong>
             <small>Starting at {selectedSlot?.display_time} &bull; Session Duration: {durationLabel}</small>
           </div>
-          <button type="button" className="bw-change-link" onClick={() => onJumpToStep(3)}>
+          <button type="button" className="bw-change-link" onClick={() => onJumpToStep(4)}>
             <Edit3 size={13} /> Change
           </button>
         </div>
@@ -104,7 +104,7 @@ export default function ReviewPaymentStep({
               </small>
             )}
           </div>
-          <button type="button" className="bw-change-link" onClick={() => onJumpToStep(4)}>
+          <button type="button" className="bw-change-link" onClick={() => onJumpToStep(3)}>
             <Edit3 size={13} /> Change
           </button>
         </div>
