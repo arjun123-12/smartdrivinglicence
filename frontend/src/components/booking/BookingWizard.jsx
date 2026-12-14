@@ -55,8 +55,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     () => [
       { num: 1, label: 'Choose Address' },
       { num: 2, label: isTestMode ? 'Choose Examiner' : 'Choose Instructor' },
-      { num: 3, label: 'Date & Time' },
-      { num: 4, label: 'Lesson / Package' },
+      { num: 3, label: isTestMode ? 'Test Service' : 'Lesson / Package' },
+      { num: 4, label: 'Date & Time' },
       { num: 5, label: 'Your Details' },
       { num: 6, label: 'Review & Pay' },
       { num: 7, label: 'Confirmed' },
@@ -84,7 +84,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [step, setStep] = useState(() => {
     if (opensAtLocation) return 1;
     const s = Number(savedDraft?.step || 1);
-    return s >= 1 && s <= 6 ? Math.min(s, choosingAnotherSlot ? 3 : 5) : 1;
+    if (s < 1 || s > 6 || !Number.isInteger(s)) return 1;
+    if (!savedDraft?.planBeforeTime) return Math.min(s, 3);
+    return Math.min(s, choosingAnotherSlot ? 4 : 5);
   });
 
   // Catalog & server settings
@@ -132,7 +134,9 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [slots, setSlots] = useState([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [calendarWarning, setCalendarWarning] = useState(null);
-  const [selectedSlot, setSelectedSlot] = useState(() => choosingAnotherSlot ? null : savedDraft?.selectedSlot || null);
+  const [selectedSlot, setSelectedSlot] = useState(() => (
+    !opensAtLocation && !choosingAnotherSlot && savedDraft?.planBeforeTime ? savedDraft.selectedSlot || null : null
+  ));
 
   // Step 4 — Lesson or Package State
   const [selectedMode, setSelectedMode] = useState(() => {
@@ -146,8 +150,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const [selectedDurationMinutes, setSelectedDurationMinutes] = useState(() => Number(savedDraft?.selectedDurationMinutes || 60));
   const [selectedAddOns, setSelectedAddOns] = useState(() => (Array.isArray(savedDraft?.selectedAddOns) ? savedDraft.selectedAddOns : []));
   const [hasChosenPlan, setHasChosenPlan] = useState(() => Boolean(savedDraft?.hasChosenPlan || queryPackageId || queryServiceId || queryUsePackageId));
-  const [durationError, setDurationError] = useState('');
   const [validatingDuration, setValidatingDuration] = useState(false);
+  const slotRequest = useRef(0);
 
   // Step 5 — Customer Details (in memory + synced from AuthContext; no insecure password/token writes)
   const [customerDetails, setCustomerDetails] = useState(() => ({
@@ -179,6 +183,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
         draftStorageKey,
         JSON.stringify({
           step,
+          planBeforeTime: true,
           addressState: {
             formattedAddress: addressState?.formattedAddress || '',
             suburb: addressState?.suburb || '',
@@ -370,19 +375,20 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     return matching.find((s) => String(s.id) === String(selectedServiceId)) || matching[0] || null;
   }, [services, selectedServiceId, isTestMode]);
 
-  // Step 3: Load upcoming calendar dates whenever instructor changes
+  // Step 4: Load dates for the selected booking duration.
   useEffect(() => {
-    if (!selectedInstructorId) {
+    if (step !== 4 || !selectedInstructorId) {
       setDateAvailabilityMap({});
       return;
     }
     let active = true;
+    setDateAvailabilityMap({});
     setLoadingDates(true);
     bookingService
       .getAvailableDates({
         instructor_id: selectedInstructorId,
         days: 14,
-        duration_minutes: isTestMode ? Number(baseServiceForAvailability?.duration_minutes || 60) : 60,
+        duration_minutes: selectedDurationMinutes,
       })
       .then((res) => {
         if (!active) return;
@@ -397,43 +403,46 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       });
 
     return () => { active = false; };
-  }, [selectedInstructorId, isTestMode, baseServiceForAvailability?.duration_minutes]);
+  }, [step, selectedInstructorId, selectedDurationMinutes]);
 
-  // Step 3: Load live Google Calendar time slots whenever instructor, date, or location changes
+  // Step 4: Load start times that fit the selected booking duration.
   const refreshSlots = async () => {
+    const request = ++slotRequest.current;
     if (!addressState?.locationId || !selectedInstructorId || !baseServiceForAvailability || !selectedDate) {
       setSlots([]);
       return;
     }
     setLoadingSlots(true);
+    setSlots([]);
     setCalendarWarning(null);
     try {
-      const candidateDuration = isTestMode ? Number(baseServiceForAvailability.duration_minutes || 60) : 60;
       const res = await bookingService.searchAvailability(
         {
           service_type_id: baseServiceForAvailability.id,
           location_id: addressState.locationId,
           instructor_id: selectedInstructorId,
           date: selectedDate,
-          duration_minutes: candidateDuration,
+          duration_minutes: selectedDurationMinutes,
         },
         { allowMock: false }
       );
+      if (request !== slotRequest.current) return;
       setSlots(res?.slots || []);
       if (res?.calendarWarning) setCalendarWarning(res.calendarWarning);
     } catch (err) {
+      if (request !== slotRequest.current) return;
       setSlots([]);
       setCalendarWarning(err.response?.data?.message || 'Unable to verify live Google Calendar availability right now.');
     } finally {
-      setLoadingSlots(false);
+      if (request === slotRequest.current) setLoadingSlots(false);
     }
   };
 
   useEffect(() => {
-    if (step >= 3 && selectedInstructorId && addressState?.locationId && baseServiceForAvailability && selectedDate) {
-      refreshSlots();
-    }
-  }, [step, selectedInstructorId, addressState?.locationId, selectedDate, baseServiceForAvailability?.id]);
+    if (step !== 4) return;
+    refreshSlots();
+    return () => { slotRequest.current += 1; };
+  }, [step, selectedInstructorId, addressState?.locationId, selectedDate, baseServiceForAvailability?.id, selectedDurationMinutes]);
 
   // Step 6: Calculate authoritative quote from server whenever reaching Review & Payment
   useEffect(() => {
@@ -509,13 +518,11 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
 
   const handleBack = () => {
     setErrorMessage('');
-    setDurationError('');
     setStep((prev) => Math.max(1, prev - 1));
   };
 
   const handleContinue = async () => {
     setErrorMessage('');
-    setDurationError('');
 
     if (step === 1) {
       if (!addressState?.locationId || !addressState?.matchedLocation) {
@@ -536,15 +543,6 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
     }
 
     if (step === 3) {
-      if (!selectedSlot) {
-        setErrorMessage('Please choose an available date and start time to continue.');
-        return;
-      }
-      setStep(4);
-      return;
-    }
-
-    if (step === 4) {
       if (selectedMode === 'package' && !selectedPackage) {
         setErrorMessage('Please select a lesson package.');
         return;
@@ -561,21 +559,37 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
       const effectiveDuration = selectedMode === 'service'
         ? Number(selectedService?.duration_minutes || 60)
         : Number(selectedDurationMinutes || 60);
+      if (!baseServiceForAvailability || !Number.isFinite(effectiveDuration) || effectiveDuration <= 0
+        || (selectedMode === 'customer_package' && effectiveDuration > Number(selectedCustomerPackage.remaining_minutes))) {
+        setErrorMessage('Choose an available lesson duration before continuing.');
+        return;
+      }
+      if (effectiveDuration !== selectedDurationMinutes) setSelectedSlot(null);
+      setSelectedDurationMinutes(effectiveDuration);
+      setStep(4);
+      return;
+    }
 
+    if (step === 4) {
+      if (!selectedSlot || !baseServiceForAvailability) {
+        setErrorMessage('Please choose an available date and start time to continue.');
+        return;
+      }
       setValidatingDuration(true);
       try {
         await bookingService.validateSlotDuration({
           instructor_id: Number(selectedInstructorId),
           location_id: Number(addressState.locationId),
-          service_type_id: Number(selectedMode === 'service' ? selectedService.id : baseServiceForAvailability.id),
+          service_type_id: Number(baseServiceForAvailability.id),
           start_time: selectedSlot.start_time,
-          duration_minutes: effectiveDuration,
+          duration_minutes: selectedDurationMinutes,
         });
-        setSelectedDurationMinutes(effectiveDuration);
         setStep(5);
       } catch (err) {
         const msg = err.response?.data?.message || 'This duration does not fit inside the instructor\'s open availability for the chosen start time.';
-        setDurationError(msg);
+        setSelectedSlot(null);
+        setErrorMessage(msg);
+        refreshSlots();
       } finally {
         setValidatingDuration(false);
       }
@@ -695,8 +709,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
   const stepHeading = [
     '1. Choose Your Address',
     isTestMode ? '2. Choose Authorised VORT Examiner' : '2. Choose Your Driving Instructor',
-    '3. Choose Date and Time',
-    isTestMode ? '4. Choose VORT Test Service' : '4. Choose Lesson or Package',
+    isTestMode ? '3. Choose VORT Test Service' : '3. Choose Lesson or Package',
+    '4. Choose Date and Time',
     '5. Your Details',
     '6. Review and Payment',
     '7. Booking Confirmed',
@@ -782,7 +796,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 />
               )}
 
-              {step === 3 && (
+              {step === 4 && (
                 <DateTimeStep
                   dateRange={dateRange}
                   dateAvailabilityMap={dateAvailabilityMap}
@@ -800,7 +814,7 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 />
               )}
 
-              {step === 4 && (
+              {step === 3 && (
                 <LessonPackageStep
                   isTestMode={isTestMode}
                   services={services}
@@ -813,42 +827,35 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                   selectedCustomerPackageId={selectedCustomerPackageId}
                   selectedDurationMinutes={selectedDurationMinutes}
                   selectedAddOns={selectedAddOns}
-                  durationError={durationError}
-                  validatingDuration={validatingDuration}
                   onSelectService={(svc) => {
                     setSelectedMode('service');
                     setSelectedServiceId(String(svc.id));
                     setSelectedDurationMinutes(Number(svc.duration_minutes || 60));
                     setHasChosenPlan(true);
-                    setDurationError('');
+                    setSelectedSlot(null);
                   }}
                   onSelectPackage={(pkg) => {
                     setSelectedMode('package');
                     setSelectedPackageId(String(pkg.id));
                     setSelectedDurationMinutes(Number(pkg.default_first_lesson_minutes || 60));
                     setHasChosenPlan(true);
-                    setDurationError('');
+                    setSelectedSlot(null);
                   }}
                   onSelectCustomerPackage={(cp) => {
                     setSelectedMode('customer_package');
                     setSelectedCustomerPackageId(String(cp.id));
                     setSelectedDurationMinutes(Number(cp.default_lesson_minutes || 60));
                     setHasChosenPlan(true);
-                    setDurationError('');
+                    setSelectedSlot(null);
                   }}
                   onSelectDuration={(mins) => {
                     setSelectedDurationMinutes(mins);
-                    setDurationError('');
+                    setSelectedSlot(null);
                   }}
                   onToggleAddOn={(key) => {
                     setSelectedAddOns((prev) =>
                       prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
                     );
-                  }}
-                  onReturnToDateTime={() => {
-                    setDurationError('');
-                    setSelectedSlot(null);
-                    setStep(3);
                   }}
                 />
               )}
@@ -985,8 +992,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                 <div className="bw-summary-item">
                   <span><Calendar size={14} /> Date &amp; Time</span>
                   <strong>{selectedSlot ? `${selectedDate} · ${selectedSlot.display_time}` : 'Not selected yet'}</strong>
-                  {step > 3 && (
-                    <button type="button" className="bw-change-inline" onClick={() => setStep(3)}>Change</button>
+                  {step > 4 && (
+                    <button type="button" className="bw-change-inline" onClick={() => setStep(4)}>Change</button>
                   )}
                 </div>
 
@@ -1000,8 +1007,8 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
                           ? `${selectedPackage.name}`
                           : selectedService?.name}
                     </strong>
-                    {step > 4 && (
-                      <button type="button" className="bw-change-inline" onClick={() => setStep(4)}>Change</button>
+                    {step > 3 && (
+                      <button type="button" className="bw-change-inline" onClick={() => setStep(3)}>Change</button>
                     )}
                   </div>
                 )}

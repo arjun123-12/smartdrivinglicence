@@ -5,8 +5,6 @@ import {
   CheckCircle2,
   Sparkles,
   Layers3,
-  AlertCircle,
-  Calendar,
 } from 'lucide-react';
 
 export default function LessonPackageStep({
@@ -21,14 +19,11 @@ export default function LessonPackageStep({
   selectedCustomerPackageId = '',
   selectedDurationMinutes = 60,
   selectedAddOns = [],
-  durationError = '',
-  validatingDuration = false,
   onSelectService,
   onSelectPackage,
   onSelectCustomerPackage,
   onSelectDuration,
   onToggleAddOn,
-  onReturnToDateTime,
 }) {
   const filteredServices = services.filter((s) => Boolean(s.is_test) === Boolean(isTestMode));
   const selectedPkg = packages.find((p) => String(p.id) === String(selectedPackageId));
@@ -43,23 +38,6 @@ export default function LessonPackageStep({
 
   return (
     <div className="bw-step4-wrap">
-      {durationError && (
-        <div className="bw-alert-banner" role="alert" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.55rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700 }}>
-            <AlertCircle size={18} />
-            <span>Selected time slot cannot fit this lesson duration</span>
-          </div>
-          <p style={{ margin: 0 }}>{durationError}</p>
-          <button
-            type="button"
-            className="button button-sm button-primary"
-            onClick={onReturnToDateTime}
-          >
-            <Calendar size={14} /> Choose another date or time slot
-          </button>
-        </div>
-      )}
-
       {/* Existing Customer Package Credits (shown if logged-in customer has active credits & booking lessons) */}
       {!isTestMode && customerPackages.length > 0 && (
         <div className="bw-catalog-section">
@@ -260,11 +238,6 @@ export default function LessonPackageStep({
         </div>
       )}
 
-      {validatingDuration && (
-        <p className="bw-field-hint" style={{ marginTop: '0.75rem' }}>
-          Validating full lesson duration against Google Calendar availability...
-        </p>
-      )}
     </div>
   );
 }

@@ -13,7 +13,6 @@ import {
 
 } from '../services/mockData';
 import Hero from '../components/home/Hero';
-import StatCounter from '../components/home/StatCounter';
 import AreasWeServeGrid from '../components/home/AreasWeServeGrid';
 import TrustedAboutSection from '../components/home/TrustedAboutSection';
 import BentoServices from '../components/home/BentoServices';
@@ -171,7 +170,6 @@ export default function Home() {
       />
 
       {/* 2. ANIMATED STATISTICS & TRUST INDICATORS */}
-      <StatCounter />
 
       {/* 3. AREAS WE SERVE ACROSS ADELAIDE & DIT TEST HUBS */}
       <AreasWeServeGrid locations={locations} />
