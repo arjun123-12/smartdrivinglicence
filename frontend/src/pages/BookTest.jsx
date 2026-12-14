@@ -1,6 +1,8 @@
 import React from 'react';
+import { useLocation } from 'react-router-dom';
 import { ArrowDown, Award, CalendarDays, Clock, Info, ShieldCheck } from 'lucide-react';
 import BookingWizard from '../components/booking/BookingWizard';
+import BookingOnlyView from '../components/booking/BookingOnlyView';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import TiltCard from '../components/effects/TiltCard';
 import SectionHeading from '../components/typography/SectionHeading';
@@ -25,6 +27,9 @@ const testDetails = [
 ];
 
 export default function BookTest() {
+  const { hash } = useLocation();
+  if (hash === '#booking-location') return <BookingOnlyView isTest />;
+
   return (
     <div className="vort-booking-page">
       <section className="vort-booking-hero">

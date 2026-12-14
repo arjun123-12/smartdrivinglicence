@@ -68,14 +68,14 @@ export default function BentoServices({ services = [] }) {
           }}
         >
           {/* 1. Large Hero Bento Card: Official VORT Test Prep & Car Hire (7 cols desktop) */}
-          <div style={{ gridColumn: 'span 12', '@media(min-width: 992px)': { gridColumn: 'span 7' } }} className="bento-col-7">
+          {vort && <div style={{ gridColumn: 'span 12' }} className={lesson ? 'bento-col-7' : undefined}>
             <ScrollReveal delay={0.1}>
               <TiltCard maxTilt={7}>
                 <article className="bento-vort flash-sweep">
                   <div>
                     <span className="bento-vort__badge"><Award size={16} aria-hidden="true" /> Most Popular Service</span>
-                    <h3>VORT Test &amp; Vehicle Hire</h3>
-                    <p>Book your practical test with an authorised examiner.</p>
+                    <h3>{vort.name}</h3>
+                    <p>{vort.description || 'Book your practical test with an authorised examiner.'}</p>
                     <ul className="bento-vort__features">
                       <li><CheckCircle2 size={16} aria-hidden="true" /> 45-minute warm-up</li>
                       <li><CheckCircle2 size={16} aria-hidden="true" /> Dual-control car hire</li>
@@ -95,10 +95,10 @@ export default function BentoServices({ services = [] }) {
                 </article>
               </TiltCard>
             </ScrollReveal>
-          </div>
+          </div>}
 
           {/* 2. Bento Card: First-Time Learner Lessons (5 cols desktop) */}
-          <div style={{ gridColumn: 'span 12', '@media(min-width: 992px)': { gridColumn: 'span 5' } }} className="bento-col-5">
+          {lesson && <div style={{ gridColumn: 'span 12' }} className={vort ? 'bento-col-5' : undefined}>
             <TiltCard maxTilt={0} scale={1}>
               <div
                 className="flash-sweep flash-sweep--light"
@@ -132,11 +132,11 @@ export default function BentoServices({ services = [] }) {
                   </div>
 
                   <h3 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--color-secondary, #0D2645)', marginBottom: '0.5rem' }}>
-                    Standard Driving Lessons
+                    {lesson.name}
                   </h3>
 
                   <p style={{ color: 'var(--color-text-muted, #5A6E7F)', fontSize: '0.9rem', lineHeight: 1.6, marginBottom: '1.25rem' }}>
-                    Zero-stress, patient private lessons for beginner and intermediate drivers. Full 75-hour logbook signoffs and defensive road craft.
+                    {lesson.description || 'Private driving lessons for beginner and intermediate drivers.'}
                   </p>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.5rem' }}>
@@ -164,7 +164,7 @@ export default function BentoServices({ services = [] }) {
                 </div>
               </div>
             </TiltCard>
-          </div>
+          </div>}
 
           {/* 3. Bento Card: Pre-VORT Mock Driving Test (4 cols desktop) */}
           <div style={{ gridColumn: 'span 12', '@media(min-width: 992px)': { gridColumn: 'span 4' } }} className="bento-col-4">

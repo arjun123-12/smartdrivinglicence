@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import adminService from '../../services/adminService';
+import bookingService from '../../services/bookingService';
 import { extractArray, safeArray } from '../../utils/apiHelpers';
 import {
   Settings,
@@ -24,12 +25,14 @@ export default function AdminSettings() {
   const [activeTab, setActiveTab] = useState('hero'); // 'hero' | 'general' | 'logs'
   const [settings, setSettings] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [previewServices, setPreviewServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [alertMsg, setAlertMsg] = useState('');
 
   useEffect(() => {
     loadSettings();
+    bookingService.getServices({ allowMock: false }).then(setPreviewServices).catch(() => setPreviewServices([]));
   }, []);
 
   const loadSettings = async () => {
@@ -406,9 +409,15 @@ export default function AdminSettings() {
                       <span className="sdh-admin-preview-select-badge">
                         <CalendarDays size={15} />
                       </span>
-                      <select id="preview-service" defaultValue="1">
-                        <option value="1">VORT Driving Test — from $240.00 AUD</option>
-                        <option value="2">Standard Driving Lesson (60 Mins) — from $85.00 AUD</option>
+                      <select id="preview-service" key={previewServices[0]?.id} defaultValue={previewServices[0]?.id ?? ''} disabled={previewServices.length === 0}>
+                        {previewServices.length === 0 && <option value="">No services available</option>}
+                        {previewServices.map((service) => (
+                          <option key={service.id} value={service.id}>
+                            {service.name}{Number(service.default_price) > 0
+                              ? ` — from $${Number(service.default_price).toFixed(2)} AUD`
+                              : ''}
+                          </option>
+                        ))}
                       </select>
                       <ChevronDown size={16} className="sdh-admin-preview-select-chevron" />
                     </div>

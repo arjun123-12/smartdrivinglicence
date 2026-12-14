@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import BookingWizard from '../components/booking/BookingWizard';
+import BookingOnlyView from '../components/booking/BookingOnlyView';
 import TiltCard from '../components/effects/TiltCard';
 import ScrollReveal from '../components/effects/ScrollReveal';
 import MagneticButton from '../components/effects/MagneticButton';
@@ -19,6 +20,7 @@ import {
 import '../styles/first-lesson.css';
 
 export default function BookLesson() {
+  const { hash } = useLocation();
   // Estimator State
   const [logbookHours, setLogbookHours] = useState(15);
   const [transmission, setTransmission] = useState('auto');
@@ -69,6 +71,8 @@ export default function BookLesson() {
       a: 'All our training and test vehicles are modern 5-star ANCAP safety-rated automatic cars fitted with certified dual controls for maximum comfort, safety, and stress-free learning across Adelaide.',
     },
   ];
+
+  if (hash === '#booking-location') return <BookingOnlyView />;
 
   return (
     <div className="first-lesson-page">
