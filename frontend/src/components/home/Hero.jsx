@@ -1,8 +1,6 @@
 import React, { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { matchBookingLocation } from '../../utils/matchBookingLocation';
-import { useInView } from '../../hooks/useScrollAnimation';
-import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 import {
   ShieldCheck,
@@ -37,8 +35,6 @@ export default function Hero({
     '0',
     'false',
   ].includes(heroConfig?.hero_search_enabled);
-  const prefersReducedMotion = useReducedMotion();
-  const [heroCtaRef, heroCtaVisible] = useInView({ threshold: 0.2 });
 
   const selectedLocationObj = (Array.isArray(locations) ? locations : []).find(
     (loc) => loc.id?.toString() === searchLocation?.toString()
@@ -185,17 +181,19 @@ export default function Hero({
 
             <div className="sdh-actions">
 
-              <Link
-                ref={heroCtaRef}
-                to="/book-test"
-                className={`sdh-btn sdh-btn-primary flash-sweep flash-sweep--hero ${heroCtaVisible && !prefersReducedMotion ? 'is-sweeping' : ''}`}
-              >
-                <CalendarDays size={20} />
-
-                <span>Book a VORT Test</span>
-
-                <ArrowRight size={20} />
-              </Link>
+              {isEnabled ? (
+                <a href="#home-booking-search" className="sdh-btn sdh-btn-primary flash-sweep">
+                  <MapPin size={20} aria-hidden="true" />
+                  <span>Find bookings near you</span>
+                  <ArrowRight size={20} aria-hidden="true" />
+                </a>
+              ) : (
+                <Link to="/book-test" className="sdh-btn sdh-btn-primary flash-sweep">
+                  <CalendarDays size={20} aria-hidden="true" />
+                  <span>Book a VORT Test</span>
+                  <ArrowRight size={20} aria-hidden="true" />
+                </Link>
+              )}
 
               <Link
                 to="/book-lesson"
@@ -287,7 +285,8 @@ export default function Hero({
       >
 
         {isEnabled && (
-          <div className="sdh-booking">
+          <div id="home-booking-search" className="sdh-booking" tabIndex={-1}>
+            <h2 className="sdh-booking-title">Find bookings near you</h2>
 
             {/* Booking Navigation Tabs */}
 
@@ -356,7 +355,7 @@ export default function Hero({
                       state={{ homepageAddress: { locationId: String(selectedLocationObj.id), address: pinnedAddress } }}
                       className="button button-primary sdh-map-next-button flash-sweep"
                     >
-                      Find
+                      Continue to booking
                       <ArrowRight size={17} aria-hidden="true" />
                     </Link>
                   )}

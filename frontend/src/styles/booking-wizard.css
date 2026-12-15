@@ -2965,7 +2965,59 @@
   list-style: none;
 }
 
+.bw-package-schedule {
+  padding: clamp(.85rem, 2.5vw, 1.25rem);
+  margin-bottom: 1rem;
+  background: #fffdf8;
+}
+
+.bw-package-schedule-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .3rem 1rem;
+}
+
+.bw-package-schedule-header h3,
+.bw-package-schedule-header p {
+  margin: 0;
+  color: #17452b;
+}
+
+.bw-package-schedule-header p {
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.bw-package-progress {
+  display: block;
+  width: 100%;
+  height: .55rem;
+  margin-top: .65rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: #deece3;
+  accent-color: #207848;
+}
+
+.bw-package-progress::-webkit-progress-bar { background: #deece3; }
+.bw-package-progress::-webkit-progress-value { background: #207848; }
+.bw-package-progress::-moz-progress-bar { background: #207848; }
+
+.bw-step-connector.is-completed {
+  background: repeating-linear-gradient(to right, #207848 0 7px, transparent 7px 11px);
+}
+
+.bw-package-check {
+  position: absolute;
+  inset-block-start: .65rem;
+  inset-inline-end: .65rem;
+}
+
 .bw-package-hour {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: .35rem;
@@ -2977,6 +3029,10 @@
   color: #17452b;
   font-size: .8rem;
   font-weight: 700;
+}
+
+.bw-package-hour[data-filled="true"] > strong {
+  padding-inline-end: 1.25rem;
 }
 
 .bw-package-hour[data-filled="true"] {

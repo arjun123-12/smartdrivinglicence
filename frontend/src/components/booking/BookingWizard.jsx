@@ -886,15 +886,19 @@ export default function BookingWizard({ defaultServiceSlug = null, forcedIsTest 
               )}
 
               {packagePlan && step >= 4 && step <= 6 && (
-                <section className="bw-card" style={{ padding: '1rem', marginBottom: '1rem' }} aria-label="Package lesson schedule">
-                  <h3>Package lesson schedule</h3>
-                  <p role="status">{scheduledMinutes} of {requiredMinutes} minutes scheduled. {remainingMinutes} minutes remaining.</p>
+                <section className="bw-card bw-package-schedule" aria-label="Package lesson schedule">
+                  <div className="bw-package-schedule-header">
+                    <h3>Package lesson schedule</h3>
+                    <p role="status">{scheduledMinutes} of {requiredMinutes} min scheduled</p>
+                  </div>
+                  <progress className="bw-package-progress" aria-label="Package minutes scheduled" value={scheduledMinutes} max={requiredMinutes} />
                   <ol className="bw-package-hour-grid" aria-label="Scheduled package hours">
                     {packageHourBoxes.map(({ capacity, sessions }, index) => {
                       const filled = sessions.reduce((total, item) => total + item.minutes, 0);
                       return (
                         <li key={index} className="bw-package-hour" data-filled={filled === capacity}>
                           <strong>{capacity === 60 ? `Hour ${index + 1}` : `Hour ${index + 1} · ${capacity} min`}</strong>
+                          {filled === capacity && <Check className="bw-package-check" size={16} aria-label="Hour scheduled" role="img" />}
                           {sessions.length === 0 && <span>Pick a time</span>}
                           {sessions.map(({ slot, minutes, isFirst }) => (
                             <div className="bw-package-hour-session" key={slot.start_time}>
