@@ -82,6 +82,8 @@ export default function AppRoutes() {
       <Routes>
         <Route path="/" element={<UnderDevelopment />} />
         <Route path="/securelogin" element={<SecureLogin />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );

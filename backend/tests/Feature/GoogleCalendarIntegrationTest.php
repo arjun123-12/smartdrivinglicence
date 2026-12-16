@@ -461,8 +461,15 @@ class GoogleCalendarIntegrationTest extends TestCase
 
         $this->actingAs($instUser);
         $this->postJson('/api/v1/google-calendar/disconnect')->assertStatus(200)->assertJson(['connected' => false]);
-        $this->assertNull($instructor->fresh()->google_calendar_refresh_token);
-        $this->assertSame('disconnected', $instructor->fresh()->google_connection_status);
+        $freshInstructor = $instructor->fresh();
+        $this->assertNull($freshInstructor->google_access_token);
+        $this->assertNull($freshInstructor->google_calendar_refresh_token);
+        $this->assertNull($freshInstructor->google_account_email);
+        $this->assertNull($freshInstructor->google_calendar_list_cache);
+        $this->assertNull($freshInstructor->google_selected_calendars);
+        $this->assertNull($freshInstructor->google_busy_cache);
+        $this->assertNull($freshInstructor->google_availability_cache);
+        $this->assertSame('disconnected', $freshInstructor->google_connection_status);
 
         // Regular customer cannot invoke instructor calendar endpoints (IDOR / RBAC guard)
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);

@@ -486,7 +486,15 @@ export default function InstructorSignup({ examiner = false }) {
                   )}
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
+                <p style={{ fontSize: '0.82rem', color: '#475569', marginTop: '1rem', lineHeight: 1.5 }}>
+                  Uploaded accreditation documents (WWCC, Driving Licence, and ADI/Examiner Permit) are stored in private server storage for compliance verification and admin review only, in accordance with our{' '}
+                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#1B6C31', fontWeight: 600, textDecoration: 'underline' }}>
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.25rem' }}>
                   <button type="button" onClick={prevStep} className="button button-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <ArrowLeft size={16} /> Back
                   </button>
@@ -578,7 +586,15 @@ export default function InstructorSignup({ examiner = false }) {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
+                <p style={{ fontSize: '0.82rem', color: '#475569', marginTop: '1rem', lineHeight: 1.5 }}>
+                  Uploaded accreditation documents (WWCC, Driving Licence, and ADI/Examiner Permit) are stored in private server storage for compliance verification and admin review only, in accordance with our{' '}
+                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#1B6C31', fontWeight: 600, textDecoration: 'underline' }}>
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.25rem' }}>
                   <button type="button" onClick={prevStep} className="button button-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <ArrowLeft size={16} /> Back
                   </button>
@@ -711,7 +727,15 @@ export default function InstructorSignup({ examiner = false }) {
                   <small style={{ color: '#64748b', fontSize: '11px' }}>Minimum 20 characters.</small>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
+                <p style={{ fontSize: '0.82rem', color: '#475569', marginTop: '1rem', lineHeight: 1.5 }}>
+                  Uploaded accreditation documents (WWCC, Driving Licence, and ADI/Examiner Permit) are stored in private server storage for compliance verification and admin review only, in accordance with our{' '}
+                  <Link to="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#1B6C31', fontWeight: 600, textDecoration: 'underline' }}>
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.25rem' }}>
                   <button type="button" onClick={prevStep} className="button button-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <ArrowLeft size={16} /> Back
                   </button>
@@ -733,6 +757,10 @@ export default function InstructorSignup({ examiner = false }) {
           {' | '}
           <Link to="/instructor/verify-phone" style={{ color: '#2563eb', fontWeight: 600 }}>
             Resume phone verification
+          </Link>
+          {' | '}
+          <Link to="/privacy" style={{ color: '#64748b', fontWeight: 600, textDecoration: 'underline' }}>
+            Privacy Policy
           </Link>
         </div>
       </div>

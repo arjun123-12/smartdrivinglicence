@@ -344,6 +344,27 @@ button, input, select, textarea {
   gap: 0.5rem;
 }
 
+.legal-page code,
+.legal-link {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .legal-hero-title {
+    font-size: 1.85rem;
+  }
+
+  .legal-intro-card,
+  .legal-section-card {
+    padding: 1.35rem 1.15rem;
+  }
+
+  .legal-section-title {
+    font-size: 1.25rem;
+  }
+}
+
 /* Instructor Signup Stepper */
 .instructor-signup-steps {
   display: grid;

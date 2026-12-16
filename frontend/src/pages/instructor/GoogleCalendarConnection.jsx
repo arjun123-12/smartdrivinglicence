@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import FullCalendar from '@fullcalendar/react';
 import classicThemePlugin from '@fullcalendar/react/themes/classic';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
@@ -18,6 +19,7 @@ import {
   RefreshCw,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   Unlink,
 } from 'lucide-react';
@@ -486,6 +488,19 @@ export default function GoogleCalendarConnection() {
                 </button>
               </>
             )}
+          </div>
+        </div>
+
+        <div className="sd-gc-privacy-banner" role="note" aria-label="Google Calendar data and privacy notice">
+          <ShieldCheck size={18} />
+          <div>
+            <strong>Google Calendar Permissions &amp; Privacy:</strong> Connecting your Google Account grants A1 Smart Driving
+            read-only Free/Busy availability access (<code>calendar.freebusy</code>), calendar list access
+            (<code>calendar.calendarlist.readonly</code>), and access to app-created booking calendars
+            (<code>calendar.app.created</code>). Only busy time intervals are read to prevent double bookings—private personal
+            event titles and descriptions are not read or shown to learners. Disconnecting revokes your OAuth tokens and
+            clears stored calendar cache data.{' '}
+            <Link to="/privacy">Read our Privacy Policy</Link>.
           </div>
         </div>
 

@@ -21,6 +21,7 @@ import {
   Users,
   DollarSign,
   User,
+  Shield,
 } from 'lucide-react';
 
 class CalendarErrorBoundary extends React.Component {
@@ -258,6 +259,14 @@ export default function InstructorStatus() {
             </nav>
 
             <div className="lm-sidebar-foot">
+              <Link
+                to="/privacy"
+                className="lm-nav-link"
+                title="Privacy Policy"
+              >
+                <Shield size={17} />
+                {!collapsed && <span>Privacy Policy</span>}
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}
@@ -411,14 +420,23 @@ export default function InstructorStatus() {
               Welcome back, {data?.name || user?.name}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="button button-outline button-sm"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <LogOut size={14} /> Log Out
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <Link
+              to="/privacy"
+              className="button button-outline button-sm"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              <Shield size={14} /> Privacy Policy
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="button button-outline button-sm"
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              <LogOut size={14} /> Log Out
+            </button>
+          </div>
         </div>
 
         {successMessage && (

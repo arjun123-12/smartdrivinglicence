@@ -333,6 +333,11 @@ export default function InstructorLogin() {
               Learner / Admin Login
             </Link>
           </div>
+          <div style={{ marginTop: '0.5rem' }}>
+            <Link to="/privacy" style={{ color: '#64748b', fontWeight: 600, textDecoration: 'underline' }}>
+              Privacy Policy &amp; Google Calendar Data Notice
+            </Link>
+          </div>
         </div>
       </div>
     </div>

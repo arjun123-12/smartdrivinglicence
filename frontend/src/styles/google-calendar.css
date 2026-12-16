@@ -103,6 +103,37 @@
   transform: translateY(-1px);
 }
 
+.sd-gc-privacy-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.sd-gc-privacy-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #1B6C31;
+}
+
+.sd-gc-privacy-banner a,
+.sd-gc-privacy-banner code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.sd-gc-privacy-banner a {
+  color: #1B6C31;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .sd-gc-meta-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
