@@ -13,7 +13,13 @@
     # 2. Route storage to backend storage
     RewriteRule ^storage/(.*)$ backend/storage/app/public/$1 [L]
 
-    # 3. For all other requests, if the file exists in frontend/dist, serve it
+    # 3. Serve pre-rendered directory index.html directly (e.g. /privacy and /privacy/)
+    # without Apache DirectorySlash 301 redirects or rewrite loops
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_FILENAME}/index.html -f
+    RewriteRule ^(.+?)/?$ $1/index.html [L]
+
+    # 4. For all other requests, if the file exists in frontend/dist, serve it
     RewriteCond %{REQUEST_FILENAME} -f [OR]
     RewriteCond %{REQUEST_FILENAME} -d
     RewriteRule ^ - [L]

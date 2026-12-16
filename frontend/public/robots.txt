@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api
+Disallow: /dashboard
+Disallow: /securelogin
+Disallow: /booking/
+Disallow: /instructor/status
+Disallow: /instructor/verify-phone
+Disallow: /setup-password
+Disallow: /reset-password
+Disallow: /forgot-password
+
+Sitemap: https://www.a1smartdriving.com.au/sitemap.xml

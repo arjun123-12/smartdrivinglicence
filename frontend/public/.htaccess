@@ -6,6 +6,12 @@
   RewriteCond %{REQUEST_URI} ^/api [NC]
   RewriteRule ^ - [L]
 
+  # Serve pre-rendered directory index.html directly for both /privacy and /privacy/
+  # without Apache DirectorySlash 301 redirects or rewrite loops
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteCond %{REQUEST_FILENAME}/index.html -f
+  RewriteRule ^(.+?)/?$ $1/index.html [L]
+
   # If an existing file or directory is requested, serve it directly
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
